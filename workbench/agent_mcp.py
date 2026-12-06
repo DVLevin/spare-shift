@@ -15,7 +15,7 @@ readonly=ToolAnnotations(readOnlyHint=True,openWorldHint=False)
 @server.tool(annotations=readonly)
 def list_problems()->dict:
     """List the local demo issues and missing roles; ballots are sealed until round close."""
-    v=gateway();return {'demo':True,'round':v['round'],'revision':v['rev'],'phase':v['phase'],'operator':args.operator,'issues':[{k:i[k] for k in ('id','title','need','status','votes')} for i in v['issues']]}
+    v=gateway();return {'demo':True,'round':v['round'],'revision':v['rev'],'phase':v['phase'],'operator':args.operator,'issues':[{k:i[k] for k in ('id','title','missing','status','votes')} for i in v['issues']]}
 @server.tool(annotations=readonly)
 def get_problem(issue_id:str)->dict:
     """Read an issue's beneficiary, test, source, role coverage, linked articles and workroom evidence."""

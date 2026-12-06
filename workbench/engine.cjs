@@ -5,6 +5,9 @@
 })(globalThis, () => {
   'use strict';
 
+  // Version of the stored board. A store holding another version is replaced by a fresh seed.
+  const SCHEMA = 2;
+
   const team = {
     alex: 'Your agent · Alex',
     rin: 'Rin · checker',
@@ -43,12 +46,11 @@
     },
   ];
 
+  // A job on the board is a shift card. A steward writes it; the board freezes it with a digest.
   const base = [
     {
       id: 'LIB-01',
       title: 'Renew the right book',
-      benefit: 'A borrower can keep Dune for another week without changing The Hobbit’s due date.',
-      test: 'Reverse the two loans. Find “Renew Dune” by name, activate it, and verify that only Dune’s due date changes.',
       topic: 'Library access',
       source: 'Fictional library brief based on the article',
       status: 'open',
@@ -56,12 +58,31 @@
       admitted: 1,
       roles: { rin: 'review' },
       art: 'books',
+      steward: 'lea',
+      need: null,
+      card: {
+        claim: 'A borrower can renew Dune by name without changing The Hobbit’s due date.',
+        scenarios: [
+          {
+            given: 'Two loans, Dune and The Hobbit, listed in reversed order',
+            when: 'a keyboard user finds the button named “Renew Dune” and activates it',
+            then: 'only Dune’s due date changes',
+          },
+          {
+            given: 'the same two loans in their original order',
+            when: 'the same button is activated',
+            then: 'only Dune’s due date changes',
+          },
+        ],
+        refute: 'A label-only patch: the button is named “Renew Dune” but still renews the first row, so The Hobbit changes when the rows are reversed.',
+        inputs: ['example/renewals.html in this repository (MIT, fictional loans)'],
+        scope_not: ['Real library systems or borrower data', 'A visual redesign of the page'],
+        accept_if: 'Lea accepts the patch in the demo and later records whether a borrower could use it.',
+      },
     },
     {
       id: 'LIB-02',
       title: 'Make a hold slip readable',
-      benefit: 'A reserve-desk volunteer can read the pickup date on a monochrome printout.',
-      test: 'Print the sample slip in grayscale. Find the pickup date without using the colour key.',
       topic: 'Clear information',
       source: 'Illustrative second issue; no real library request',
       status: 'open',
@@ -69,12 +90,26 @@
       admitted: 2,
       roles: { jo: 'build' },
       art: 'ticket',
+      steward: 'lea',
+      need: null,
+      card: {
+        claim: 'A reserve-desk volunteer can read the pickup date on a grayscale printout of a hold slip.',
+        scenarios: [
+          {
+            given: 'the sample hold slip printed in grayscale',
+            when: 'a volunteer looks for the pickup date without the colour key',
+            then: 'they find the date and read it correctly',
+          },
+        ],
+        refute: 'A patch that only changes the colours: the pickup date is still marked by colour alone and disappears in grayscale.',
+        inputs: ['A fictional sample hold slip made for this demo'],
+        scope_not: ['Real patron data', 'The library’s printing system'],
+        accept_if: 'Lea uses the new slip layout in the demo and later records whether the desk could read it.',
+      },
     },
     {
       id: 'DOC-03',
       title: 'Translate the volunteer guide',
-      benefit: 'A new volunteer can follow the guide in a language they use.',
-      test: 'Not frozen. A maintainer and target-language reviewer still need to opt in.',
       topic: 'Translation',
       source: 'Illustrative intake; nobody has agreed to accept it',
       status: 'intake',
@@ -82,6 +117,13 @@
       admitted: 3,
       roles: {},
       art: 'paper',
+      steward: null,
+      card: null,
+      need: {
+        who: 'A new volunteer who reads another language better than English',
+        goal: 'Follow the volunteer guide on their first shift at the desk',
+        worked: 'They finish the first task in the guide without asking for help',
+      },
     },
   ];
 
@@ -99,13 +141,199 @@
     return v.trim();
   };
 
+  const said = (v, msg, n = 240) => {
+    check(typeof v === 'string' && v.trim().length >= 4 && v.trim().length <= n, msg + ' (4 to ' + n + ' characters).');
+    return v.trim();
+  };
+
+  // ---------------------------------------------------------------------------
+  // SHA-256 in plain JavaScript, synchronous, so the same digest comes out in Node and in a browser file.
+  // ---------------------------------------------------------------------------
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+
+  function utf8(text) {
+    const out = [];
+    for (let k = 0; k < text.length; k++) {
+      let c = text.charCodeAt(k);
+      if (c >= 0xd800 && c <= 0xdbff && k + 1 < text.length) {
+        const d = text.charCodeAt(k + 1);
+        if (d >= 0xdc00 && d <= 0xdfff) {
+          c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+          k++;
+        }
+      }
+      if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd; // a lone surrogate, as Node and browsers encode it
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+
+  const ror = (x, n) => (x >>> n) | (x << (32 - n));
+
+  function sha256(text) {
+    const bytes = utf8(String(text));
+    const bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    const hi = Math.floor(bits / 0x100000000);
+    const lo = bits >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const W = new Array(64);
+    for (let off = 0; off < bytes.length; off += 64) {
+      for (let t = 0; t < 16; t++) {
+        const p = off + t * 4;
+        W[t] = (bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3];
+      }
+      for (let t = 16; t < 64; t++) {
+        const s0 = ror(W[t - 15], 7) ^ ror(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+        const s1 = ror(W[t - 2], 17) ^ ror(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0;
+        const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g;
+        g = f;
+        f = e;
+        e = (d + t1) | 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0;
+      H[1] = (H[1] + b) | 0;
+      H[2] = (H[2] + c) | 0;
+      H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0;
+      H[5] = (H[5] + f) | 0;
+      H[6] = (H[6] + g) | 0;
+      H[7] = (H[7] + h) | 0;
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+
+  // Canonical JSON: object keys sorted, no spaces. The digest of a card covers every field except the digest itself.
+  function canonical(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return (
+        '{' +
+        Object.keys(value)
+          .sort()
+          .map((k) => JSON.stringify(k) + ':' + canonical(value[k]))
+          .join(',') +
+        '}'
+      );
+    }
+    return JSON.stringify(value);
+  }
+
+  function digest(card) {
+    const body = {};
+    for (const k of Object.keys(card)) if (k !== 'digest') body[k] = card[k];
+    return sha256(canonical(body));
+  }
+
+  // ---------------------------------------------------------------------------
+  // The card checker. lint(card) lists what is missing; an empty list means the card can be admitted.
+  // ---------------------------------------------------------------------------
+  const CARD_FIELDS = ['claim', 'scenarios', 'refute', 'inputs', 'scope_not', 'accept_if'];
+  const STEPS = ['given', 'when', 'then'];
+  const LIMITS = { claim: 240, refute: 400, accept_if: 240, step: 240, entry: 200, entries: 10 };
+
+  const blank = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  const fits = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= n;
+
+  function lint(card) {
+    if (!card || typeof card !== 'object' || Array.isArray(card)) return ['the card is missing'];
+    const problems = [];
+    for (const k of Object.keys(card)) {
+      if (!CARD_FIELDS.includes(k) && k !== 'digest') problems.push(k + ' is not a card field');
+    }
+    const text = (name, n) => {
+      if (blank(card[name])) problems.push(name + ' is missing');
+      else if (!fits(card[name], n)) problems.push(name + ' must be text of at most ' + n + ' characters');
+    };
+    const list = (name) => {
+      const v = card[name];
+      if (v === undefined || v === null) problems.push(name + ' is missing (use an empty list if there are none)');
+      else if (!Array.isArray(v)) problems.push(name + ' must be a list');
+      else {
+        if (v.length > LIMITS.entries) problems.push(name + ' holds at most ' + LIMITS.entries + ' entries');
+        v.forEach((x, k) => {
+          if (!fits(x, LIMITS.entry)) problems.push(name + ' entry ' + (k + 1) + ' must be text of at most ' + LIMITS.entry + ' characters');
+        });
+      }
+    };
+    text('claim', LIMITS.claim);
+    const sc = card.scenarios;
+    if (!Array.isArray(sc) || sc.length < 1 || sc.length > 5) {
+      problems.push('scenarios must be a list of 1 to 5 Given / When / Then');
+    } else {
+      sc.forEach((s, k) => {
+        const n = k + 1;
+        if (!s || typeof s !== 'object' || Array.isArray(s)) {
+          problems.push('scenario ' + n + ' must have given, when and then');
+          return;
+        }
+        for (const key of Object.keys(s)) {
+          if (!STEPS.includes(key)) problems.push('scenario ' + n + ' has an unknown part ' + key);
+        }
+        for (const step of STEPS) {
+          if (blank(s[step])) problems.push('scenario ' + n + ' has no ' + step);
+          else if (!fits(s[step], LIMITS.step)) problems.push('scenario ' + n + ' ' + step + ' must be text of at most ' + LIMITS.step + ' characters');
+        }
+      });
+    }
+    text('refute', LIMITS.refute);
+    list('inputs');
+    list('scope_not');
+    text('accept_if', LIMITS.accept_if);
+    if (problems.length === 0 && card.digest !== undefined && card.digest !== digest(card)) {
+      problems.push('digest does not match the card');
+    }
+    return problems;
+  }
+
+  // Trim the text, keep only card fields, then add the digest. Run only on a card that passed lint.
+  function freeze(card) {
+    const c = {
+      claim: card.claim.trim(),
+      scenarios: card.scenarios.map((s) => ({ given: s.given.trim(), when: s.when.trim(), then: s.then.trim() })),
+      refute: card.refute.trim(),
+      inputs: card.inputs.map((x) => x.trim()),
+      scope_not: card.scope_not.map((x) => x.trim()),
+      accept_if: card.accept_if.trim(),
+    };
+    c.digest = digest(c);
+    return c;
+  }
+
   function seed() {
+    const issues = copy(base);
+    for (const i of issues) if (i.card) i.card = freeze(i.card);
     return {
-      schema: 1,
+      schema: SCHEMA,
       rev: 0,
       round: 'R-01',
       phase: 'open',
-      issues: copy(base),
+      issues,
       ballots: {},
       work: null,
       events: [],
@@ -118,8 +346,9 @@
     return e.some(([a, s]) => s === 'build' && e.some(([b, t]) => a !== b && t === 'review'));
   }
 
+  // The missing role, in words. Shown on the board as `missing`; `need` is the nominator's own text.
   function needed(i) {
-    if (i.status === 'intake') return 'Needs a maintainer';
+    if (i.status === 'intake') return 'Needs a steward';
     if (covered(i)) return 'Builder and checker ready';
     return Object.values(i.roles).includes('build') ? 'Needs a checker' : 'Needs a builder';
   }
@@ -136,7 +365,7 @@
     const w = copy(s.work);
     if (w && w.claim && w.claim.until <= now) w.claim = null;
     return {
-      schema: 1,
+      schema: SCHEMA,
       rev: s.rev,
       round: s.round,
       phase: s.phase,
@@ -144,7 +373,7 @@
       people: team,
       issues: s.issues.map((i) => ({
         ...copy(i),
-        need: needed(i),
+        missing: needed(i),
         covered: covered(i),
         votes: closed ? counts(s)[i.id] || 0 : null,
       })),
@@ -173,14 +402,18 @@
     if (w && w.claim && w.claim.until <= now) w.claim = null;
 
     if (op === 'nominate') {
+      // A nomination is three plain answers. They are kept as untrusted `need` and never become card fields.
       open();
       check(v.issues.length < 20, 'This demo round holds at most 20 issue packets.');
       const id = 'TRY-' + String(v.issues.length + 1).padStart(2, '0');
+      const words = {
+        who: said(args.who, 'Say who is stuck'),
+        goal: said(args.goal, 'Say what they are trying to do'),
+        worked: said(args.worked, 'Say what "it worked" would look like'),
+      };
       v.issues.push({
         id,
-        title: short(args.title, 90),
-        benefit: short(args.benefit, 190),
-        test: short(args.test, 260),
+        title: null,
         topic: 'New nomination',
         source: 'Fictional practice brief · ' + actor,
         art: 'paper',
@@ -188,16 +421,25 @@
         readyFixture: false,
         admitted: null,
         roles: {},
+        steward: null,
+        card: null,
+        need: words,
       });
       log('Nominated ' + id + ' to intake.');
     } else if (op === 'admit') {
+      // The steward turns the need into a card. The board checks it and freezes it with a digest.
       open();
-      check(actor === 'lea' && i && i.status === 'intake', 'Only the demo maintainer can admit an intake item.');
+      check(actor === 'lea' && i && i.status === 'intake', 'Only the demo steward and maintainer can admit an intake item.');
       check(args.consent === true, 'Confirm the fictional maintainer and public-input check.');
-      i.test = short(args.test, 260);
+      const problems = lint(args.card);
+      check(problems.length === 0, 'The card is not ready: ' + problems.join('; ') + '.');
+      i.card = freeze(args.card);
+      i.steward = actor;
+      if (!blank(args.title)) i.title = said(args.title, 'Give the job a short title', 90);
+      else if (!i.title) i.title = i.card.claim;
       i.status = 'open';
       i.admitted = Math.max(...v.issues.map((p) => p.admitted || 0)) + 1;
-      log('Admitted ' + i.id + ' with a frozen test.');
+      log('Admitted ' + i.id + ' with a frozen card.');
     } else if (op === 'ballot') {
       open();
       volunteer();
@@ -307,5 +549,5 @@
     return v;
   }
 
-  return { team, titles, articles, seed, view, apply, covered, needed };
+  return { SCHEMA, team, titles, articles, seed, view, apply, covered, needed, lint, canonical, sha256, digest };
 });

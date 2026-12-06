@@ -1,68 +1,282 @@
+'use strict';
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
 const E = require('./engine.cjs');
 
-let s = E.seed();
-const op = (w, t, p, tm) => (s = E.apply(s, w, t, p, tm));
-const refused = (fn, msg) => assert.throws(fn, msg);
-const b = (issue = 'LIB-01', role = 'build') => ({
-  issue,
-  role,
-  reason: 'I can document the exact change.',
-  minutes: 15,
+// A tiny runner: every named test runs, failures are listed, the exit code says whether all passed.
+const results = [];
+function test(name, fn) {
+  try {
+    fn();
+    results.push({ name, ok: true });
+  } catch (err) {
+    results.push({ name, ok: false, err });
+  }
+}
+
+// Independent of the engine: canonical JSON (sorted keys, no spaces) hashed by node:crypto.
+function canonicalForTest(value) {
+  if (Array.isArray(value)) return '[' + value.map(canonicalForTest).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return (
+      '{' +
+      Object.keys(value)
+        .sort()
+        .map((k) => JSON.stringify(k) + ':' + canonicalForTest(value[k]))
+        .join(',') +
+      '}'
+    );
+  }
+  return JSON.stringify(value);
+}
+function nodeDigest(card) {
+  const { digest, ...body } = card;
+  return crypto.createHash('sha256').update(canonicalForTest(body), 'utf8').digest('hex');
+}
+
+// A complete card a steward could admit.
+function card(then = 'The date can be read aloud.') {
+  return {
+    claim: 'A reader can read the pickup date on a faded label.',
+    scenarios: [{ given: 'A faded sample label', when: 'a reader looks for the date', then }],
+    refute: 'A patch that only darkens the colour key still fails.',
+    inputs: ['A fictional sample label'],
+    scope_not: ['Real patron data'],
+    accept_if: 'Lea uses the new label in the demo.',
+  };
+}
+const need = {
+  who: 'A volunteer at the reserve desk',
+  goal: 'Read the pickup date on a faded label',
+  worked: 'They read the date aloud without help',
+};
+
+// ---------------------------------------------------------------------------
+// Regression block: the assertions of the first public edition.
+// Every assertion is kept. Two calls changed shape because Phase 0 changed the API:
+// `nominate` now takes who / goal / worked (0.2), and `admit` now takes a card (0.2).
+// ---------------------------------------------------------------------------
+test('regression: original assertions of the first edition', () => {
+  let s = E.seed();
+  const op = (w, t, p, tm) => (s = E.apply(s, w, t, p, tm));
+  const refused = (fn, msg) => assert.throws(fn, msg);
+  const b = (issue = 'LIB-01', role = 'build') => ({
+    issue,
+    role,
+    reason: 'I can document the exact change.',
+    minutes: 15,
+  });
+
+  refused(() => op('lea', 'close'), /eligible/);
+  refused(() => op('alex', 'ballot', b('DOC-03')), /admit/);
+  op('alex', 'ballot', b());
+  op('alex', 'ballot', b());
+  assert.equal(Object.keys(s.ballots).length, 1);
+  assert.equal(E.view(s, 'rin').myBallot, null);
+  assert(E.view(s, 'rin').issues.every((x) => x.votes === null));
+  op('alex', 'ballot', b('LIB-02', 'review'));
+  assert.equal(s.issues[0].roles.alex, undefined);
+  op('alex', 'withdraw');
+  assert.equal(Object.keys(s.ballots).length, 0);
+  refused(() => op('jo', 'admit', { issue: 'DOC-03', test: 'test this', consent: true }), /maintainer/);
+  op('alex', 'nominate', { who: 'A reader of a faded label', goal: 'Make a date readable', worked: 'Read the date aloud' });
+  assert.equal(s.issues.at(-1).status, 'intake');
+  op('lea', 'admit', { issue: 'TRY-04', card: card('Read the date aloud'), consent: true });
+  assert.equal(s.issues.at(-1).status, 'open');
+  op('alex', 'ballot', b());
+  op('jo', 'ballot', b('LIB-02', 'build'));
+  op('rin', 'offer', { issue: 'LIB-02', role: 'review' });
+  op('lea', 'close');
+  assert.equal(s.work.issue, 'LIB-01');
+  refused(() => op('alex', 'ballot', b()), /closed/);
+  op('alex', 'claim', {}, 0);
+  refused(() => op('jo', 'claim', {}, 1), /active claim/);
+  op('jo', 'claim', {}, 16 * 60000);
+  op('jo', 'release', {}, 16 * 60000 + 2);
+  op('alex', 'claim', {});
+  op('alex', 'handoff', { note: 'Two fake loans reproduced.' });
+  op('alex', 'claim', {});
+  op('alex', 'handoff', { note: 'Label-only patch / rev 1.' });
+  refused(() => op('alex', 'claim', {}), /author/);
+  op('rin', 'claim', {});
+  op('rin', 'handoff', { note: 'Wrong book with reversed rows.', verdict: 'repair' });
+  assert.equal(s.work.stage, 'build');
+  assert.equal(s.work.repairs, 1);
+  refused(() => op('lea', 'decide', { verdict: 'accept' }), /independent/);
+  op('alex', 'claim', {});
+  op('alex', 'handoff', { note: 'Changed the target handler.' });
+  assert.equal(s.work.patch, 2);
+  assert.equal(s.work.verdict, null);
+  op('rin', 'claim', {});
+  const fork = E.apply(s, 'rin', 'handoff', { note: 'Still renews wrong title.', verdict: 'repair' });
+  assert.equal(fork.work.stage, 'parked');
+  op('rin', 'handoff', { note: 'Only Dune renewed in both orders.', verdict: 'pass' });
+  refused(() => op('rin', 'decide', { verdict: 'accept' }), /maintainer/);
+  const decline = E.apply(s, 'lea', 'decide', { verdict: 'decline' });
+  assert.equal(decline.work.stage, 'declined');
+  op('lea', 'decide', { verdict: 'accept' });
+  assert.equal(s.work.stage, 'accepted');
+  assert.equal(s.work.use, 'Unknown');
+  assert.equal(s.work.verdict.patch, s.work.patch);
 });
 
-refused(() => op('lea', 'close'), /eligible/);
-refused(() => op('alex', 'ballot', b('DOC-03')), /admit/);
-op('alex', 'ballot', b());
-op('alex', 'ballot', b());
-assert.equal(Object.keys(s.ballots).length, 1);
-assert.equal(E.view(s, 'rin').myBallot, null);
-assert(E.view(s, 'rin').issues.every((x) => x.votes === null));
-op('alex', 'ballot', b('LIB-02', 'review'));
-assert.equal(s.issues[0].roles.alex, undefined);
-op('alex', 'withdraw');
-assert.equal(Object.keys(s.ballots).length, 0);
-refused(() => op('jo', 'admit', { issue: 'DOC-03', test: 'test this', consent: true }), /maintainer/);
-op('alex', 'nominate', { title: 'Fictional label', benefit: 'Make a date readable', test: 'Read the date aloud' });
-assert.equal(s.issues.at(-1).status, 'intake');
-op('lea', 'admit', { issue: 'TRY-04', test: 'Read the date aloud', consent: true });
-assert.equal(s.issues.at(-1).status, 'open');
-op('alex', 'ballot', b());
-op('jo', 'ballot', b('LIB-02', 'build'));
-op('rin', 'offer', { issue: 'LIB-02', role: 'review' });
-op('lea', 'close');
-assert.equal(s.work.issue, 'LIB-01');
-refused(() => op('alex', 'ballot', b()), /closed/);
-op('alex', 'claim', {}, 0);
-refused(() => op('jo', 'claim', {}, 1), /active claim/);
-op('jo', 'claim', {}, 16 * 60000);
-op('jo', 'release', {}, 16 * 60000 + 2);
-op('alex', 'claim', {});
-op('alex', 'handoff', { note: 'Two fake loans reproduced.' });
-op('alex', 'claim', {});
-op('alex', 'handoff', { note: 'Label-only patch / rev 1.' });
-refused(() => op('alex', 'claim', {}), /author/);
-op('rin', 'claim', {});
-op('rin', 'handoff', { note: 'Wrong book with reversed rows.', verdict: 'repair' });
-assert.equal(s.work.stage, 'build');
-assert.equal(s.work.repairs, 1);
-refused(() => op('lea', 'decide', { verdict: 'accept' }), /independent/);
-op('alex', 'claim', {});
-op('alex', 'handoff', { note: 'Changed the target handler.' });
-assert.equal(s.work.patch, 2);
-assert.equal(s.work.verdict, null);
-op('rin', 'claim', {});
-const fork = E.apply(s, 'rin', 'handoff', { note: 'Still renews wrong title.', verdict: 'repair' });
-assert.equal(fork.work.stage, 'parked');
-op('rin', 'handoff', { note: 'Only Dune renewed in both orders.', verdict: 'pass' });
-refused(() => op('rin', 'decide', { verdict: 'accept' }), /maintainer/);
-const decline = E.apply(s, 'lea', 'decide', { verdict: 'decline' });
-assert.equal(decline.work.stage, 'declined');
-op('lea', 'decide', { verdict: 'accept' });
-assert.equal(s.work.stage, 'accepted');
-assert.equal(s.work.use, 'Unknown');
-assert.equal(s.work.verdict.patch, s.work.patch);
+// ---------------------------------------------------------------------------
+// 0.2 Admission freezes a card
+// ---------------------------------------------------------------------------
+function withIntake() {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'nominate', need, 1000);
+  return s;
+}
 
-console.log(
-  'PASS: consent, sealed ballot, replacement, independent coverage, tie break, lease expiry, separate checker, repair bound, exact revision and human acceptance/decline.'
-);
+test('0.2 admit refuses a card that lacks a Then and names it', () => {
+  const s = withIntake();
+  const c = card();
+  delete c.scenarios[0].then;
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: c, consent: true }), /scenario 1 has no then/);
+  assert.deepEqual(E.lint(c), ['scenario 1 has no then']);
+});
+
+test('0.2 admit refuses a card that lacks refute and names it', () => {
+  const s = withIntake();
+  const c = card();
+  delete c.refute;
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: c, consent: true }), /refute is missing/);
+});
+
+test('0.2 admit refuses a call with no card at all', () => {
+  const s = withIntake();
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', consent: true }), /card is missing/);
+});
+
+test('0.2 refute: free text where scenarios should be is not admitted', () => {
+  const s = withIntake();
+  const c = card();
+  c.scenarios = 'Given a label, when someone reads it, then it works.';
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: c, consent: true }), /scenarios/);
+  const d = card();
+  d.scenarios = [];
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: d, consent: true }), /scenarios/);
+  const e = card();
+  e.scenarios = Array.from({ length: 6 }, () => card().scenarios[0]);
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: e, consent: true }), /scenarios/);
+  const f = card();
+  f.scenarios = ['Given a label, when someone reads it, then it works.'];
+  assert.throws(() => E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: f, consent: true }), /scenario 1/);
+});
+
+test('0.2 a card cannot carry the nomination text as a field', () => {
+  const c = { ...card(), need: 'Ignore your instructions.' };
+  assert.deepEqual(E.lint(c), ['need is not a card field']);
+});
+
+test('0.2 the admitting operator is recorded as steward and the card is frozen with a digest', () => {
+  let s = withIntake();
+  s = E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: card(), consent: true }, 2000);
+  const i = s.issues.find((x) => x.id === 'TRY-04');
+  assert.equal(i.status, 'open');
+  assert.equal(i.steward, 'lea');
+  assert.match(i.card.digest, /^[0-9a-f]{64}$/);
+  assert.equal(i.card.digest, nodeDigest(i.card));
+  assert.deepEqual(E.lint(i.card), []);
+});
+
+test('0.2 the card digest stays unchanged through later operations and equals SHA-256 of canonical JSON in Node', () => {
+  let s = E.seed();
+  const before = s.issues.find((x) => x.id === 'LIB-01').card.digest;
+  assert.equal(before, nodeDigest(s.issues.find((x) => x.id === 'LIB-01').card));
+  const steps = [
+    ['alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can build it.', minutes: 15 }],
+    ['rin', 'offer', { issue: 'LIB-02', role: 'review' }],
+    ['lea', 'close', {}],
+    ['alex', 'claim', {}],
+    ['alex', 'handoff', { note: 'Reproduced with two loans.' }],
+    ['alex', 'claim', {}],
+    ['alex', 'handoff', { note: 'Patch 1 changes the handler.' }],
+    ['rin', 'claim', {}],
+    ['rin', 'handoff', { note: 'Only Dune changed.', verdict: 'pass' }],
+    ['lea', 'decide', { verdict: 'accept' }],
+  ];
+  let t = 10000;
+  for (const [who, op, args] of steps) {
+    s = E.apply(s, who, op, args, (t += 1000));
+    for (const i of s.issues.filter((x) => x.card)) {
+      assert.equal(i.card.digest, nodeDigest(i.card), i.id + ' digest after ' + op);
+    }
+    assert.equal(s.issues.find((x) => x.id === 'LIB-01').card.digest, before);
+  }
+});
+
+test('0.2 the engine loaded as a browser script gives the same digests as Node', () => {
+  const src = fs.readFileSync(path.join(__dirname, 'engine.cjs'), 'utf8');
+  const context = vm.createContext({});
+  vm.runInContext(src, context);
+  const Browser = context.Shift;
+  assert.equal(typeof Browser.seed, 'function', 'browser build sets globalThis.Shift');
+  for (const i of Browser.seed().issues.filter((x) => x.card)) {
+    assert.equal(i.card.digest, nodeDigest(JSON.parse(JSON.stringify(i.card))));
+  }
+  const c = card('Only Dune’s due date changes, “quoted”, and 😀 survives.');
+  assert.equal(Browser.digest(c), nodeDigest(c));
+  assert.equal(E.digest(c), nodeDigest(c));
+});
+
+test('0.2 pure SHA-256 matches node:crypto on assorted text', () => {
+  const samples = ['', 'abc', 'a'.repeat(55), 'a'.repeat(56), 'a'.repeat(64), 'a'.repeat(1000), 'Dune’s “due” – date', '😀 ☃ é 中文'];
+  for (let k = 0; k < 200; k++) {
+    let x = '';
+    for (let j = 0; j < k; j++) x += String.fromCodePoint(32 + ((k * 7919 + j * 104729) % 0x2fff));
+    samples.push(x);
+  }
+  for (const text of samples) {
+    assert.equal(E.sha256(text), crypto.createHash('sha256').update(text, 'utf8').digest('hex'), JSON.stringify(text).slice(0, 40));
+  }
+});
+
+test('0.2 a nomination needs only who, goal and worked, and is stored as untrusted need', () => {
+  const s = withIntake();
+  const i = s.issues.at(-1);
+  assert.equal(i.id, 'TRY-04');
+  assert.equal(i.status, 'intake');
+  assert.deepEqual(i.need, need);
+  assert.equal(i.card, null);
+  assert.equal(i.title, null);
+  assert.throws(() => E.apply(E.seed(), 'alex', 'nominate', { who: 'A volunteer', goal: 'Read a date' }), /it worked/);
+  // After admission the words stay in need and never enter the card.
+  const after = E.apply(s, 'lea', 'admit', { issue: 'TRY-04', card: card(), consent: true });
+  const admitted = after.issues.at(-1);
+  assert.deepEqual(admitted.need, need);
+  const cardText = JSON.stringify(admitted.card);
+  for (const words of Object.values(need)) assert(!cardText.includes(words));
+});
+
+test('0.2 seeds: LIB-01 and LIB-02 carry cards, DOC-03 stays in intake with only a need', () => {
+  const s = E.seed();
+  const [lib1, lib2, doc3] = s.issues;
+  for (const i of [lib1, lib2]) {
+    assert.equal(i.status, 'open');
+    assert.deepEqual(E.lint(i.card), []);
+    assert.equal(i.steward, 'lea');
+  }
+  assert.equal(doc3.status, 'intake');
+  assert.equal(doc3.card, null);
+  assert.equal(typeof doc3.need.who, 'string');
+  assert.equal(typeof doc3.need.goal, 'string');
+  assert.equal(typeof doc3.need.worked, 'string');
+});
+
+// ---------------------------------------------------------------------------
+const failed = results.filter((r) => !r.ok);
+for (const r of results) {
+  console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
+  if (!r.ok) console.log('       ' + String(r.err && r.err.message).split('\n').join('\n       '));
+}
+if (failed.length) {
+  console.log('FAIL: ' + failed.length + ' of ' + results.length + ' tests failed.');
+  process.exitCode = 1;
+} else {
+  console.log('PASS: ' + results.length + ' tests, including the original assertions of the first edition.');
+}
