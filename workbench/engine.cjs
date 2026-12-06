@@ -518,7 +518,15 @@
       check(['research', 'build', 'review'].includes(w.stage), 'No open role at this stage.');
       check(!w.claim, 'This job already has an active claim.');
       if (w.stage === 'review') notAuthor();
-      w.claim = { actor, until: now + 15 * 60 * 1000 };
+      // The lease is the time the volunteer offered on their ballot for this issue. Without one, they choose it.
+      const ballot = v.ballots[actor];
+      let minutes;
+      if (ballot && ballot.issue === w.issue) minutes = ballot.minutes;
+      else {
+        minutes = args.minutes === undefined || args.minutes === null ? 15 : Number(args.minutes);
+        check(Number.isInteger(minutes) && minutes >= 5 && minutes <= 60, 'Choose a lease between 5 and 60 minutes.');
+      }
+      w.claim = { actor, until: now + minutes * 60 * 1000, minutes };
       log('Claimed ' + titles[w.stage].toLowerCase() + ' for ' + w.issue + '.');
     } else if (op === 'release') {
       active();

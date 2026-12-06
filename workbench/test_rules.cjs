@@ -372,6 +372,41 @@ test('0.3 refute: no author of any artifact in the job records a verdict on it',
 });
 
 // ---------------------------------------------------------------------------
+// 0.4 The offered time is the lease
+// ---------------------------------------------------------------------------
+const MIN = 60 * 1000;
+
+test('0.4 a volunteer who balloted 5 minutes holds the claim for exactly 5 minutes', () => {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'Five spare minutes.', minutes: 5 }, 1000);
+  s = E.apply(s, 'lea', 'close', {}, 2000);
+  const t = 100 * MIN;
+  s = E.apply(s, 'alex', 'claim', { minutes: 60 }, t);
+  assert.equal(s.work.claim.until, t + 5 * MIN);
+  assert.equal(s.work.claim.minutes, 5);
+  assert.throws(() => E.apply(s, 'jo', 'claim', {}, t + 5 * MIN - 1), /active claim/);
+  const next = E.apply(s, 'jo', 'claim', {}, t + 5 * MIN);
+  assert.equal(next.work.claim.actor, 'jo');
+});
+
+test('0.4 a claimant with no ballot on the issue chooses 5 to 60 minutes, and the default is 15', () => {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 30 }, 1000);
+  s = E.apply(s, 'jo', 'ballot', { issue: 'LIB-02', role: 'build', reason: 'Other issue.', minutes: 45 }, 1000);
+  s = E.apply(s, 'lea', 'close', {}, 2000);
+  assert.equal(s.work.issue, 'LIB-01');
+  const t = 50 * MIN;
+  for (const bad of [4, 61, 7.5, 'ten']) {
+    assert.throws(() => E.apply(s, 'jo', 'claim', { minutes: bad }, t), /between 5 and 60/, String(bad));
+  }
+  const chosen = E.apply(s, 'jo', 'claim', { minutes: 20 }, t);
+  assert.equal(chosen.work.claim.until, t + 20 * MIN);
+  const fallback = E.apply(s, 'rin', 'claim', {}, t);
+  assert.equal(fallback.work.claim.until, t + 15 * MIN);
+  assert.equal(fallback.work.claim.minutes, 15);
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
