@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Spare Shift: two pretend loans</title>
+<style>body{font:1.15rem/1.5 system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#26394d;background:#faf9f5}li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #c5c6c2}.date{margin-left:auto}button{background:#33506b;color:#fff;border:0;border-radius:8px;font-size:1.5rem;min-width:52px;min-height:44px}button:focus-visible{outline:4px solid #ad6d00;outline-offset:3px}ul{padding:0}</style>
+<main><h1>Your loans</h1><p>Local illustration with invented books on loan and dates. Nothing is stored or sent.</p><ul id="books"></ul><p aria-live="polite" id="receipt"></p></main>
+<script>
+'use strict';
+const q=new URLSearchParams(location.search), modes=['unnamed','label-only','fixed'];
+const mode=modes.includes(q.get('mode'))?q.get('mode'):'fixed';
+// Titles are real works; the two loan records, dates and reader are fictitious.
+const rows=[{id:'dune',title:'Dune'},{id:'hobbit',title:'The Hobbit'}];
+if(q.get('order')==='reversed')rows.reverse();
+const list=document.querySelector('#books');
+for(const book of rows){
+  const row=document.createElement('li');row.dataset.id=book.id;
+  const title=document.createElement('span');title.textContent=book.title;
+  const due=document.createElement('span');due.className='date';due.textContent='Due 8 Dec';
+  const button=document.createElement('button');button.type='button';
+  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='↻';button.append(icon);
+  if(mode!=='unnamed')button.setAttribute('aria-label','Renew '+book.title);
+  button.onclick=()=>{
+    const selected=mode==='fixed'?row:list.firstElementChild;
+    selected.querySelector('.date').textContent='Due 15 Dec';
+    document.querySelector('#receipt').textContent='Renewed '+selected.firstElementChild.textContent;
+  };
+  row.append(title,due,button);list.append(row);
+}
+</script></html>

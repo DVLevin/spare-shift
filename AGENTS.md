@@ -1,0 +1,3 @@
+# Project knowledge base
+
+Start with README for the promise, `.planning/STATE.md` for current reality, `docs/ARCHITECTURE.md` for boundaries, `.planning/REQUIREMENTS.md` and `ROADMAP.md` for acceptance criteria. `DECISIONS.md` records choices; `BOARD.md` is the current queue; `JOURNAL.md` records verified progress. Add evidence rather than marking work complete from intent. Read CONTRIBUTING before using community inputs. Keep experimental data, credentials, personal transcripts and private research outside the repository. No external send, upstream merge or public deployment follows from a vote.
