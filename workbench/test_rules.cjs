@@ -269,6 +269,109 @@ test('0.2 seeds: LIB-01 and LIB-02 carry cards, DOC-03 stays in intake with only
 });
 
 // ---------------------------------------------------------------------------
+// 0.3 The checker authored nothing in the job
+// ---------------------------------------------------------------------------
+const A1 = crypto.createHash('sha256').update('patch one').digest('hex');
+const A2 = crypto.createHash('sha256').update('patch two').digest('hex');
+
+// LIB-02 has a ready fixture, so its job starts at build.
+function lib02Job() {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-02', role: 'build', reason: 'I can rework the slip.', minutes: 15 }, 1000);
+  s = E.apply(s, 'rin', 'offer', { issue: 'LIB-02', role: 'review' }, 2000);
+  s = E.apply(s, 'lea', 'close', {}, 3000);
+  assert.equal(s.work.issue, 'LIB-02');
+  assert.equal(s.work.stage, 'build');
+  return s;
+}
+// LIB-01 has no fixture yet, so its job starts at research.
+function lib01Job() {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix the handler.', minutes: 15 }, 1000);
+  s = E.apply(s, 'lea', 'close', {}, 2000);
+  assert.equal(s.work.issue, 'LIB-01');
+  assert.equal(s.work.stage, 'research');
+  return s;
+}
+
+test('0.3 the first patch author cannot check a later revision after someone else repairs it', () => {
+  let s = lib02Job();
+  let t = 4000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1 adds a printed date.', artifact_digest: A1 });
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Date still faint in grayscale.', verdict: 'repair', artifact_digest: A1 });
+  op('jo', 'claim');
+  op('jo', 'handoff', { note: 'Patch 2 prints the date in bold.', artifact_digest: A2 });
+  assert.equal(s.work.stage, 'review');
+  assert.throws(() => op('alex', 'claim'), /author/);
+  assert.throws(() => op('jo', 'claim'), /author/);
+});
+
+test('0.3 the researcher cannot check the job', () => {
+  let s = lib01Job();
+  let t = 4000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Reproduced the wrong renewal.' });
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1 targets Dune by id.', artifact_digest: A1 });
+  assert.throws(() => op('rin', 'claim'), /author/);
+});
+
+test('0.3 the check must carry the same artifact digest as the build handoff', () => {
+  let s = lib02Job();
+  let t = 4000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1 adds a printed date.', artifact_digest: A1 });
+  op('rin', 'claim');
+  assert.throws(() => op('rin', 'handoff', { note: 'Looks right.', verdict: 'pass', artifact_digest: A2 }), /artifact digest/);
+  assert.throws(() => op('rin', 'handoff', { note: 'Looks right.', verdict: 'pass' }), /artifact digest/);
+  op('rin', 'handoff', { note: 'Date readable in grayscale.', verdict: 'pass', artifact_digest: A1.toUpperCase() });
+  const lib02 = s.issues.find((x) => x.id === 'LIB-02');
+  assert.deepEqual(s.work.verdict, {
+    by: 'rin',
+    patch: 1,
+    result: 'pass',
+    card_digest: lib02.card.digest,
+    artifact_digest: A1,
+  });
+});
+
+test('0.3 a build without a digest cannot be checked against one, and a malformed digest is refused', () => {
+  let s = lib02Job();
+  let t = 4000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('alex', 'claim');
+  assert.throws(() => op('alex', 'handoff', { note: 'Patch 1.', artifact_digest: 'abc' }), /64/);
+  op('alex', 'handoff', { note: 'Patch 1 adds a printed date.' });
+  op('rin', 'claim');
+  assert.throws(() => op('rin', 'handoff', { note: 'Checked.', verdict: 'pass', artifact_digest: A1 }), /artifact digest/);
+  op('rin', 'handoff', { note: 'Checked the slip.', verdict: 'pass' });
+  assert.equal(s.work.verdict.artifact_digest, null);
+});
+
+test('0.3 refute: no author of any artifact in the job records a verdict on it', () => {
+  // Walk a job where every volunteer writes something, then try every author as checker.
+  let s = lib01Job();
+  let t = 4000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('jo', 'claim');
+  op('jo', 'handoff', { note: 'Research notes on the fixture.' });
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1.', artifact_digest: A1 });
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Repair: wrong row.', verdict: 'repair', artifact_digest: A1 });
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Patch 2 by the former checker.', artifact_digest: A2 });
+  for (const who of ['jo', 'alex', 'rin']) assert.throws(() => op(who, 'claim'), /author/, who);
+  assert.equal(s.work.stage, 'review');
+  assert.equal(s.work.verdict, null);
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);

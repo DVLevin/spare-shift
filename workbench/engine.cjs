@@ -146,6 +146,16 @@
     return v.trim();
   };
 
+  // An artifact digest is optional on a build handoff. When given, it is the SHA-256 of the patch in hex.
+  const artifactDigest = (v) => {
+    if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) return null;
+    check(
+      typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v.trim()),
+      'An artifact digest is the 64-character SHA-256 of the patch, in hex.'
+    );
+    return v.trim().toLowerCase();
+  };
+
   // ---------------------------------------------------------------------------
   // SHA-256 in plain JavaScript, synchronous, so the same digest comes out in Node and in a browser file.
   // ---------------------------------------------------------------------------
@@ -398,6 +408,12 @@
     const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
     const acceptedIssue = () => check(i && i.status === 'open', 'A maintainer must admit this issue first.');
     const active = () => check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
+    // Anyone who handed off research or a patch in this job is an author and never checks it.
+    const notAuthor = () =>
+      check(!w.authors.includes(actor), 'An author of research or a patch in this job cannot check it.');
+    const authored = () => {
+      if (!w.authors.includes(actor)) w.authors.push(actor);
+    };
 
     if (w && w.claim && w.claim.until <= now) w.claim = null;
 
@@ -487,6 +503,8 @@
         stage: win.readyFixture ? 'build' : 'research',
         claim: null,
         builder: null,
+        authors: [],
+        artifact_digest: null,
         patch: 0,
         repairs: 0,
         verdict: null,
@@ -499,7 +517,7 @@
       active();
       check(['research', 'build', 'review'].includes(w.stage), 'No open role at this stage.');
       check(!w.claim, 'This job already has an active claim.');
-      if (w.stage === 'review') check(actor !== w.builder, 'The patch author cannot check their own patch.');
+      if (w.stage === 'review') notAuthor();
       w.claim = { actor, until: now + 15 * 60 * 1000 };
       log('Claimed ' + titles[w.stage].toLowerCase() + ' for ' + w.issue + '.');
     } else if (op === 'release') {
@@ -513,24 +531,41 @@
       let old = w.stage;
       const evidence = short(args.note, 420);
       check(['research', 'build', 'review'].includes(old), 'This job is no longer open.');
+      let artifact = null;
       if (old === 'research') {
         w.stage = 'build';
+        authored();
       } else if (old === 'build') {
+        artifact = artifactDigest(args.artifact_digest);
         w.patch++;
         w.builder = actor;
+        w.artifact_digest = artifact;
         w.verdict = null;
         w.stage = 'review';
+        authored();
       } else {
-        check(actor !== w.builder, 'The patch author cannot check their own patch.');
+        notAuthor();
         check(['pass', 'repair'].includes(args.verdict), 'Record pass or request a repair.');
-        w.verdict = { by: actor, patch: w.patch, result: args.verdict };
+        artifact = artifactDigest(args.artifact_digest);
+        check(
+          artifact === w.artifact_digest,
+          'The check must name the same artifact digest as the build handoff of patch ' + w.patch + '.'
+        );
+        const job = v.issues.find((q) => q.id === w.issue);
+        w.verdict = {
+          by: actor,
+          patch: w.patch,
+          result: args.verdict,
+          card_digest: job.card.digest,
+          artifact_digest: artifact,
+        };
         if (args.verdict === 'pass') w.stage = 'decision';
         else if (w.repairs < 1) {
           w.repairs++;
           w.stage = 'build';
         } else w.stage = 'parked';
       }
-      w.evidence.push({ stage: old, actor, note: evidence, patch: w.patch });
+      w.evidence.push({ stage: old, actor, note: evidence, patch: w.patch, artifact_digest: artifact });
       w.claim = null;
       log('Handed off ' + titles[old].toLowerCase() + '.');
     } else if (op === 'decide') {
