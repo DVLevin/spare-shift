@@ -407,6 +407,85 @@ test('0.4 a claimant with no ballot on the issue chooses 5 to 60 minutes, and th
 });
 
 // ---------------------------------------------------------------------------
+// 0.5 Sealed until the round closes
+// ---------------------------------------------------------------------------
+function sealedRound() {
+  let s = E.seed();
+  let t = 1000;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('alex', 'ballot', { issue: 'LIB-02', role: 'review', reason: 'First thought.', minutes: 10 });
+  op('alex', 'withdraw');
+  op('alex', 'offer', { issue: 'LIB-02', role: 'research' });
+  op('alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix the handler.', minutes: 15 });
+  op('jo', 'ballot', { issue: 'LIB-02', role: 'build', reason: 'I can redo the slip.', minutes: 30 });
+  op('rin', 'ballot', { issue: 'LIB-01', role: 'review', reason: 'I can replay both orders.', minutes: 15 });
+  return s;
+}
+const mentions = (value, name) => JSON.stringify(value).includes('"' + name + '"');
+
+test('0.5 in an open round a peer sees coverage counts, the missing role and only their own name', () => {
+  const s = sealedRound();
+  const rin = E.view(s, 'rin');
+  const lib1 = rin.issues.find((x) => x.id === 'LIB-01');
+  const lib2 = rin.issues.find((x) => x.id === 'LIB-02');
+  assert.deepEqual(lib1.roles, { rin: 'review' });
+  assert.deepEqual(lib1.coverage, { build: 1, review: 1, research: 0 });
+  assert.equal(lib1.missing, 'Builder and checker ready');
+  assert.deepEqual(lib2.roles, {});
+  assert.deepEqual(lib2.coverage, { build: 1, review: 0, research: 1 });
+  assert.equal(lib2.missing, 'Needs a checker');
+  assert.equal(rin.myBallot.issue, 'LIB-01');
+  assert.equal(rin.revealed, null);
+});
+
+test('0.5 in an open round a peer sees no ballot, offer or withdraw event of another volunteer', () => {
+  const s = sealedRound();
+  const alex = E.view(s, 'alex');
+  const own = alex.events.filter((e) => e.actor === 'alex' || e.who === 'alex');
+  assert.equal(own.length, 4, 'Alex sees his own four events');
+  for (const viewer of ['rin', 'jo', 'lea']) {
+    const v = E.view(s, viewer);
+    assert(!v.events.some((e) => e.actor === 'alex' || e.who === 'alex'), viewer + ' sees an event of Alex');
+  }
+});
+
+test('0.5 refute: no field in another operator open-round view ties a volunteer name to a ballot or offer', () => {
+  const s = sealedRound();
+  for (const viewer of ['rin', 'jo', 'lea']) {
+    const { people, actor, ...rest } = E.view(s, viewer);
+    for (const other of ['alex', 'rin', 'jo'].filter((x) => x !== viewer)) {
+      assert(!mentions(rest, other), viewer + ' can see a field naming ' + other);
+    }
+  }
+});
+
+test('0.5 when the round closes, ballots, role names and those events are revealed', () => {
+  let s = sealedRound();
+  s = E.apply(s, 'lea', 'close', {}, 99000);
+  const rin = E.view(s, 'rin');
+  const lib1 = rin.issues.find((x) => x.id === 'LIB-01');
+  assert.deepEqual(lib1.roles, { rin: 'review', alex: 'build' });
+  assert.deepEqual(
+    rin.revealed.map((b) => b.operator + ':' + b.issue + ':' + b.role).sort(),
+    ['alex:LIB-01:build', 'jo:LIB-02:build', 'rin:LIB-01:review']
+  );
+  const alexEvents = rin.events.filter((e) => e.actor === 'alex' || e.who === 'alex');
+  assert.equal(alexEvents.length, 4);
+});
+
+test('0.5 offering a different role on the balloted issue changes the ballot, and withdrawing removes both', () => {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 15 }, 1000);
+  s = E.apply(s, 'alex', 'offer', { issue: 'LIB-01', role: 'research' }, 2000);
+  assert.equal(s.ballots.alex.role, 'research');
+  assert.equal(s.issues[0].roles.alex, 'research');
+  assert.equal(E.view(s, 'alex').myBallot.role, 'research');
+  s = E.apply(s, 'alex', 'withdraw', {}, 3000);
+  assert.equal(s.ballots.alex, undefined);
+  assert.equal(s.issues[0].roles.alex, undefined);
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);

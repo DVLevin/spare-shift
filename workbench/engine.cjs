@@ -363,6 +363,18 @@
     return Object.values(i.roles).includes('build') ? 'Needs a checker' : 'Needs a builder';
   }
 
+  // Coverage as counts per role: what a peer may see while ballots are sealed.
+  function coverage(i) {
+    const c = { build: 0, review: 0, research: 0 };
+    for (const r of Object.values(i.roles)) if (Object.hasOwn(c, r)) c[r]++;
+    return c;
+  }
+
+  // Ballots, role offers and withdrawals stay sealed from everyone else until the round closes.
+  const SEALED_OPS = ['ballot', 'offer', 'withdraw'];
+  const sealedFrom = (s, e, viewer) =>
+    s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op) && e.actor !== viewer;
+
   function counts(s) {
     const c = {};
     Object.values(s.ballots).forEach((b) => (c[b.issue] = (c[b.issue] || 0) + 1));
@@ -372,6 +384,7 @@
   function view(s, actor = 'alex', now = Date.now()) {
     check(Object.hasOwn(team, actor), 'Unknown demo operator.');
     const closed = s.phase !== 'open';
+    const own = (roles) => (Object.hasOwn(roles, actor) ? { [actor]: roles[actor] } : {});
     const w = copy(s.work);
     if (w && w.claim && w.claim.until <= now) w.claim = null;
     return {
@@ -383,6 +396,8 @@
       people: team,
       issues: s.issues.map((i) => ({
         ...copy(i),
+        roles: closed ? copy(i.roles) : own(i.roles),
+        coverage: coverage(i),
         missing: needed(i),
         covered: covered(i),
         votes: closed ? counts(s)[i.id] || 0 : null,
@@ -392,7 +407,7 @@
         ? Object.entries(s.ballots).map(([operator, b]) => ({ operator, ...copy(b) }))
         : null,
       work: w,
-      events: copy(s.events),
+      events: copy(s.events.filter((e) => !sealedFrom(s, e, actor))),
       articles: copy(articles),
     };
   }
@@ -403,7 +418,7 @@
     const i = v.issues.find((i) => i.id === args.issue);
     const w = v.work;
 
-    const log = (msg) => v.events.push({ n: v.events.length + 1, who: actor, action: msg });
+    const log = (msg) => v.events.push({ n: v.events.length + 1, round: v.round, actor, op, action: msg });
     const open = () => check(v.phase === 'open', 'This round has already closed.');
     const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
     const acceptedIssue = () => check(i && i.status === 'open', 'A maintainer must admit this issue first.');
@@ -474,12 +489,17 @@
       }
       v.ballots[actor] = { issue: i.id, role: args.role, reason: why, minutes };
       i.roles[actor] = args.role;
+      log('Cast a ballot.');
     } else if (op === 'offer') {
       open();
       volunteer();
       acceptedIssue();
       check(['build', 'review', 'research'].includes(args.role), 'Select a role.');
       i.roles[actor] = args.role;
+      // An offer on the issue of one's own ballot changes the ballot's role too, so the two never disagree.
+      const mine = v.ballots[actor];
+      if (mine && mine.issue === i.id) mine.role = args.role;
+      log('Offered a role.');
     } else if (op === 'withdraw') {
       open();
       volunteer();
@@ -487,7 +507,8 @@
       const b = v.ballots[actor];
       delete v.ballots[actor];
       const old = v.issues.find((q) => q.id === b.issue);
-      if (old && old.roles[actor] === b.role) delete old.roles[actor];
+      if (old) delete old.roles[actor];
+      log('Withdrew a ballot.');
     } else if (op === 'close') {
       open();
       check(actor === 'lea', 'Only the demo maintainer can close this round.');
