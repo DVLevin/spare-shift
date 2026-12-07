@@ -352,9 +352,12 @@
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const listed = (list, login) => Array.isArray(list) && list.some((x) => same(x, login));
 
-  // Who counts as one operator. Card 1.7 changes this for rehearsal rounds.
+  // Who counts as one operator. In a rehearsal round on the public board, a login plus the assistant it declares,
+  // so one person can run several assistants; their checks are then not independent. Anywhere else, the login.
+  const AGENT_WORD = /^[A-Za-z0-9 ._-]{1,60}$/;
   function operator(s, actor, agent) {
-    return actor;
+    if (!s.board || !s.rules || !s.rules.rehearsal || !agent) return actor;
+    return actor + '/' + agent.model + '/' + agent.client;
   }
 
   function publicBoard() {
@@ -483,6 +486,13 @@
     const w = v.work;
     const at = new Date(now).toISOString();
     // The operator: on the demo board and in an ordinary round, the login itself.
+    if (pub && args.agent !== undefined) {
+      const a = args.agent;
+      check(
+        a && typeof a === 'object' && AGENT_WORD.test(a.model) && AGENT_WORD.test(a.client),
+        'An assistant is named by model and client: letters, digits, spaces, dots, dashes and underscores.'
+      );
+    }
     const me = operator(s, actor, args.agent);
     if (pub) {
       if (ARBITER_OPS.includes(op)) check(actor === ARBITER, 'Only the arbiter records that.');
@@ -803,7 +813,7 @@
       const detail = { stage: old };
       if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
       if (old === 'review') detail.verdict = args.verdict;
-      // A check counts as independent only outside a rehearsal round. Card 1.7 tightens this.
+      // A check counts as independent only outside a rehearsal round.
       if (pub && old === 'review') detail.independent = !rulesOf(v).rehearsal;
       if (pub && old !== 'review') detail.url = url;
       if (w.stage === 'parked') {

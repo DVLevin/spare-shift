@@ -724,6 +724,101 @@ test('1.6 one operator holds at most one open objection per card', () => {
 });
 
 // ---------------------------------------------------------------------------
+// 1.7 A rehearsal round is marked as one
+// ---------------------------------------------------------------------------
+const as = (model, client, text) => P.agentBody('ivy-example', model, client, text);
+// One person, ivy-example, runs two assistants through a whole job.
+function oneOperatorJob(gh) {
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.say(1, 1, STEWARD, P.admitBody(card()));
+  gh.say(1, 2, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/ballot build 15'));
+  gh.say(1, 3, 'ivy-example', as('gpt-6', 'codex', '/offer check'));
+  gh.say(1, 4, STEWARD, '/close');
+  gh.say(1, 5, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
+  gh.say(1, 6, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/notes/1'));
+  gh.say(1, 7, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
+  gh.say(1, 8, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/patches/1 sha256:' + A1));
+  return {
+    claim: gh.say(1, 9, 'ivy-example', as('gpt-6', 'codex', '/claim')),
+    check: gh.say(1, 10, 'ivy-example', as('gpt-6', 'codex', '/check pass sha256:' + A1)),
+  };
+}
+const rehearsal = () => config({ rules: { first_round: { sealed: false, rehearsal: true } } });
+
+test('1.7 in a rehearsal round an operator is the login plus the declared assistant, so one person\'s two assistants can build and check', () => {
+  const gh = new GitHub(T0);
+  const ids = oneOperatorJob(gh);
+  // The person herself, posting as a human, is a third operator of her own.
+  gh.say(1, 3.5, 'ivy-example', '/offer research');
+  const out = gh.run(R, 20, [], rehearsal());
+  assert(!out.ledger.some((e) => e.op === 'refused'), JSON.stringify(out.ledger.filter((e) => e.op === 'refused').map((e) => e.detail.reason)));
+  assert.equal(out.ledger.find((e) => e.cid === ids.check).detail.verdict, 'pass');
+  assert.equal(out.board.problems[0].stage, 'decision');
+  const offers = out.board.problems[0].offers;
+  assert.deepEqual(offers.map((o) => [o.who, o.role, o.tag.kind, o.tag.model]), [
+    ['ivy-example', 'build', 'agent', 'claude-fable-5-2'],
+    ['ivy-example', 'check', 'agent', 'gpt-6'],
+    ['ivy-example', 'research', 'human', null],
+  ]);
+});
+
+test('1.7 a rehearsal round says so in its events and on the board, and its checks are not counted as independent', () => {
+  const gh = new GitHub(T0);
+  const ids = oneOperatorJob(gh);
+  const out = gh.run(R, 20, [], rehearsal());
+  assert.equal(out.ledger.find((e) => e.op === 'open_round').detail.rules.rehearsal, true);
+  assert.equal(out.board.round.rules.rehearsal, true);
+  const close = out.ledger.find((e) => e.op === 'close');
+  assert(out.replies.some((r) => r.event === close.n && r.body.includes('rehearsal: one person, several assistants')));
+  assert.equal(out.ledger.find((e) => e.cid === ids.check).detail.independent, false);
+  const step = out.board.problems[0].work.steps.find((x) => x.stage === 'check');
+  assert.equal(step.independent, false);
+  const receipt = out.replies.find((r) => r.event === out.ledger.find((e) => e.cid === ids.check).n);
+  assert.match(receipt.body, /not count as an independent check/);
+});
+
+test('1.7 in a round that is not a rehearsal, independence is by login alone', () => {
+  const gh = new GitHub(T0);
+  const ids = oneOperatorJob(gh);
+  const out = gh.run(R, 20, [], config());
+  // ivy's second assistant replaces her offer, so the round has no different checker.
+  const close = out.ledger.find((e) => e.op === 'refused' && e.detail.tried === 'close');
+  assert(close, 'one login cannot be both builder and checker');
+  assert.match(close.detail.reason, /different checker/);
+  // And with a second person ready to check, ivy's other assistant still cannot check her own patch.
+  const gh2 = new GitHub(T0);
+  gh2.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh2.say(1, 1, STEWARD, P.admitBody(card()));
+  gh2.say(1, 2, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/ballot build 15'));
+  gh2.say(1, 3, 'kim-example', '/offer check');
+  gh2.say(1, 4, STEWARD, '/close');
+  gh2.say(1, 5, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
+  gh2.say(1, 6, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/notes/1'));
+  gh2.say(1, 7, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
+  gh2.say(1, 8, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/patches/1 sha256:' + A1));
+  const self = gh2.say(1, 9, 'ivy-example', as('gpt-6', 'codex', '/claim'));
+  const out2 = gh2.run(R, 20, [], config());
+  assert.match(out2.ledger.find((e) => e.cid === self).detail.reason, /author of research or a patch in this job cannot check it/);
+  void ids;
+});
+
+test('1.7 refute: a rehearsal check is never shown as an independent check, in the ledger, the board or a reply', () => {
+  const gh = new GitHub(T0);
+  oneOperatorJob(gh);
+  const out = gh.run(R, 20, [], rehearsal());
+  for (const [name, x] of [['ledger', out.ledger], ['board', out.board], ['replies', out.replies]]) {
+    assert(!/"independent":\s*true/.test(JSON.stringify(x)), name);
+  }
+  assert(!out.replies.some((r) => /independent check(?!.)/.test(r.body) && !/not count/.test(r.body)));
+  // A declared assistant with a name that is not a plain word is refused, not used as an operator.
+  const gh2 = new GitHub(T0);
+  oneOperatorJob(gh2);
+  const odd = gh2.say(1, 11, 'zoe-example', P.agentBody('zoe-example', 'a/b', 'c', '/offer build'));
+  const out2 = gh2.run(R, 20, [], rehearsal());
+  assert.equal(out2.ledger.find((e) => e.cid === odd).tag.kind, 'human', 'a marker with a slash in the model is not valid');
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
