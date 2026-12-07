@@ -89,7 +89,7 @@ test('1.1 a login outside board/roles.json is refused admit, close, decide, use 
   assert.throws(() => op('mallory-example', 'decide', { verdict: 'accept' }), /Only a maintainer can decide/);
   op(STEWARD, 'decide', { verdict: 'accept' });
   assert.throws(() => op('mallory-example', 'record_use', { issue: 1, use: 'confirmed' }), /Only the steward of this card/);
-  op(STEWARD, 'record_use', { issue: 1, use: 'confirmed' });
+  op(STEWARD, 'record_use', { issue: 1, use: 'confirmed', note: 'The desk confirmed it.' });
   assert.throws(() => op('mallory-example', 'next_round', { rules: { sealed: false, rehearsal: false } }), /Only a steward can start the next round/);
   op(STEWARD, 'next_round', { rules: { sealed: false, rehearsal: false } });
   assert.equal(s.round, 'R-02');
@@ -913,6 +913,63 @@ test('1.12 refute: two fresh accounts cannot build and check a job in a counted 
   for (const id of tries) assert.equal(out.ledger.find((e) => e.cid === id).op, 'refused');
   assert(!out.ledger.some((e) => ['claim', 'handoff'].includes(e.op)));
   assert.equal(out.board.problems[0].work.stage, 'research');
+});
+
+// ---------------------------------------------------------------------------
+// 1.13 Receipts name their evidence
+// ---------------------------------------------------------------------------
+const OTHER = 'https://github.com/example-org/opening-hours';
+function jobWith(gh, c, decide) {
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  const admit = gh.say(1, 1, STEWARD, P.admitBody(c));
+  const steps = ['/ballot build 15', '/offer check', '/close', '/approve @ben-example', '/approve @kim-example', '/claim', '/handoff https://example.org/notes/1', '/claim', '/handoff https://example.org/patches/1 sha256:' + A1, '/claim', '/check pass sha256:' + A1];
+  const who = ['ben-example', 'kim-example', STEWARD, STEWARD, STEWARD, 'ben-example', 'ben-example', 'ben-example', 'ben-example', 'kim-example', 'kim-example'];
+  steps.forEach((body, k) => gh.say(1, 2 + k, who[k], body));
+  return { admit, decide: decide ? gh.say(1, 20, STEWARD, decide) : null };
+}
+
+test('1.13 /use confirmed or /use failed with no note is refused and asks who confirmed it and how; the note shows on the board, not in the ledger', () => {
+  const gh = new GitHub(T0);
+  jobWith(gh, card(), '/decide accept');
+  const bare = gh.say(1, 21, STEWARD, '/use confirmed');
+  const failed = gh.say(1, 22, STEWARD, '/use failed\n\n');
+  const noted = gh.say(1, 23, STEWARD, '/use confirmed\nThe desk lead, Mon 14 Dec, NOTE-TEXT-HERE.');
+  const out = gh.run(R, 30, [], config());
+  for (const id of [bare, failed]) assert.match(out.ledger.find((e) => e.cid === id).detail.reason, /who confirmed it and how/);
+  assert.deepEqual(out.ledger.find((e) => e.cid === noted).detail, { use: 'confirmed' });
+  const use = out.board.problems[0].outcome.use;
+  assert.deepEqual([use.state, use.note], ['confirmed', 'The desk lead, Mon 14 Dec, NOTE-TEXT-HERE.']);
+  assert(!JSON.stringify(out.ledger).includes('NOTE-TEXT-HERE'));
+});
+
+test('1.13 a card whose target is another project needs consent to pass lint; a target in this repository does not', () => {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'One', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(2, 0.5, { by: 'ana-example', title: 'Two', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(3, 0.7, { by: 'ana-example', title: 'Three', body: P.proposalBody(NEED), labels: ['proposal'] });
+  const none = gh.say(1, 1, STEWARD, P.admitBody({ ...card(), target: OTHER }));
+  const ok = gh.say(2, 2, STEWARD, P.admitBody({ ...card(), target: OTHER, consent: OTHER + '/issues/7#issuecomment-1' }));
+  const home = gh.say(3, 3, STEWARD, P.admitBody({ ...card(), target: P.WEB + '/tree/main/docs' }));
+  const out = gh.run(R, 10, [], config());
+  assert.match(out.ledger.find((e) => e.cid === none).detail.reason, /consent is missing/);
+  assert.equal(out.ledger.find((e) => e.cid === ok).op, 'admit');
+  assert.equal(out.ledger.find((e) => e.cid === home).op, 'admit');
+  const cards = out.board.problems.map((p) => p.card && [p.n, p.card.target, p.card.consent]);
+  assert.deepEqual(cards, [null, [2, OTHER, OTHER + '/issues/7#issuecomment-1'], [3, P.WEB + '/tree/main/docs', null]]);
+});
+
+test('1.13 /decide accept on a card that changes another project needs a link to that project\'s own decision, kept as outcome.upstream', () => {
+  const c = { ...card(), target: OTHER, consent: OTHER + '/issues/7#issuecomment-1' };
+  const gh = new GitHub(T0);
+  const ids = jobWith(gh, c, '/decide accept');
+  const linked = gh.say(1, 21, STEWARD, '/decide accept ' + OTHER + '/pull/12#issuecomment-9');
+  const out = gh.run(R, 30, [], config());
+  assert.match(out.ledger.find((e) => e.cid === ids.decide).detail.reason, /own decision/);
+  assert.equal(out.ledger.find((e) => e.cid === linked).detail.upstream, OTHER + '/pull/12#issuecomment-9');
+  assert.equal(out.board.problems[0].outcome.upstream, OTHER + '/pull/12#issuecomment-9');
+  const gh2 = new GitHub(T0);
+  jobWith(gh2, card(), '/decide accept');
+  assert.equal(gh2.run(R, 30, [], config()).board.problems[0].outcome.upstream, null);
 });
 
 // ---------------------------------------------------------------------------

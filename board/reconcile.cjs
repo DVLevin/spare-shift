@@ -60,7 +60,7 @@ function callOf(e) {
     case 'unshelve':
       return { op: e.op, args: { issue: e.issue } };
     case 'admit': {
-      const args = { ...a, card: d.card, consent: true };
+      const args = { ...a, card: d.card, consent: true, home: d.home };
       if (d.title !== null && d.title !== undefined) args.title = d.title;
       return { op: e.op, args };
     }
@@ -75,9 +75,9 @@ function callOf(e) {
         ? { op: e.op, args: { ...a, verb: 'check', verdict: d.verdict, artifact_digest: d.artifact_digest } }
         : { op: e.op, args: { ...a, verb: 'handoff', url: d.url, artifact_digest: d.artifact_digest } };
     case 'decide':
-      return { op: e.op, args: { ...a, verdict: d.outcome === 'accepted' ? 'accept' : 'decline' } };
+      return { op: e.op, args: { ...a, verdict: d.outcome === 'accepted' ? 'accept' : 'decline', upstream: d.upstream } };
     case 'record_use':
-      return { op: e.op, args: { ...a, use: d.use } };
+      return { op: e.op, args: { ...a, use: d.use, note: d.use === 'unknown' ? undefined : 'kept in the comment' } };
     case 'say':
       return { op: e.op, args: { ...a, type: d.type, ref: e.cid, url: e.src } };
     case 'answer':
@@ -145,16 +145,17 @@ function absorb(meta, s, e) {
       const build = p.steps.filter((x) => x.stage === 'build').pop();
       p.steps.push(step('check', e, { patch: d.patch, artifact: { url: build ? build.artifact.url : null, digest: d.artifact_digest }, verdict: d.verdict, independent: d.independent === true }));
     }
-    if (d.outcome === 'parked') p.outcome = { decision: 'parked', at: e.ts, use: null };
+    if (d.outcome === 'parked') p.outcome = { decision: 'parked', at: e.ts, use: null, upstream: null };
   } else if (e.op === 'decide') {
     const p = problemMeta(meta, e.issue);
     p.steps.push(step('decision', e, { patch: d.patch, decision: d.outcome }));
-    p.outcome = { decision: d.outcome, at: e.ts, use: null };
+    p.outcome = { decision: d.outcome, at: e.ts, use: null, upstream: d.upstream || null };
   } else if (e.op === 'record_use') {
     const p = problemMeta(meta, e.issue);
     p.steps.push(step('use', e, { use: d.use }));
-    p.outcome.use = { state: d.use, at: e.ts };
-  } else if (e.op === 'shelve' && d.outcome === 'parked') problemMeta(meta, e.issue).outcome = { decision: 'parked', at: e.ts, use: null };
+    p.outcome.use = { state: d.use, at: e.ts, note: null };
+    p.useCid = e.cid;
+  } else if (e.op === 'shelve' && d.outcome === 'parked') problemMeta(meta, e.issue).outcome = { decision: 'parked', at: e.ts, use: null, upstream: null };
   else if (e.op === 'next_round') meta.tags.clear();
 }
 
@@ -296,7 +297,7 @@ function commandOf(e) {
     case 'handoff':
       return d.stage === 'check' ? '/check ' + d.verdict + dig(d.artifact_digest) : '/handoff ' + d.url + dig(d.artifact_digest);
     case 'decide':
-      return '/decide ' + (d.outcome === 'accepted' ? 'accept' : 'decline');
+      return '/decide ' + (d.outcome === 'accepted' ? 'accept' : 'decline') + (d.upstream ? ' ' + d.upstream : '');
     case 'record_use':
       return '/use ' + d.use;
     case 'next_round':
@@ -398,7 +399,7 @@ function problemCore(s, meta, i, now) {
     stage: stageOf(i, job),
     round: p.round,
     proposed: p.proposed,
-    card: i.card ? { ...i.card, steward: i.steward, admitted: p.admitted } : null,
+    card: i.card ? { ...i.card, target: i.card.target || null, consent: i.card.consent || null, steward: i.steward, admitted: p.admitted } : null,
     offers,
     missing: ['research', 'build', 'check'].filter((r) => !have.has(r)),
     work,
@@ -479,6 +480,13 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     if (!shown(s, i) || !issue) continue;
     const core = problemCore(s, meta, i, now);
     const talk = postsOf(s, meta, i, comments, cfg);
+    // The note of a use receipt is the comment's own text: untrusted, and never in the ledger.
+    const pm = meta.p.get(i.id);
+    if (core.outcome && core.outcome.use && pm && pm.useCid) {
+      const c = comments.find((x) => x.id === pm.useCid);
+      const note = c ? cap(C.commandLine(C.readHeader(c.body, c.user.login).lines).after.join('\n')).text.slice(0, 1000) : '';
+      core.outcome = { ...core.outcome, use: { ...core.outcome.use, note: note || null } };
+    }
     const answers = C.parseProposal(issue.body).answers;
     problems.push({
       n: core.n,
@@ -629,7 +637,8 @@ function reconcile(ledger, issues, comments, config) {
       if (parsed.error) throw new C.Refusal(parsed.error);
       req = { name: parsed.name, tokens: parsed.tokens };
       if (parsed.name === 'admit') Object.assign(req, C.cardBlock(cl.after.join('\n')));
-      const call = C.toCall(req, { issue: n, cid: c.id, url: c.html_url, agent, steward: listed(s.board.stewards, login) });
+      const note = cl.after.join('\n').trim();
+      const call = C.toCall(req, { issue: n, cid: c.id, url: c.html_url, agent, steward: listed(s.board.stewards, login), home: 'https://github.com/' + cfg.repo, note });
       const e = act(login, call.op, call.args, clock, extra);
       const r = receipt(e, s);
       if (r) replies.push(r);
@@ -694,6 +703,8 @@ function replayCore(ledger, board) {
 function coreOf(p) {
   const out = {};
   for (const k of ['n', 'title_by', 'stage', 'round', 'proposed', 'card', 'offers', 'missing', 'work', 'outcome']) out[k] = p[k];
+  // The note of a use receipt comes from the comment, not the ledger, so replay leaves it out.
+  if (out.outcome && out.outcome.use) out.outcome = { ...out.outcome, use: { ...out.outcome.use, note: null } };
   return out;
 }
 

@@ -129,7 +129,7 @@ function toCall(req, ctx) {
       arity(t, 0, 0, '/admit with the card in a json code block');
       // A steward hears what is wrong with the card. Anyone else hears which role is needed.
       if (ctx.steward && req.cardError) refuse(req.cardError);
-      const args = { ...a, card: req.card, consent: true };
+      const args = { ...a, card: req.card, consent: true, home: ctx.home };
       if (req.title !== undefined) args.title = req.title;
       return { op: 'admit', args };
     }
@@ -158,12 +158,14 @@ function toCall(req, ctx) {
       arity(t, 1, 2, '/check pass or /check repair, with sha256:<hex> when the patch has a digest');
       return { op: 'handoff', args: { ...a, verb: 'check', verdict: oneOf(t[0], ['pass', 'repair'], 'A verdict'), artifact_digest: t.length > 1 ? sha(t[1]) : null } };
     case 'decide': {
-      arity(t, 1, 1, '/decide accept or /decide decline');
-      return { op: 'decide', args: { ...a, verdict: oneOf(t[0], ['accept', 'decline'], 'A decision') } };
+      arity(t, 1, 2, '/decide accept, /decide accept <link to the other project\'s decision>, or /decide decline');
+      const args = { ...a, verdict: oneOf(t[0], ['accept', 'decline'], 'A decision') };
+      if (t.length > 1) args.upstream = t[1];
+      return { op: 'decide', args };
     }
     case 'use':
       arity(t, 1, 1, '/use confirmed, /use failed or /use unknown');
-      return { op: 'record_use', args: { ...a, use: oneOf(t[0], ['confirmed', 'failed', 'unknown'], 'Use') } };
+      return { op: 'record_use', args: { ...a, use: oneOf(t[0], ['confirmed', 'failed', 'unknown'], 'Use'), note: ctx.note } };
     case 'next': {
       arity(t, 0, 2, '/next open, or /next open rehearsal');
       const words = t.map((x) => oneOf(x, ['open', 'sealed', 'rehearsal'], 'A round rule'));

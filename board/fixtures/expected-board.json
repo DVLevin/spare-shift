@@ -64,6 +64,8 @@
         ],
         "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
         "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "target": null,
+        "consent": null,
         "steward": "DVLevin",
         "admitted": "2026-12-08T09:04:00.000Z"
       },
@@ -208,8 +210,10 @@
         "at": "2026-12-08T09:20:00.000Z",
         "use": {
           "state": "confirmed",
-          "at": "2026-12-08T09:30:00.000Z"
-        }
+          "at": "2026-12-08T09:30:00.000Z",
+          "note": "The desk printed the new slip on Monday."
+        },
+        "upstream": null
       },
       "posts": [
         {
@@ -736,6 +740,8 @@
         ],
         "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
         "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "target": null,
+        "consent": null,
         "steward": "DVLevin",
         "admitted": "2026-12-08T09:10:00.000Z"
       },

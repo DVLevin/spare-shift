@@ -273,14 +273,21 @@
   // ---------------------------------------------------------------------------
   // The card checker. lint(card) lists what is missing; an empty list means the card can be admitted.
   // ---------------------------------------------------------------------------
-  const CARD_FIELDS = ['claim', 'scenarios', 'refute', 'inputs', 'scope_not', 'accept_if'];
+  const CARD_FIELDS = ['claim', 'scenarios', 'refute', 'inputs', 'scope_not', 'accept_if', 'target', 'consent'];
+  // A card may name the project its result would change. A project other than this one must have agreed.
+  const sameProject = (url, home) => {
+    const u = String(url).toLowerCase();
+    const h = String(home || '').toLowerCase();
+    return Boolean(h) && (u === h || u.startsWith(h + '/') || u.startsWith(h + '#'));
+  };
+  const external = (card, home) => Boolean(card && card.target) && !sameProject(card.target, home);
   const STEPS = ['given', 'when', 'then'];
   const LIMITS = { claim: 240, refute: 400, accept_if: 240, step: 240, entry: 200, entries: 10 };
 
   const blank = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
   const fits = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= n;
 
-  function lint(card) {
+  function lint(card, home) {
     if (!card || typeof card !== 'object' || Array.isArray(card)) return ['the card is missing'];
     const problems = [];
     for (const k of Object.keys(card)) {
@@ -325,6 +332,15 @@
     list('inputs');
     list('scope_not');
     text('accept_if', LIMITS.accept_if);
+    const url = (name) => {
+      const v = card[name];
+      if (v === undefined || v === null) return null;
+      if (typeof v !== 'string' || v.length > 300 || !LINK.test(v)) problems.push(name + ' must be an https link of at most 300 characters');
+      return v;
+    };
+    url('target');
+    const consent = url('consent');
+    if (external(card, home) && consent === null) problems.push('consent is missing: a card that changes another project links to where its maintainer agreed');
     if (problems.length === 0 && card.digest !== undefined && card.digest !== digest(card)) {
       problems.push('digest does not match the card');
     }
@@ -341,6 +357,7 @@
       scope_not: card.scope_not.map((x) => x.trim()),
       accept_if: card.accept_if.trim(),
     };
+    for (const k of ['target', 'consent']) if (typeof card[k] === 'string') c[k] = card[k];
     c.digest = digest(c);
     return c;
   }
@@ -644,15 +661,19 @@
         check(actor === 'lea' && i && i.status === 'intake', 'Only the demo steward and maintainer can admit an intake item.');
       }
       check(args.consent === true, 'Confirm the fictional maintainer and public-input check.');
-      const problems = lint(args.card);
+      const home = pub && typeof args.home === 'string' ? args.home : undefined;
+      const problems = lint(args.card, home);
       check(problems.length === 0, 'The card is not ready: ' + problems.join('; ') + '.');
       i.card = freeze(args.card);
+      i.home = pub && i.card.target ? home || null : null;
       i.steward = actor;
       if (!blank(args.title)) i.title = said(args.title, 'Give the job a short title', 90);
       else if (!i.title && !pub) i.title = i.card.claim;
       i.status = 'open';
       i.admitted = Math.max(...v.issues.map((p) => p.admitted || 0)) + 1;
-      log(i.id, pub ? { card_digest: i.card.digest, card: copy(i.card), title: i.title } : { card_digest: i.card.digest });
+      const admitted = { card_digest: i.card.digest, card: copy(i.card), title: i.title };
+      if (i.home) admitted.home = i.home;
+      log(i.id, pub ? admitted : { card_digest: i.card.digest });
     } else if (op === 'ballot') {
       open();
       volunteer();
@@ -852,10 +873,23 @@
         );
       }
       check(['accept', 'decline'].includes(args.verdict), 'Choose accept or decline.');
+      let upstream = null;
+      if (pub) {
+        const job = v.issues.find((q) => q.id === w.issue);
+        if (args.verdict === 'accept' && external(job.card, job.home)) {
+          check(args.upstream, "This card changes another project. Name that project's own decision: /decide accept <link>.");
+        }
+        if (args.upstream !== undefined && args.upstream !== null) upstream = link(args.upstream);
+      }
       w.stage = args.verdict === 'accept' ? 'accepted' : 'declined';
       w.use = 'Unknown';
       finish(w.stage);
-      log(w.issue, { outcome: w.stage, patch: w.patch });
+      const decided = { outcome: w.stage, patch: w.patch };
+      if (pub) {
+        v.issues.find((q) => q.id === w.issue).outcome.upstream = upstream;
+        if (upstream) decided.upstream = upstream;
+      }
+      log(w.issue, decided);
     } else if (op === 'record_use') {
       // Only the steward who vouched for the card records whether the result was used.
       check(i, pub ? NO_PROBLEM : 'No such issue.');
@@ -863,6 +897,10 @@
       check(i.outcome && i.outcome.decision === 'accepted', 'Use can be recorded only for an accepted job.');
       const use = USE[String(args.use).toLowerCase()];
       check(use, 'Record use as confirmed, failed or unknown.');
+      // A receipt names its evidence. The note stays in the comment; the engine only checks it is there.
+      if (pub && use !== 'Unknown') {
+        check(typeof args.note === 'string' && args.note.trim() !== '', 'Say who confirmed it and how, on the lines after the /use line.');
+      }
       i.outcome.use = use;
       // On the public board the note is the comment itself, so the engine keeps none.
       i.outcome.use_note = pub ? null : said(args.note, 'Add a short note on what was observed');
