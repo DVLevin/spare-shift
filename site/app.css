@@ -166,7 +166,7 @@ h3 { font: 650 18px/1.3 var(--sans); letter-spacing: -.01em; }
 .stage { border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
 .jobstamp { color: var(--accentInk); background: var(--accent); border-radius: 4px; padding: 1px 6px; }
 .pcard h3 { font: 500 21px/1.22 var(--serif); letter-spacing: -.015em; margin: 6px 0 2px; }
-.pcard h3 a { display: block; padding: 8px 0; text-decoration: none; }
+.pcard h3 a { display: block; padding: 10px 0; text-decoration: none; }
 .pcard h3 a:hover { text-decoration: underline; }
 .pcard .meta { font-size: 13px; color: var(--sub); margin-top: 10px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
 .backing { display: inline-flex; align-items: center; gap: 5px; font-weight: 650; font-size: 14px; }
@@ -373,7 +373,8 @@ pre.code {
 
 /* Ledger */
 .filters { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: end; }
-.filters .field { margin-top: 10px; min-width: 11rem; }
+.filters .field { margin-top: 10px; flex: 1 1 11rem; min-width: 0; max-width: 100%; }
+.filters select { max-width: 100%; }
 .ltable { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px; background: var(--card); border: 1px solid var(--line); }
 .ltable th, .ltable td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
 .ltable thead th { font: 650 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--sub); border-top: 0; background: var(--pale); }
@@ -451,3 +452,23 @@ pre.code {
   .top nav, .skip, .feed, .banner a, .btn { display: none; }
   body { background: #fff; color: #000; }
 }
+.tablewrap { overflow-x: auto; }
+.banner.paused { background: var(--pale); color: var(--ink); border-bottom: 2px solid var(--warn); }
+.banner.paused .stamp { color: var(--warn); border-color: var(--warn); }
+.approved { font: 650 11px/1.35 var(--mono); text-transform: uppercase; letter-spacing: .08em; border: 1.5px solid var(--green); color: var(--green); border-radius: 4px; padding: 1px 5px; }
+.stage.awaiting { border-style: dashed; border-color: var(--goldline); }
+.outside { font: 12.5px/1.45 var(--mono); color: var(--sub); }
+.callout { border: 2px solid var(--green); border-radius: 12px; padding: 16px 18px; background: var(--card); max-width: 76ch; margin-top: 18px; }
+.callout h2 { font-size: 22px; margin-bottom: 6px; }
+.callout .row { margin-top: 10px; }
+.participants { font-size: 14px; }
+.chip { display: inline-block; vertical-align: middle; }
+.person { grid-template-columns: minmax(0, 1fr); }
+.person > * { min-width: 0; }
+.tabpanel > div + p { margin-top: 12px; }
+#post-snippet h3 { margin-top: 16px; }
+.terms .participants, .panel .participants { margin-top: 10px; }
+#paste .field { max-width: 28rem; }
+@media (max-width: 760px) { .ltable td:empty { display: none; } }
+.ltable td { overflow-wrap: break-word; }
+.ltable td.det { overflow-wrap: anywhere; }

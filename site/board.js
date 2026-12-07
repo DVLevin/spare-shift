@@ -11,12 +11,14 @@
     proposed: 'Needs backing', carded: 'Open for volunteers', in_work: 'In work', decision: 'Waiting for a decision',
     accepted: 'Accepted', declined: 'Declined', parked: 'Parked', other: 'Unknown stage',
   };
+  const stageWord = (p) => (SS.awaitingUse(p) ? 'Accepted, use not yet confirmed' : STAGE_WORD[p.stage]);
   const LANES = [
     { id: 'in_work', stages: ['in_work'], title: 'In work', help: 'This round’s job. Volunteers hold its stages one claim at a time.' },
     { id: 'decision', stages: ['decision'], title: 'Waiting for a decision', help: 'Checked by someone who wrote none of it. The maintainer accepts or declines.' },
+    { id: 'awaiting_use', stages: ['accepted'], awaiting: true, hideEmpty: true, title: 'Accepted, use not yet confirmed', help: 'Accepted by the maintainer. Not finished until the steward records whether it was used.' },
     { id: 'carded', stages: ['carded'], title: 'Open for volunteers', help: 'A steward wrote and froze the card. Cast a ballot or offer a role with your assistant.' },
     { id: 'proposed', stages: ['proposed'], title: 'Needs backing', help: 'Brought by someone and waiting for a steward. Back the ones you want worked.' },
-    { id: 'finished', stages: ['accepted', 'declined', 'parked'], title: 'Finished', help: 'Accepted, declined or parked. Each one is a recorded result.' },
+    { id: 'finished', stages: ['accepted', 'declined', 'parked'], awaiting: false, title: 'Finished', help: 'Declined, parked, or accepted with a use receipt. Each one is a recorded result.' },
     { id: 'other', stages: ['other'], title: 'Other', help: 'Problems in a stage this page does not know yet.', hideEmpty: true },
   ];
   const NEED_Q = [
@@ -49,7 +51,8 @@
     if (safe && !SS.mode.inert) return h('a', { class: 'btn ' + (cls || ''), href: safe }, label);
     return h('span', { class: 'btn ' + (cls || ''), 'aria-disabled': 'true', title: 'Links to GitHub are off in the sample.' }, label);
   }
-  const issueLink = (p) => (SS.ghUrl(p.url) ? p.url : SS.issueUrl(p.n));
+  // Issue links are built from the validated number, never taken from the data.
+  const issueLink = (p) => SS.issueUrl(p.n);
 
   function dataTime(b) {
     const line = h('p', { class: 'datatime' });
@@ -76,6 +79,7 @@
       else if (claim) put(dd, SS.tagEl(claim.who, claim.tag, { small: true, noRoles: true }), h('span', { class: 'mins' }, 'holds the claim'));
       else for (const o of offers) put(dd, h('span', { class: 'row' }, SS.tagEl(o.who, o.tag, { small: true, noRoles: true }), h('span', { class: 'mins' }, (o.ballot ? 'ballot' : 'offer') + (o.minutes ? ', ' + o.minutes + ' min' : ''))));
       if (p.missing.includes(role)) put(dd, h('span', { class: 'missing' }, 'missing'));
+      if (role === 'check' && did.length && SS.isRehearsal(state.data, p.round)) put(dd, h('span', { class: 'rehearsal-note' }, SS.REHEARSAL));
       if (!dd.childNodes.length) put(dd, h('span', { class: 'mins' }, 'nobody yet'));
       put(dl, h('dt', null, role), dd);
     }
@@ -91,7 +95,7 @@
     return h('article', { class: 'pcard' + (isJob ? ' job' : ''), 'aria-labelledby': id },
       h('div', { class: 'pcard-top' },
         h('span', { class: 'stamp' }, p.n ? '#' + p.n : 'no number'),
-        h('span', { class: 'stamp stage' }, STAGE_WORD[p.stage]),
+        h('span', { class: 'stamp stage' + (SS.awaitingUse(p) ? ' awaiting' : '') }, stageWord(p)),
         isJob ? h('span', { class: 'stamp jobstamp' }, 'This round’s job') : null,
         backingEl(p)),
       h('h3', { id }, p.n ? h('a', { href: '#p=' + p.n, dataset: { key: 'p-' + p.n } }, bdi(p.title)) : bdi(p.title)),
@@ -145,7 +149,7 @@
   function sortLane(list, b) {
     const job = b.round && b.round.job;
     return list.slice().sort((a, c) =>
-      (c.n === job) - (a.n === job) || Date.parse(c.outcome ? c.outcome.at : 0) - Date.parse(a.outcome ? a.outcome.at : 0) || SS.backingOf(c) - SS.backingOf(a) || (a.n || 0) - (c.n || 0));
+      (c.n === job) - (a.n === job) || (Date.parse(c.outcome ? c.outcome.at : '') || 0) - (Date.parse(a.outcome ? a.outcome.at : '') || 0) || (a.n || 0) - (c.n || 0));
   }
 
   function boardView() {
@@ -160,7 +164,7 @@
           h('div', { class: 'row' }, h('a', { class: 'btn primary', href: SS.internal('bring.html') }, 'Bring the first problem')))));
     } else {
       LANES.forEach((lane) => {
-        const items = sortLane(b.problems.filter((p) => lane.stages.includes(p.stage)), b);
+        const items = sortLane(b.problems.filter((p) => lane.stages.includes(p.stage) && (lane.awaiting === undefined || lane.awaiting === SS.awaitingUse(p))), b);
         if (!items.length && lane.hideEmpty) return;
         const hid = 'lane-' + lane.id + '-h';
         put(lanes, h('section', { class: 'lane', id: 'lane-' + lane.id, 'aria-labelledby': hid },
@@ -206,6 +210,8 @@
       h('h3', null, 'Inputs volunteers may use'), c.inputs.length ? h('ul', null, c.inputs.map((x) => h('li', { dir: 'auto' }, x))) : h('p', { class: 'sub' }, 'None listed.'),
       h('h3', null, 'Stays out'), h('p', { dir: 'auto' }, c.scope_not || 'Not written.'),
       h('h3', null, 'If it passes, the steward will'), h('p', { dir: 'auto' }, c.accept_if || 'Not written.'),
+      c.target ? [h('h3', null, 'Where the change would go'), h('p', { class: 'outside' }, SS.urlText(c.target))] : null,
+      c.consent ? [h('h3', null, 'Consent from that project'), h('p', { class: 'outside' }, SS.urlText(c.consent))] : null,
       h('h3', null, 'Digest of the frozen card'), h('p', { class: 'digest' }, c.digest || 'none'));
   }
   function rolesPanel(p) {
@@ -245,6 +251,13 @@
     if (p.outcome && p.outcome.decision && !steps.some((s) => s.stage === 'decision')) {
       items.push(h('li', null, h('span', { class: 'what' }, 'Outcome: ' + p.outcome.decision), SS.timeEl(p.outcome.at)));
     }
+    const use = p.outcome && p.outcome.use;
+    if (use && use.state && !steps.some((s) => s.stage === 'use')) items.push(h('li', null, h('span', { class: 'what' }, 'Use ' + use.state), SS.timeEl(use.at)));
+    if (use && use.note) {
+      items.push(h('li', null, h('span', null, h('span', { class: 'untrusted' }, 'Untrusted text'), ' The steward recorded:'), h('span', { class: 'post-text', dir: 'auto' }, use.note)));
+    }
+    if (SS.awaitingUse(p)) items.push(h('li', null, h('span', { class: 'what' }, 'Accepted, use not yet confirmed'), h('span', { class: 'sub' }, 'The steward records later whether it was used.')));
+    if (p.outcome && p.outcome.upstream) items.push(h('li', null, h('span', { class: 'what' }, 'Sent upstream'), h('span', { class: 'outside' }, SS.urlText(p.outcome.upstream))));
     return h('section', { class: 'panel', 'aria-labelledby': 'rec-h' },
       h('h2', { id: 'rec-h' }, 'Receipts'),
       h('p', { class: 'hint' }, 'Check, decision and use are three separate receipts. None of them implies the next.'),
@@ -313,7 +326,7 @@
     const head = h('header', { class: 'pv-head' + (isJob ? ' job' : '') },
       h('div', { class: 'row' },
         h('span', { class: 'stamp' }, '#' + p.n),
-        h('span', { class: 'stamp stage' }, STAGE_WORD[p.stage]),
+        h('span', { class: 'stamp stage' + (SS.awaitingUse(p) ? ' awaiting' : '') }, stageWord(p)),
         p.round ? h('span', { class: 'stamp' }, 'Round ', bdi(p.round)) : null,
         isJob ? h('span', { class: 'stamp jobstamp' }, 'This round’s job') : null),
       h('h1', { tabindex: '-1', dir: 'auto' }, p.title),

@@ -166,6 +166,7 @@
         refute: text(card.refute, 1000), inputs: arr(card.inputs).slice(0, 20).map((x) => text(x, 600)).filter(Boolean),
         scope_not: text(card.scope_not, 1000), accept_if: text(card.accept_if, 1000),
         digest: cap(str(card.digest), 140), steward: card.steward == null ? null : login(card.steward), admitted: iso(card.admitted),
+        target: cap(str(card.target), 600) || null, consent: cap(str(card.consent), 600) || null,
       },
       offers: arr(o.offers).slice(0, 60).map((x) => {
         const f = obj(x);
@@ -182,7 +183,8 @@
       },
       outcome: outcome && {
         decision: oneOf(outcome.decision, ['accepted', 'declined', 'parked']), at: iso(outcome.at),
-        use: isObj(outcome.use) ? { state: oneOf(outcome.use.state, ['confirmed', 'failed', 'unknown']), at: iso(outcome.use.at) } : null,
+        use: isObj(outcome.use) ? { state: oneOf(outcome.use.state, ['confirmed', 'failed', 'unknown']), at: iso(outcome.use.at), note: text(outcome.use.note, 2000) || null } : null,
+        upstream: cap(str(outcome.upstream), 600) || null,
       },
       posts: arr(o.posts).slice(-200).map(normPost),
       posts_total: nonneg(o.posts_total),
@@ -193,7 +195,7 @@
     return {
       n: Number.isSafeInteger(o.n) ? o.n : null, ts: iso(o.ts), round: cap(str(o.round), 40),
       actor: login(o.actor), tag: normTag(o.tag), op: cap(str(o.op), 40) || 'unknown',
-      issue: pos(o.issue), detail: obj(o.detail), src: str(o.src),
+      issue: pos(o.issue), detail: obj(o.detail), src: str(o.src), engine: cap(str(o.engine), 60) || null,
     };
   }
   function normBoard(raw) {
@@ -201,14 +203,17 @@
     const r = isObj(raw.round) ? raw.round : null;
     const rules = r ? obj(r.rules) : {};
     const board = {
-      schema: raw.schema, sample: bool(raw.sample), repo: cap(str(raw.repo), 100),
+      schema: raw.schema, sample: bool(raw.sample), paused: bool(raw.paused), repo: cap(str(raw.repo), 100),
       as_of: iso(raw.as_of), built: iso(raw.built),
       round: r && {
         id: cap(str(r.id), 40) || 'unnamed', phase: oneOf(r.phase, ['open', 'closed']),
         rules: { sealed: bool(rules.sealed), rehearsal: bool(rules.rehearsal), pilot: bool(rules.pilot) },
         opened: iso(r.opened), job: pos(r.job),
       },
-      roles: { stewards: arr(obj(raw.roles).stewards).map(login), maintainers: arr(obj(raw.roles).maintainers).map(login) },
+      roles: {
+        stewards: arr(obj(raw.roles).stewards).map(login), maintainers: arr(obj(raw.roles).maintainers).map(login),
+        approved: arr(obj(raw.roles).approved).map(login),
+      },
       problems: arr(raw.problems).slice(0, 500).map(normProblem),
       events: arr(raw.events).slice(-300).map(normEvent),
       people: arr(raw.people).slice(0, 500).map((x) => {
@@ -219,7 +224,7 @@
           roles: arr(o.roles).map((m) => cap(str(m), 30)).filter(Boolean).slice(0, 12),
           shifts: nonneg(o.shifts), minutes: nonneg(o.minutes), posts: nonneg(o.posts),
         };
-      }),
+      }).sort((a, b) => a.who.localeCompare(b.who, 'en', { sensitivity: 'base' })),
     };
     // Rules of each round we can see: the current round, and any round started inside the event window.
     board.rulesByRound = new Map();
@@ -232,6 +237,10 @@
     return board;
   }
   const isRehearsal = (board, round) => Boolean(round && board.rulesByRound.get(round) && board.rulesByRound.get(round).rehearsal);
+  const anyRehearsal = (board) => Array.from(board.rulesByRound.values()).some((r) => r.rehearsal);
+  // An accepted job is finished only once a use receipt exists.
+  const hasUse = (p) => Boolean((p.outcome && p.outcome.use && p.outcome.use.state) || (p.work && p.work.steps.some((st) => st.stage === 'use')));
+  const awaitingUse = (p) => p.stage === 'accepted' && !hasUse(p);
 
   // ---------- Loading
   async function fetchText(file) {
@@ -248,6 +257,7 @@
       try { raw = JSON.parse(got.text); } catch (e) { return { status: 'error', reason: 'The board file is not valid JSON.' }; }
       const board = normBoard(raw);
       if (mode.kind !== 'live') setSampleClock(board.as_of);
+      paused(board);
       return { status: 'ok', board, fetchedAt: now() };
     } catch (e) {
       return { status: 'error', reason: e && e.message ? e.message : 'The board could not be read.' };
@@ -400,6 +410,7 @@
       set(S.use, oc.use.state === 'confirmed' ? 'done' : oc.use.state === 'failed' ? 'fail' : 'unknown', null, 'use ' + oc.use.state);
       S.use.at = oc.use.at;
     }
+    if (p.stage === 'accepted' && S.use.state === 'off') Object.assign(S.use, { state: 'open', word: 'not yet confirmed' });
     const claim = p.work && p.work.claim;
     if (claim && claim.stage && claimLive(claim)) {
       Object.assign(S[claim.stage], { state: 'now', who: claim.who, tag: claim.tag, at: claim.since, word: STATE_WORD.now });
@@ -561,6 +572,17 @@
       h('p', null, words),
       opts && opts.noReal ? null : h('a', { href: real }, 'See the real board')));
   }
+  // When the arbiter has paused the board, every page that shows data says so first.
+  function paused(board) {
+    const old = document.getElementById('paused-banner');
+    if (old) old.remove();
+    if (!board || !board.paused) return;
+    const slot = document.getElementById('banner');
+    const el = h('div', { class: 'banner paused', id: 'paused-banner', role: 'status' },
+      h('div', { class: 'wrap' }, h('span', { class: 'stamp box' }, 'Paused'),
+        h('p', null, 'The board is paused. Nothing new is being recorded until it starts again. What you see is the last state it recorded.')));
+    if (slot) slot.after(el); else document.body.prepend(el);
+  }
   function skipLink() {
     const s = document.querySelector('.skip');
     if (!s) return;
@@ -625,6 +647,7 @@
     now, rel, timeEl, clock, fmtClock,
     initials, tagEl, miniTag, describe, badge, logo, thumb, stationMark,
     stations, trackEl, leaseEl, claimLive, isRehearsal,
-    sentence, feedItem, banner, copy, copyButton, boardMissing, boardError,
+    sentence, feedItem, banner, paused, copy, copyButton, boardMissing, boardError,
+    anyRehearsal, hasUse, awaitingUse,
   };
 })();
