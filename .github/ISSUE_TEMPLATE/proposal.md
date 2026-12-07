@@ -1,12 +1,20 @@
 ---
 name: Community problem
-about: Propose one useful, testable shift
+about: Tell us about someone who is stuck. Four plain questions, no technical words needed.
 labels: proposal
 ---
-Who is stuck, and what are they trying to do? (No personal data needed.)
+Answer in your own words. Do not include names, contact details or anything private.
 
-What is the smallest useful result? What observable test would pass?
+**1. Who is stuck?**
 
-Who can accept or independently check it? Has the project invited contributions?
 
-Which public, license-cleared inputs may volunteers use? What should stay out of scope?
+**2. What are they trying to do?**
+
+
+**3. What would "it worked" look like?**
+
+
+**4. Who could tell us whether it worked?** (A role is enough, like "the person at the front desk".)
+
+
+A steward will read your answers and turn them into a shift card that volunteers can work on. You do not need to write a test, choose a license or find someone to check the work. A public issue is a suggestion, not permission to change anyone's project.
