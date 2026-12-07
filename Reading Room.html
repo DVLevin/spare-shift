@@ -345,6 +345,34 @@
     return c;
   }
 
+  // ---------------------------------------------------------------------------
+  // The public board. Anyone signed in to GitHub is an operator. Stewards and maintainers come from the
+  // roles the arbiter recorded from board/roles.json, never from anything a comment says.
+  // The demo board above keeps its four fictional operators and its sealed ballots.
+  // ---------------------------------------------------------------------------
+  const ARBITER = 'arbiter';
+  const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
+  const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
+  const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
+  const listed = (list, login) => Array.isArray(list) && list.some((x) => same(x, login));
+
+  function publicBoard() {
+    return {
+      schema: SCHEMA,
+      rev: 0,
+      round: null,
+      phase: null,
+      issues: [],
+      ballots: {},
+      work: null,
+      history: [],
+      events: [],
+      board: { stewards: [], maintainers: [], registered: null },
+      rules: null,
+      rounds: [],
+    };
+  }
+
   function seed() {
     const issues = copy(base);
     for (const i of issues) if (i.card) i.card = freeze(i.card);
@@ -429,18 +457,44 @@
     };
   }
 
+  // A link to public work, as a volunteer hands it off on the public board.
+  const LINK = /^https:\/\/[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:[/?#][^\s<>"'`\\]*)?$/;
+  const link = (v) => {
+    check(
+      typeof v === 'string' && v.length <= 300 && LINK.test(v),
+      'Hand off a link to your work: an https address of at most 300 characters.'
+    );
+    return v;
+  };
+  // Order of issue ids: demo ids are text, public ids are GitHub issue numbers.
+  const order = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b)));
+
   function apply(s, actor, op, args = {}, now = Date.now()) {
-    check(Object.hasOwn(team, actor), 'Unknown demo operator.');
+    const pub = Boolean(s.board);
+    if (pub) check(typeof actor === 'string' && (actor === ARBITER || LOGIN.test(actor)), 'Unknown operator: a GitHub login is needed.');
+    else check(Object.hasOwn(team, actor), 'Unknown demo operator.');
     check(Number.isFinite(now), 'The engine clock must be a number of milliseconds.');
     const v = copy(s);
     const i = v.issues.find((i) => i.id === args.issue);
     const w = v.work;
+    const at = new Date(now).toISOString();
+    // The operator: on the demo board and in an ordinary round, the login itself.
+    const me = actor;
+    if (pub) {
+      if (ARBITER_OPS.includes(op)) check(actor === ARBITER, 'Only the arbiter records that.');
+      else check(actor !== ARBITER, 'The login arbiter is reserved on this board.');
+      check(v.round !== null || op === 'roles' || op === 'open_round', 'The first round is not open yet.');
+    }
+    // Roles. On the public board they come only from the roles the arbiter recorded.
+    const steward = () => (pub ? listed(v.board.stewards, actor) : actor === 'lea');
+    const maintainer = () => (pub ? listed(v.board.maintainers, actor) : actor === 'lea');
+    const NO_PROBLEM = 'There is no problem with that number on this board.';
 
     // One event per operation that changes the board: public facts only, stamped by the engine clock.
     const log = (issue, detail = {}) =>
       v.events.push({
         n: v.events.length + 1,
-        ts: new Date(now).toISOString(),
+        ts: at,
         round: v.round,
         rev: s.rev + 1,
         actor,
@@ -449,8 +503,17 @@
         detail,
       });
     const open = () => check(v.phase === 'open', 'This round has already closed.');
-    const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
+    // On the demo board Lea plays steward and maintainer and does not volunteer. On the public board anyone may.
+    const volunteer = () => {
+      if (!pub) check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
+    };
     const acceptedIssue = () => {
+      if (pub) {
+        check(i, NO_PROBLEM);
+        check(i.status !== 'closed', 'This problem is finished with its outcome; it takes no more ballots or offers.');
+        check(i.status === 'open', 'A steward must admit this problem with a card first.');
+        return;
+      }
       check(!(i && i.status === 'closed'), 'This issue is closed with its outcome; it takes no more ballots or offers.');
       check(i && i.status === 'open', 'A maintainer must admit this issue first.');
     };
@@ -467,102 +530,159 @@
         use_note: null,
       };
     };
-    const active = () => check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
+    const active = () => {
+      if (pub) {
+        check(w, 'There is no job yet: the round has not closed.');
+        check(!args.issue || args.issue === w.issue, 'This problem is not the current job.');
+        return;
+      }
+      check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
+    };
     // Anyone who handed off research or a patch in this job is an author and never checks it.
     const notAuthor = () =>
-      check(!w.authors.includes(actor), 'An author of research or a patch in this job cannot check it.');
+      check(!w.authors.includes(me), 'An author of research or a patch in this job cannot check it.');
     const authored = () => {
-      if (!w.authors.includes(actor)) w.authors.push(actor);
+      if (!w.authors.includes(me)) w.authors.push(me);
+    };
+    // The rules of a round on the public board.
+    const roundRules = (r) => {
+      check(r && typeof r === 'object' && !Array.isArray(r), 'Name the rules of the round.');
+      return { sealed: false, rehearsal: r.rehearsal === true, pilot: !v.board.registered };
     };
 
     if (w && w.claim && w.claim.until <= now) w.claim = null;
 
     if (op === 'nominate') {
-      // A nomination is three plain answers. They are kept as untrusted `need` and never become card fields.
-      open();
-      check(v.issues.length < 20, 'This demo round holds at most 20 issue packets.');
-      const id = 'TRY-' + String(v.issues.length + 1).padStart(2, '0');
-      const words = {
-        who: said(args.who, 'Say who is stuck'),
-        goal: said(args.goal, 'Say what they are trying to do'),
-        worked: said(args.worked, 'Say what "it worked" would look like'),
-      };
-      v.issues.push({
-        id,
-        title: null,
-        topic: 'New nomination',
-        source: 'Fictional practice brief · ' + actor,
-        art: 'paper',
-        status: 'intake',
-        readyFixture: false,
-        admitted: null,
-        roles: {},
-        steward: null,
-        card: null,
-        outcome: null,
-        need: words,
-      });
-      log(id);
+      if (pub) {
+        // A public nomination is a GitHub issue. Its words stay on GitHub as untrusted text, never in the engine.
+        check(Number.isInteger(args.issue) && args.issue > 0, 'A proposal is a GitHub issue number.');
+        check(!i, 'This problem is already on the board.');
+        v.issues.push({
+          id: args.issue,
+          title: null,
+          status: 'intake',
+          admitted: null,
+          roles: {},
+          steward: null,
+          card: null,
+          outcome: null,
+          need: null,
+          proposer: actor,
+          shelved: false,
+          objections: [],
+        });
+        log(args.issue);
+      } else {
+        // A nomination is three plain answers. They are kept as untrusted `need` and never become card fields.
+        open();
+        check(v.issues.length < 20, 'This demo round holds at most 20 issue packets.');
+        const id = 'TRY-' + String(v.issues.length + 1).padStart(2, '0');
+        const words = {
+          who: said(args.who, 'Say who is stuck'),
+          goal: said(args.goal, 'Say what they are trying to do'),
+          worked: said(args.worked, 'Say what "it worked" would look like'),
+        };
+        v.issues.push({
+          id,
+          title: null,
+          topic: 'New nomination',
+          source: 'Fictional practice brief · ' + actor,
+          art: 'paper',
+          status: 'intake',
+          readyFixture: false,
+          admitted: null,
+          roles: {},
+          steward: null,
+          card: null,
+          outcome: null,
+          need: words,
+        });
+        log(id);
+      }
     } else if (op === 'admit') {
       // The steward turns the need into a card. The board checks it and freezes it with a digest.
-      open();
-      check(actor === 'lea' && i && i.status === 'intake', 'Only the demo steward and maintainer can admit an intake item.');
+      if (pub) {
+        check(steward(), 'Only a steward can admit a card. Stewards are listed in board/roles.json.');
+        check(i, NO_PROBLEM);
+        check(!i.shelved, 'This problem was closed as not planned.');
+        check(i.status === 'intake', 'This problem already has a card. A frozen card never changes.');
+      } else {
+        open();
+        check(actor === 'lea' && i && i.status === 'intake', 'Only the demo steward and maintainer can admit an intake item.');
+      }
       check(args.consent === true, 'Confirm the fictional maintainer and public-input check.');
       const problems = lint(args.card);
       check(problems.length === 0, 'The card is not ready: ' + problems.join('; ') + '.');
       i.card = freeze(args.card);
       i.steward = actor;
       if (!blank(args.title)) i.title = said(args.title, 'Give the job a short title', 90);
-      else if (!i.title) i.title = i.card.claim;
+      else if (!i.title && !pub) i.title = i.card.claim;
       i.status = 'open';
       i.admitted = Math.max(...v.issues.map((p) => p.admitted || 0)) + 1;
-      log(i.id, { card_digest: i.card.digest });
+      log(i.id, pub ? { card_digest: i.card.digest, card: copy(i.card), title: i.title } : { card_digest: i.card.digest });
     } else if (op === 'ballot') {
       open();
       volunteer();
       acceptedIssue();
-      check(['build', 'review', 'research'].includes(args.role), 'Select your offered role.');
-      const why = short(args.reason);
+      check(['build', 'review', 'research'].includes(args.role), pub ? 'Roles are research, build and check.' : 'Select your offered role.');
+      // On the public board the reason is the comment itself, so the engine keeps none.
+      const why = pub ? null : short(args.reason);
       const minutes = Number(args.minutes);
       check(
         Number.isInteger(minutes) && minutes >= 5 && minutes <= 60,
         'Choose a time budget between 5 and 60 minutes.'
       );
-      const previous = v.ballots[actor];
+      const previous = v.ballots[me];
       if (previous && previous.issue !== i.id) {
         const earlier = v.issues.find((q) => q.id === previous.issue);
-        if (earlier && earlier.roles[actor] === previous.role) delete earlier.roles[actor];
+        if (earlier && earlier.roles[me] === previous.role) delete earlier.roles[me];
       }
-      v.ballots[actor] = { issue: i.id, role: args.role, reason: why, minutes };
-      i.roles[actor] = args.role;
+      v.ballots[me] = { issue: i.id, role: args.role, reason: why, minutes };
+      i.roles[me] = args.role;
       log(i.id, { role: args.role, minutes });
     } else if (op === 'offer') {
       open();
       volunteer();
       acceptedIssue();
-      check(['build', 'review', 'research'].includes(args.role), 'Select a role.');
-      i.roles[actor] = args.role;
+      check(['build', 'review', 'research'].includes(args.role), pub ? 'Roles are research, build and check.' : 'Select a role.');
+      i.roles[me] = args.role;
       // An offer on the issue of one's own ballot changes the ballot's role too, so the two never disagree.
-      const mine = v.ballots[actor];
+      const mine = v.ballots[me];
       if (mine && mine.issue === i.id) mine.role = args.role;
       log(i.id, { role: args.role });
     } else if (op === 'withdraw') {
       open();
       volunteer();
-      check(v.ballots[actor], 'No ballot to withdraw.');
-      const b = v.ballots[actor];
-      delete v.ballots[actor];
-      const old = v.issues.find((q) => q.id === b.issue);
-      if (old) delete old.roles[actor];
-      log(b.issue);
+      if (pub) {
+        // On the public board a withdrawal names the card: it takes back the ballot and the offer on it.
+        check(i, NO_PROBLEM);
+        const b = v.ballots[me];
+        const mine = Boolean(b && b.issue === i.id);
+        check(mine || Object.hasOwn(i.roles, me), 'You have no ballot or offer on this problem.');
+        if (mine) delete v.ballots[me];
+        delete i.roles[me];
+        log(i.id);
+      } else {
+        check(v.ballots[actor], 'No ballot to withdraw.');
+        const b = v.ballots[actor];
+        delete v.ballots[actor];
+        const old = v.issues.find((q) => q.id === b.issue);
+        if (old) delete old.roles[actor];
+        log(b.issue);
+      }
     } else if (op === 'close') {
       open();
-      check(actor === 'lea', 'Only the demo maintainer can close this round.');
+      check(maintainer(), pub ? 'Only a maintainer can close the round. Maintainers are listed in board/roles.json.' : 'Only the demo maintainer can close this round.');
       const n = counts(v);
       const ranks = v.issues
-        .filter((i) => i.status === 'open' && covered(i) && (n[i.id] || 0) > 0)
-        .sort((a, b) => n[b.id] - n[a.id] || a.admitted - b.admitted || a.id.localeCompare(b.id));
-      check(ranks.length, 'No eligible issue: at least one ballot, a builder and a different checker are needed.');
+        .filter((i) => i.status === 'open' && !i.shelved && covered(i) && (n[i.id] || 0) > 0)
+        .sort((a, b) => n[b.id] - n[a.id] || a.admitted - b.admitted || order(a.id, b.id));
+      check(
+        ranks.length,
+        pub
+          ? 'No eligible problem: at least one ballot, a builder and a different checker are needed.'
+          : 'No eligible issue: at least one ballot, a builder and a different checker are needed.'
+      );
       const win = ranks[0];
       v.phase = 'closed';
       v.work = {
@@ -578,7 +698,14 @@
         use: 'Unknown',
         evidence: [],
       };
-      log(win.id, { stage: v.work.stage });
+      const detail = { stage: v.work.stage };
+      if (pub) {
+        detail.ballots = n[win.id];
+        const r = v.rounds[v.rounds.length - 1];
+        r.closed = at;
+        r.job = win.id;
+      }
+      log(win.id, detail);
     } else if (op === 'claim') {
       volunteer();
       active();
@@ -586,35 +713,50 @@
       check(!w.claim, 'This job already has an active claim.');
       if (w.stage === 'review') notAuthor();
       // The lease is the time the volunteer offered on their ballot for this issue. Without one, they choose it.
-      const ballot = v.ballots[actor];
+      const ballot = v.ballots[me];
       let minutes;
       if (ballot && ballot.issue === w.issue) minutes = ballot.minutes;
       else {
         minutes = args.minutes === undefined || args.minutes === null ? 15 : Number(args.minutes);
         check(Number.isInteger(minutes) && minutes >= 5 && minutes <= 60, 'Choose a lease between 5 and 60 minutes.');
       }
-      w.claim = { actor, until: now + minutes * 60 * 1000, minutes };
+      w.claim = { actor: me, until: now + minutes * 60 * 1000, minutes };
       log(w.issue, { stage: w.stage, minutes, until: new Date(w.claim.until).toISOString() });
     } else if (op === 'release') {
       active();
-      check(w.claim && w.claim.actor === actor, 'Only the current claimant can release this job.');
+      check(w.claim && w.claim.actor === me, 'Only the current claimant can release this job.');
       w.claim = null;
       log(w.issue, { stage: w.stage });
     } else if (op === 'handoff') {
       active();
-      check(w.claim && w.claim.actor === actor, 'Claim this stage first; expired claims must be renewed.');
+      check(w.claim && w.claim.actor === me, 'Claim this stage first; expired claims must be renewed.');
       let old = w.stage;
-      const evidence = short(args.note, 420);
+      // On the public board the note is the comment itself, so the engine keeps none.
+      const evidence = pub ? null : short(args.note, 420);
       check(['research', 'build', 'review'].includes(old), 'This job is no longer open.');
+      if (pub) {
+        // /handoff hands off research or a patch; /check records the verdict at the check stage.
+        const verb = old === 'review' ? 'check' : 'handoff';
+        check(
+          args.verb === verb,
+          old === 'review'
+            ? 'This job is at the check stage. Use /check pass or /check repair.'
+            : 'This job is at the ' + old + ' stage. Use /handoff with a link to your work.'
+        );
+      }
       let artifact = null;
+      let url = null;
       if (old === 'research') {
+        if (pub) url = link(args.url);
         w.stage = 'build';
         authored();
       } else if (old === 'build') {
         artifact = artifactDigest(args.artifact_digest);
+        if (pub) url = link(args.url);
         w.patch++;
-        w.builder = actor;
+        w.builder = me;
         w.artifact_digest = artifact;
+        if (pub) w.artifact_url = url;
         w.verdict = null;
         w.stage = 'review';
         authored();
@@ -628,7 +770,7 @@
         );
         const job = v.issues.find((q) => q.id === w.issue);
         w.verdict = {
-          by: actor,
+          by: me,
           patch: w.patch,
           result: args.verdict,
           card_digest: job.card.digest,
@@ -640,11 +782,14 @@
           w.stage = 'build';
         } else w.stage = 'parked';
       }
-      w.evidence.push({ stage: old, actor, note: evidence, patch: w.patch, artifact_digest: artifact });
+      const ev = { stage: old, actor: me, note: evidence, patch: w.patch, artifact_digest: artifact };
+      if (pub) ev.url = url;
+      w.evidence.push(ev);
       w.claim = null;
       const detail = { stage: old };
       if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
       if (old === 'review') detail.verdict = args.verdict;
+      if (pub && old !== 'review') detail.url = url;
       if (w.stage === 'parked') {
         detail.outcome = 'parked';
         finish('parked');
@@ -652,10 +797,18 @@
       log(w.issue, detail);
     } else if (op === 'decide') {
       active();
-      check(
-        actor === 'lea' && w.stage === 'decision' && w.verdict?.result === 'pass' && w.verdict.patch === w.patch,
-        'Only the maintainer can decide after independent review of the current patch.'
-      );
+      if (pub) {
+        check(maintainer(), 'Only a maintainer can decide. Maintainers are listed in board/roles.json.');
+        check(
+          w.stage === 'decision' && w.verdict?.result === 'pass' && w.verdict.patch === w.patch,
+          'A decision comes after a passing check of the current patch.'
+        );
+      } else {
+        check(
+          actor === 'lea' && w.stage === 'decision' && w.verdict?.result === 'pass' && w.verdict.patch === w.patch,
+          'Only the maintainer can decide after independent review of the current patch.'
+        );
+      }
       check(['accept', 'decline'].includes(args.verdict), 'Choose accept or decline.');
       w.stage = args.verdict === 'accept' ? 'accepted' : 'declined';
       w.use = 'Unknown';
@@ -663,17 +816,23 @@
       log(w.issue, { outcome: w.stage, patch: w.patch });
     } else if (op === 'record_use') {
       // Only the steward who vouched for the card records whether the result was used.
-      check(i, 'No such issue.');
+      check(i, pub ? NO_PROBLEM : 'No such issue.');
       check(actor === i.steward, 'Only the steward of this card can record use.');
       check(i.outcome && i.outcome.decision === 'accepted', 'Use can be recorded only for an accepted job.');
       const use = USE[String(args.use).toLowerCase()];
       check(use, 'Record use as confirmed, failed or unknown.');
       i.outcome.use = use;
-      i.outcome.use_note = said(args.note, 'Add a short note on what was observed');
+      // On the public board the note is the comment itself, so the engine keeps none.
+      i.outcome.use_note = pub ? null : said(args.note, 'Add a short note on what was observed');
       if (w && w.issue === i.id) w.use = use;
       log(i.id, { use });
     } else if (op === 'next_round') {
       // A finished job closes its issue with its outcome. The new round starts with no ballots and no offers.
+      let fresh = null;
+      if (pub) {
+        check(steward(), 'Only a steward can start the next round. Stewards are listed in board/roles.json.');
+        fresh = roundRules(args.rules);
+      }
       check(
         v.phase === 'closed' && w && ['accepted', 'declined', 'parked'].includes(w.stage),
         'The next round starts only after the job is accepted, declined or parked.'
@@ -681,7 +840,9 @@
       const job = v.issues.find((q) => q.id === w.issue);
       check(actor === job.steward, 'Only the steward of the finished job can start the next round.');
       const next = 'R-' + String(Number(v.round.slice(2)) + 1).padStart(2, '0');
-      log(job.id, { next_round: next, outcome: job.outcome.decision });
+      const detail = { next_round: next, outcome: job.outcome.decision };
+      if (pub) detail.rules = fresh;
+      log(job.id, detail);
       job.status = 'closed';
       const { use, ...done } = w;
       v.history.push({ round: v.round, ...done });
@@ -690,13 +851,38 @@
       v.ballots = {};
       v.work = null;
       for (const q of v.issues) q.roles = {};
+      if (pub) {
+        v.rules = fresh;
+        v.rounds.push({ id: next, rules: fresh, opened: at, closed: null, job: null });
+      }
+    } else if (pub && op === 'roles') {
+      // The arbiter records the stewards and maintainers named in board/roles.json on main.
+      const people = (x) => {
+        check(
+          Array.isArray(x) && x.length >= 1 && x.length <= 20 && x.every((l) => typeof l === 'string' && LOGIN.test(l)),
+          'Roles name 1 to 20 GitHub logins.'
+        );
+        return x.slice();
+      };
+      v.board.stewards = people(args.stewards);
+      v.board.maintainers = people(args.maintainers);
+      log(null, { stewards: v.board.stewards.slice(), maintainers: v.board.maintainers.slice() });
+    } else if (pub && op === 'open_round') {
+      // The first round opens with the rules in board/rules.json.
+      check(v.round === null, 'The first round is already open.');
+      const fresh = roundRules(args.rules);
+      v.round = 'R-01';
+      v.phase = 'open';
+      v.rules = fresh;
+      v.rounds.push({ id: 'R-01', rules: fresh, opened: at, closed: null, job: null });
+      log(null, { rules: fresh });
     } else throw new Error('Unsupported operation.');
 
     v.rev++;
     return v;
   }
 
-  return { SCHEMA, team, titles, articles, seed, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });
 </script><script>const ENTRY='articles';const FIXTURE="\u003c!doctype html>\u003chtml lang=\"en\">\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\u003ctitle>Spare Shift: two pretend loans\u003c/title>\n\u003cstyle>body{font:1.15rem/1.5 system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#26394d;background:#faf9f5}li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #c5c6c2}.date{margin-left:auto}button{background:#33506b;color:#fff;border:0;border-radius:8px;font-size:1.5rem;min-width:52px;min-height:44px}button:focus-visible{outline:4px solid #ad6d00;outline-offset:3px}ul{padding:0}\u003c/style>\n\u003cmain>\u003ch1>Your loans\u003c/h1>\u003cp>Local illustration with invented books on loan and dates. Nothing is stored or sent.\u003c/p>\u003cul id=\"books\">\u003c/ul>\u003cp aria-live=\"polite\" id=\"receipt\">\u003c/p>\u003c/main>\n\u003cscript>\n'use strict';\nconst q=new URLSearchParams(location.search), modes=['unnamed','label-only','fixed'];\nconst mode=modes.includes(q.get('mode'))?q.get('mode'):'fixed';\n// Titles are real works; the two loan records, dates and reader are fictitious.\nconst rows=[{id:'dune',title:'Dune'},{id:'hobbit',title:'The Hobbit'}];\nif(q.get('order')==='reversed')rows.reverse();\nconst list=document.querySelector('#books');\nfor(const book of rows){\n  const row=document.createElement('li');row.dataset.id=book.id;\n  const title=document.createElement('span');title.textContent=book.title;\n  const due=document.createElement('span');due.className='date';due.textContent='Due 8 Dec';\n  const button=document.createElement('button');button.type='button';\n  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='↻';button.append(icon);\n  if(mode!=='unnamed')button.setAttribute('aria-label','Renew '+book.title);\n  button.onclick=()=>{\n    const selected=mode==='fixed'?row:list.firstElementChild;\n    selected.querySelector('.date').textContent='Due 15 Dec';\n    document.querySelector('#receipt').textContent='Renewed '+selected.firstElementChild.textContent;\n  };\n  row.append(title,due,button);list.append(row);\n}\n\u003c/script>\u003c/html>\n";const REPLAY={"scope": "Illustrative local fixture. Chromium accessibility tree and keyboard, not an actual screen-reader or user test.", "cases": [{"mode": "unnamed", "order": "original", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "unnamed", "order": "reversed", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "label-only", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "label-only", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["hobbit"], "result": "wrong book"}, {"mode": "fixed", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "fixed", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["dune"], "result": "target only"}]};
 'use strict';const E=globalThis.Shift,$=s=>document.querySelector(s), shared=location.protocol!=='file:'&&location.hostname==='127.0.0.1';let v,token='',raw=null,who='alex',filter='open',busy=false,confirmer=null;const key='spare-shift-demo-r2-20261207';const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;const note=(s='',err=false)=>{const a=$('#note');a.className='notice'+(err?' err':'');a.textContent=s;};const role=x=>({build:'builder',review:'checker',research:'researcher'}[x]||x);const actorName=id=>({alex:'Alex',rin:'Rin',jo:'Jo',lea:'Lea'}[id]||id);const badge=s=>`<span class="pill">${esc(s)}</span>`;const btn=(text,action,cl='')=>`<button class="${cl}" data-action="${action}">${esc(text)}</button>`;const a=(s,h,cl='btn')=>`<a class="${cl}" href="${attr(h)}">${esc(s)}</a>`;const safeURL=x=>/^https:\/\/dimalevin\.com\//.test(x)?x:'#articles';const names={research:'Research',build:'Build',review:'Review',decision:'Maintainer'};const get=()=>location.hash.replace(/^#/,'').split('/');const heading=i=>i.title||'Nomination '+i.id;const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const shortHash=x=>x?x.slice(0,12)+'…':'none';const lines=x=>String(x||'').split('\n').map(s=>s.trim()).filter(Boolean);

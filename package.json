@@ -8,6 +8,6 @@
   },
   "scripts": {
     "start": "node workbench/gateway.cjs",
-    "test": "node workbench/test_rules.cjs"
+    "test": "node workbench/test_rules.cjs && node board/test_board.cjs"
   }
 }
