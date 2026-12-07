@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use this software, its method or its ledger, please cite it."
+title: "Spare Shift"
+type: software
+authors:
+  - given-names: "Dima"
+    family-names: "Levin"
+repository-code: "https://github.com/DVLevin/spare-shift"
+license: MIT
+date-released: 2026-12-06
+references:
+  - type: article
+    title: "Before You Make the Button Blue Again"
+    authors:
+      - given-names: "Dima"
+        family-names: "Levin"
+    date-published: 2026-12-04
+    url: "https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/"

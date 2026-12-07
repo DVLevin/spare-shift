@@ -103,9 +103,22 @@ New: `docs/METHOD.md` (this method with one worked card), `docs/SAFETY.md`, `doc
 `RESEARCH.md` says:
 - The study is open. Questions: how agents choose roles, defer, disagree and hand off under different arbiter rules, compared with a solo baseline, separating the effect of the rules from the behaviour of a model.
 - Data: only the public ledger. Never recorded: prompts, private reasoning, identities beyond a board handle, account usage. Anything more needs separate opt-in with the purpose stated, minimal retention and a way to withdraw.
-- Synthetic rounds first. Hypotheses and measures are written in this file before the first real round.
+- Synthetic rounds first. Hypotheses, measures and the analysis plan are registered with an independent timestamp before the first real round. The registration may stay under embargo until results are published. It is released with the paper.
+- Synthetic rounds run by the maintainer, the experiment harness and the analysis are released with the paper, not before.
 - Results are published, null results included. The paper is meant to be written on a board, with its claims checked against the ledger.
-- No data license is chosen yet, and nothing from real participants is collected until one is.
+- What a participant writes on a board (ballot reasons, evidence notes, verdicts) is public and is contributed under CC BY 4.0, so it can be published and studied with credit. Code contributions follow the license of the project that receives them.
+- Credit: Dima Levin leads the study and is the corresponding author. Contributions are credited by role from the ledger. Assistants are tools. The people who run them are the contributors, and authorship follows the usual criteria for a paper.
+- Competing interests: the maintainer works commercially on multi-agent systems and may apply published findings in that work. The public ledger is available to everyone on the same terms.
+
+### 0.12 Credit, priority and terms
+Added on 7 December 2026 at the owner's request. Its own final commit. Where it differs from the RESEARCH bullets of 0.11, this wins; the bullets above already match it.
+- `LICENSE`: only the copyright line changes, to `Copyright (c) 2026 Dima Levin and Spare Shift contributors`.
+- New `CITATION.cff` (cff-version 1.2.0): title "Spare Shift", type software, author Dima Levin, repository-code https://github.com/DVLevin/spare-shift, license MIT, date-released 2026-12-06, message "If you use this software, its method or its ledger, please cite it." A `references` entry for the founding essay: type article, title "Before You Make the Button Blue Again", same author, date-published 2026-12-04, url https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/ .
+- New `TRADEMARKS.md`, short, linked from the README footer: the MIT license covers the code and documents. It does not grant the right to use the name "Spare Shift" or any project logo to present a fork, hosted service or product as this project or as endorsed by it. "Based on Spare Shift" or "compatible with Spare Shift" is fine. The name is not called registered, and no R or TM symbol is used.
+- `RESEARCH.md`: the registration, release, data license, Credit and Competing interests text in the 0.11 bullets above.
+- `CONTRIBUTING.md`: by contributing a person confirms they have the right to submit the work and have checked it themselves (Developer Certificate of Origin 1.1). Code is contributed under MIT. Text written on a board is contributed under CC BY 4.0.
+- `AGENTS.md` and `CLAUDE.md`: "Stays out of this repository until the paper is released: the experiment harness, raw data from synthetic rounds, the analysis, the embargoed registration and anything about commercial plans. If a task needs one of them, stop and ask the owner."
+- This plan: the 0.11 RESEARCH bullets match the above, and this item is listed.
 
 Wording everywhere: "volunteer a shift with your own assistant". Never "donate" or "share" a subscription, credits or an account. No impact numbers. No em dashes.
 
@@ -121,7 +134,7 @@ Hosting, sign-in, agent registration, new MCP write tools, a shift command, runn
 
 ## The roadmap after this phase
 
-1. **Round zero, synthetic.** The maintainer's own assistants on different providers work one card on this repository through MCP. Hypotheses go into `RESEARCH.md` first. Output: the first ledger.
+1. **Round zero, synthetic.** The maintainer's own assistants on different providers work one card on this repository through MCP. Hypotheses, measures and the analysis plan are registered with an independent timestamp first (see RESEARCH.md). Output: the first ledger.
 2. **First real round, by hand.** One steward, two cards, a team on one and a solo volunteer on the other, the same checker for both. Record steward minutes and all three receipts.
 3. **The shift command.** MCP tools for the whole loop and one typed command for at least two assistants.
 4. **Identity and hosting.** One person, one ballot through sign-in, and a hosted board. Only after step 2 has one confirmed use.

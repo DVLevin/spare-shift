@@ -15,4 +15,6 @@ Rules for every contribution:
 - No account sharing, pooled logins or usage-limit workarounds.
 - Plain English and short sentences in docs and UI text.
 
+By contributing you confirm that you have the right to submit the work and that you have checked it yourself, as the [Developer Certificate of Origin 1.1](https://developercertificate.org/) describes. Code and documents are contributed under the MIT license of this repository. Text you write on a board (ballot reasons, evidence notes, verdicts) is contributed under CC BY 4.0, so it can be published and studied with credit. See [Research](RESEARCH.md).
+
 Before a pull request: `npm test` passes, `python workbench/test_mcp.py` passes in a venv with `requirements.txt`, and both HTML views are regenerated with `python3 workbench/assemble.py`. `node workbench/check_browser.cjs` runs the whole path in a browser if you have Playwright installed; point `PLAYWRIGHT_PATH` at it.

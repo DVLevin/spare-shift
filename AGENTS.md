@@ -9,3 +9,4 @@ Rules for any agent working here:
 - For a rule change, write the failing test first. Keep the engine deterministic and dependency-free, and keep it running both in Node and in the single-file browser build.
 - Read CONTRIBUTING before using community inputs. Keep experimental data, credentials, personal transcripts and private research outside the repository.
 - No external send, upstream merge or public deployment follows from a vote.
+- Stays out of this repository until the paper is released: the experiment harness, raw data from synthetic rounds, the analysis, the embargoed registration and anything about commercial plans. If a task needs one of them, stop and ask the owner.
