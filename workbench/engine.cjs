@@ -60,6 +60,7 @@
       art: 'books',
       steward: 'lea',
       need: null,
+      outcome: null,
       card: {
         claim: 'A borrower can renew Dune by name without changing The Hobbit’s due date.',
         scenarios: [
@@ -92,6 +93,7 @@
       art: 'ticket',
       steward: 'lea',
       need: null,
+      outcome: null,
       card: {
         claim: 'A reserve-desk volunteer can read the pickup date on a grayscale printout of a hold slip.',
         scenarios: [
@@ -119,6 +121,7 @@
       art: 'paper',
       steward: null,
       card: null,
+      outcome: null,
       need: {
         who: 'A new volunteer who reads another language better than English',
         goal: 'Follow the volunteer guide on their first shift at the desk',
@@ -145,6 +148,8 @@
     check(typeof v === 'string' && v.trim().length >= 4 && v.trim().length <= n, msg + ' (4 to ' + n + ' characters).');
     return v.trim();
   };
+
+  const USE = { confirmed: 'Confirmed', failed: 'Failed', unknown: 'Unknown' };
 
   // An artifact digest is optional on a build handoff. When given, it is the SHA-256 of the patch in hex.
   const artifactDigest = (v) => {
@@ -346,6 +351,7 @@
       issues,
       ballots: {},
       work: null,
+      history: [],
       events: [],
     };
   }
@@ -412,6 +418,7 @@
         ? Object.entries(s.ballots).map(([operator, b]) => ({ operator, ...copy(b) }))
         : null,
       work: w,
+      history: copy(s.history || []),
       events: copy(s.events.filter((e) => !sealedFrom(s, e, actor))),
       articles: copy(articles),
     };
@@ -438,7 +445,23 @@
       });
     const open = () => check(v.phase === 'open', 'This round has already closed.');
     const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
-    const acceptedIssue = () => check(i && i.status === 'open', 'A maintainer must admit this issue first.');
+    const acceptedIssue = () => {
+      check(!(i && i.status === 'closed'), 'This issue is closed with its outcome; it takes no more ballots or offers.');
+      check(i && i.status === 'open', 'A maintainer must admit this issue first.');
+    };
+    // The outcome of a finished job lives on its issue, so use can be recorded in a later round.
+    const finish = (decision) => {
+      const job = v.issues.find((q) => q.id === w.issue);
+      job.outcome = {
+        round: v.round,
+        decision,
+        patch: w.patch,
+        card_digest: job.card.digest,
+        artifact_digest: w.artifact_digest,
+        use: 'Unknown',
+        use_note: null,
+      };
+    };
     const active = () => check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
     // Anyone who handed off research or a patch in this job is an author and never checks it.
     const notAuthor = () =>
@@ -471,6 +494,7 @@
         roles: {},
         steward: null,
         card: null,
+        outcome: null,
         need: words,
       });
       log(id);
@@ -616,7 +640,10 @@
       const detail = { stage: old };
       if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
       if (old === 'review') detail.verdict = args.verdict;
-      if (w.stage === 'parked') detail.outcome = 'parked';
+      if (w.stage === 'parked') {
+        detail.outcome = 'parked';
+        finish('parked');
+      }
       log(w.issue, detail);
     } else if (op === 'decide') {
       active();
@@ -627,7 +654,37 @@
       check(['accept', 'decline'].includes(args.verdict), 'Choose accept or decline.');
       w.stage = args.verdict === 'accept' ? 'accepted' : 'declined';
       w.use = 'Unknown';
+      finish(w.stage);
       log(w.issue, { outcome: w.stage, patch: w.patch });
+    } else if (op === 'record_use') {
+      // Only the steward who vouched for the card records whether the result was used.
+      check(i, 'No such issue.');
+      check(actor === i.steward, 'Only the steward of this card can record use.');
+      check(i.outcome && i.outcome.decision === 'accepted', 'Use can be recorded only for an accepted job.');
+      const use = USE[String(args.use).toLowerCase()];
+      check(use, 'Record use as confirmed, failed or unknown.');
+      i.outcome.use = use;
+      i.outcome.use_note = said(args.note, 'Add a short note on what was observed');
+      if (w && w.issue === i.id) w.use = use;
+      log(i.id, { use });
+    } else if (op === 'next_round') {
+      // A finished job closes its issue with its outcome. The new round starts with no ballots and no offers.
+      check(
+        v.phase === 'closed' && w && ['accepted', 'declined', 'parked'].includes(w.stage),
+        'The next round starts only after the job is accepted, declined or parked.'
+      );
+      const job = v.issues.find((q) => q.id === w.issue);
+      check(actor === job.steward, 'Only the steward of the finished job can start the next round.');
+      const next = 'R-' + String(Number(v.round.slice(2)) + 1).padStart(2, '0');
+      log(job.id, { next_round: next, outcome: job.outcome.decision });
+      job.status = 'closed';
+      const { use, ...done } = w;
+      v.history.push({ round: v.round, ...done });
+      v.round = next;
+      v.phase = 'open';
+      v.ballots = {};
+      v.work = null;
+      for (const q of v.issues) q.roles = {};
     } else throw new Error('Unsupported operation.');
 
     v.rev++;

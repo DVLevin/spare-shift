@@ -647,6 +647,124 @@ test('0.6 node workbench/gateway.cjs --ledger prints the revealed events as JSON
 });
 
 // ---------------------------------------------------------------------------
+// 0.7 Use is recorded and rounds continue
+// ---------------------------------------------------------------------------
+// Runs LIB-02 from ballot to a finished job: 'accept', 'decline' or 'park'.
+function finishedJob(end = 'accept') {
+  let s = lib02Job();
+  let t = T0;
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += 1000)));
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1 prints the date in bold.', artifact_digest: A1 });
+  op('rin', 'claim');
+  if (end === 'park') {
+    op('rin', 'handoff', { note: 'Still faint.', verdict: 'repair', artifact_digest: A1 });
+    op('alex', 'claim');
+    op('alex', 'handoff', { note: 'Patch 2.', artifact_digest: A2 });
+    op('rin', 'claim');
+    op('rin', 'handoff', { note: 'Still faint again.', verdict: 'repair', artifact_digest: A2 });
+    assert.equal(s.work.stage, 'parked');
+  } else {
+    op('rin', 'handoff', { note: 'Date readable in grayscale.', verdict: 'pass', artifact_digest: A1 });
+    op('lea', 'decide', { verdict: end });
+  }
+  return { s, t };
+}
+
+test('0.7 the steward records use as confirmed, failed or unknown with a note, and the ledger and view show it', () => {
+  const { s } = finishedJob('accept');
+  for (const [given, stored] of [['confirmed', 'Confirmed'], ['failed', 'Failed'], ['unknown', 'Unknown']]) {
+    const after = E.apply(s, 'lea', 'record_use', { issue: 'LIB-02', use: given, note: 'The desk tried the new slip.' }, T0 + 99000);
+    const lib2 = after.issues.find((x) => x.id === 'LIB-02');
+    assert.equal(lib2.outcome.use, stored);
+    assert.equal(lib2.outcome.use_note, 'The desk tried the new slip.');
+    assert.equal(after.work.use, stored);
+    const e = after.events.at(-1);
+    assert.equal(e.op, 'record_use');
+    assert.equal(e.issue, 'LIB-02');
+    assert.deepEqual(e.detail, { use: stored });
+    assert.deepEqual(E.ledger(after).at(-1), e);
+    const rin = E.view(after, 'rin');
+    assert.equal(rin.work.use, stored);
+    assert.equal(rin.issues.find((x) => x.id === 'LIB-02').outcome.use, stored);
+  }
+  assert.throws(() => E.apply(s, 'lea', 'record_use', { issue: 'LIB-02', use: 'great', note: 'The desk tried it.' }), /confirmed, failed or unknown/);
+  assert.throws(() => E.apply(s, 'lea', 'record_use', { issue: 'LIB-02', use: 'confirmed' }), /note/);
+});
+
+test('0.7 a volunteer cannot record use', () => {
+  const { s } = finishedJob('accept');
+  for (const who of ['alex', 'rin', 'jo']) {
+    assert.throws(() => E.apply(s, who, 'record_use', { issue: 'LIB-02', use: 'confirmed', note: 'It worked for me.' }), /steward/, who);
+  }
+});
+
+test('0.7 use is recorded only for an accepted job', () => {
+  for (const end of ['decline', 'park']) {
+    const { s } = finishedJob(end);
+    assert.throws(() => E.apply(s, 'lea', 'record_use', { issue: 'LIB-02', use: 'confirmed', note: 'Tried it anyway.' }), /accepted/, end);
+  }
+});
+
+test('0.7 after an accepted, declined or parked job the steward starts R-02 and keeps every R-01 event', () => {
+  for (const [end, decision] of [['accept', 'accepted'], ['decline', 'declined'], ['park', 'parked']]) {
+    const { s, t } = finishedJob(end);
+    const r1 = E.ledger(s);
+    assert(r1.length > 0);
+    assert.throws(() => E.apply(s, 'alex', 'next_round', {}, t + 1), /steward/);
+    const n = E.apply(s, 'lea', 'next_round', {}, t + 1);
+    assert.equal(n.round, 'R-02');
+    assert.equal(n.phase, 'open');
+    assert.deepEqual(n.ballots, {});
+    assert.equal(n.work, null);
+    const lib2 = n.issues.find((x) => x.id === 'LIB-02');
+    assert.equal(lib2.status, 'closed');
+    assert.equal(lib2.outcome.decision, decision);
+    assert.equal(lib2.outcome.round, 'R-01');
+    assert.equal(lib2.outcome.card_digest, lib2.card.digest);
+    assert.deepEqual(n.events.slice(0, s.events.length), s.events);
+    assert.deepEqual(E.ledger(n).slice(0, r1.length), r1);
+    const e = n.events.at(-1);
+    assert.equal(e.op, 'next_round');
+    assert.deepEqual(e.detail, { next_round: 'R-02', outcome: decision });
+    assert.equal(n.history.length, 1);
+    assert.equal(n.history[0].round, 'R-01');
+    assert.equal(n.history[0].issue, 'LIB-02');
+  }
+});
+
+test('0.7 the next round cannot start while the job is still open', () => {
+  const s = lib02Job();
+  assert.throws(() => E.apply(s, 'lea', 'next_round', {}, T0), /accepted, declined or parked/);
+  assert.throws(() => E.apply(E.seed(), 'lea', 'next_round', {}, T0), /accepted, declined or parked/);
+});
+
+test('0.7 a closed issue refuses ballots and offers', () => {
+  const { s, t } = finishedJob('accept');
+  const n = E.apply(s, 'lea', 'next_round', {}, t + 1);
+  assert.throws(() => E.apply(n, 'alex', 'ballot', { issue: 'LIB-02', role: 'build', reason: 'Once more.', minutes: 15 }, t + 2), /closed/);
+  assert.throws(() => E.apply(n, 'alex', 'offer', { issue: 'LIB-02', role: 'build' }, t + 2), /closed/);
+  // The open issues still take ballots in R-02, and a closed issue can never win.
+  let r2 = E.apply(n, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'Next round.', minutes: 15 }, t + 3);
+  r2 = E.apply(r2, 'rin', 'offer', { issue: 'LIB-01', role: 'review' }, t + 4);
+  r2 = E.apply(r2, 'lea', 'close', {}, t + 5);
+  assert.equal(r2.work.issue, 'LIB-01');
+  assert.equal(r2.events.at(-1).round, 'R-02');
+});
+
+test('0.7 the steward records use later for an accepted issue from an earlier round', () => {
+  const { s, t } = finishedJob('accept');
+  let n = E.apply(s, 'lea', 'next_round', {}, t + 1);
+  n = E.apply(n, 'lea', 'record_use', { issue: 'LIB-02', use: 'confirmed', note: 'The desk read three slips.' }, t + 2);
+  const lib2 = n.issues.find((x) => x.id === 'LIB-02');
+  assert.equal(lib2.outcome.use, 'Confirmed');
+  assert.equal(n.events.at(-1).op, 'record_use');
+  assert.equal(n.events.at(-1).round, 'R-02');
+  assert.equal(n.work, null);
+  assert.throws(() => E.apply(n, 'jo', 'record_use', { issue: 'LIB-02', use: 'failed', note: 'Not for me.' }, t + 3), /steward/);
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
