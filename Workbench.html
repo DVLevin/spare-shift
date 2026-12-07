@@ -352,6 +352,7 @@
   // ---------------------------------------------------------------------------
   const ARBITER = 'arbiter';
   const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
+  const TALK = ['comment', 'position', 'question', 'objection', 'evidence'];
   const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const listed = (list, login) => Array.isArray(list) && list.some((x) => same(x, login));
@@ -862,6 +863,26 @@
         v.rules = fresh;
         v.rounds.push({ id: next, rules: fresh, opened: at, closed: null, job: null });
       }
+    } else if (pub && op === 'say') {
+      // Talk on a problem. The ledger records its type and, through the arbiter, its link; never its words.
+      check(i, NO_PROBLEM);
+      check(TALK.includes(args.type), 'Talk is a comment, a position, a question, an objection or evidence.');
+      if (args.type === 'objection') {
+        check(Number.isInteger(args.ref) && args.ref > 0, 'An objection is a comment with an id.');
+        i.objections.push({ id: args.ref, by: me, url: link(args.url), open: true, answer: null });
+      }
+      log(i.id, { type: args.type });
+    } else if (pub && op === 'answer') {
+      // The steward of the card answers an objection. Before there is a card, any steward may.
+      check(i, NO_PROBLEM);
+      if (i.card) check(actor === i.steward, 'Only the steward of this card can answer an objection.');
+      else check(steward(), 'Only a steward can answer an objection. Stewards are listed in board/roles.json.');
+      const o = i.objections.find((x) => x.id === args.ref);
+      check(o, 'There is no objection with that comment id on this problem.');
+      check(o.open, 'That objection is already answered.');
+      o.open = false;
+      o.answer = Number.isInteger(args.self) ? args.self : null;
+      log(i.id, { answers: o.id });
     } else if (pub && op === 'registered') {
       // The study registration is filed. Rounds that open after this are no longer pilot rounds.
       check(maintainer(), 'Only a maintainer can record the registration. Maintainers are listed in board/roles.json.');

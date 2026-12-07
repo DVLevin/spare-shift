@@ -174,6 +174,197 @@ test('1.2 /next sealed is refused: a sealed round on GitHub needs commit and rev
 });
 
 // ---------------------------------------------------------------------------
+// The arbiter on payloads in the shape of the GitHub REST API
+// ---------------------------------------------------------------------------
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const P = require('./fixtures/payloads.cjs');
+let R;
+try {
+  R = require('./reconcile.cjs');
+} catch (err) {
+  R = { reconcile() { throw err; } };
+}
+
+// GitHub writes times without milliseconds.
+const at = (m) => new Date(T0 + m * MIN).toISOString().replace('.000Z', 'Z');
+const ms = (iso) => Date.parse(iso);
+function config(o = {}) {
+  return {
+    repo: P.REPO,
+    site_url: 'https://dvlevin.github.io/spare-shift/',
+    arbiter: P.ARBITER_LOGIN,
+    max_replies: 20,
+    roles: { stewards: [STEWARD], maintainers: [STEWARD] },
+    rules: { first_round: { sealed: false, rehearsal: false } },
+    as_of: at(500),
+    built: at(501),
+    ...o,
+  };
+}
+const NEED = {
+  who: 'Volunteers at a reserve desk.',
+  trying: 'Read the pickup date on a printed hold slip.',
+  worked: 'They read the date aloud without help.',
+  witness: 'The volunteer on the Thursday shift.',
+};
+const proposal = (n, by, m, o = {}) =>
+  P.issue(n, { by, at: at(m), title: o.title || 'A hold slip nobody can read', body: P.proposalBody(o.need || NEED, o), labels: o.labels || [], ...o.issue });
+const say = (id, n, by, m, body, o = {}) => P.comment(id, n, { by, at: at(m), body, ...o });
+const run = (issues, comments, ledger = [], o = {}) => R.reconcile(ledger, issues, comments, config(o));
+const ops = (ledger) => ledger.map((e) => e.op);
+
+// ---------------------------------------------------------------------------
+// 1.3 Commands
+// ---------------------------------------------------------------------------
+test('1.3 each command becomes its engine operation, with the comment author as actor and the comment time as the clock', () => {
+  const link = (id) => P.WEB + '/issues/1#issuecomment-' + id;
+  const comments = [
+    say(101, 1, STEWARD, 1, P.admitBody(card(), 'A readable hold slip')),
+    say(102, 1, 'ben-example', 2, '/ballot build 15\nI can rework the slip layout.'),
+    say(103, 1, 'kim-example', 3, '/offer check'),
+    say(104, 1, 'omar-example', 4, '/ballot research 10'),
+    say(105, 1, 'omar-example', 5, '/withdraw'),
+    say(106, 1, 'kim-example', 6, '/say question\nIs the slip printed on thermal paper?'),
+    say(107, 1, 'omar-example', 7, '/say objection\nThe sample slip has no date at all.'),
+    say(108, 1, STEWARD, 8, '/answer ' + link(107) + '\nIt does, in the footer. The card stays as frozen.'),
+    say(109, 1, STEWARD, 9, '/registered sha256:' + A1),
+    say(110, 1, STEWARD, 10, '/close'),
+    say(111, 1, 'ben-example', 11, '/claim'),
+    say(112, 1, 'ben-example', 12, '/release'),
+    say(113, 1, 'ben-example', 13, '/claim 20'),
+    say(114, 1, 'ben-example', 14, '/handoff https://example.org/notes/1'),
+    say(115, 1, 'ben-example', 15, '/claim'),
+    say(116, 1, 'ben-example', 16, '/handoff https://example.org/pull/2 sha256:' + A1),
+    say(117, 1, 'kim-example', 17, '/claim'),
+    say(118, 1, 'kim-example', 18, '/check pass sha256:' + A1),
+    say(119, 1, STEWARD, 19, '/decide accept'),
+    say(120, 1, STEWARD, 20, '/use confirmed\nThe desk read three slips.'),
+    say(121, 1, STEWARD, 21, '/next open'),
+  ];
+  const out = run([proposal(1, 'ana-example', 0)], comments);
+  const user = out.ledger.filter((e) => e.cid !== null);
+  assert.deepEqual(ops(out.ledger.slice(0, 3)), ['roles', 'open_round', 'nominate']);
+  assert.deepEqual(
+    user.map((e) => [e.cid, e.op, e.actor]),
+    [
+      [101, 'admit', STEWARD], [102, 'ballot', 'ben-example'], [103, 'offer', 'kim-example'], [104, 'ballot', 'omar-example'],
+      [105, 'withdraw', 'omar-example'], [106, 'say', 'kim-example'], [107, 'say', 'omar-example'], [108, 'answer', STEWARD],
+      [109, 'registered', STEWARD], [110, 'close', STEWARD], [111, 'claim', 'ben-example'], [112, 'release', 'ben-example'],
+      [113, 'claim', 'ben-example'], [114, 'handoff', 'ben-example'], [115, 'claim', 'ben-example'], [116, 'handoff', 'ben-example'],
+      [117, 'claim', 'kim-example'], [118, 'handoff', 'kim-example'], [119, 'decide', STEWARD], [120, 'record_use', STEWARD],
+      [121, 'next_round', STEWARD],
+    ]
+  );
+  for (const e of user) {
+    const c = comments.find((x) => x.id === e.cid);
+    assert.equal(ms(e.ts), ms(c.created_at), 'clock of ' + e.cid);
+    assert.equal(e.src, c.html_url);
+  }
+  const byCid = (id) => user.find((e) => e.cid === id);
+  assert.deepEqual(byCid(103).detail, { role: 'check' });
+  assert.deepEqual(byCid(113).detail, { stage: 'research', minutes: 15, until: new Date(ms(at(13)) + 15 * MIN).toISOString() });
+  assert.equal(byCid(116).detail.artifact_digest, A1);
+  assert.deepEqual(byCid(118).detail, { stage: 'check', patch: 1, artifact_digest: A1, verdict: 'pass' });
+  assert.deepEqual(byCid(120).detail, { use: 'confirmed' });
+  assert.equal(byCid(121).detail.rules.pilot, false, 'the round after /registered is not a pilot');
+  assert.equal(out.ledger.filter((e) => e.op === 'refused').length, 0);
+});
+
+test('1.3 a command the rules refuse gets one reply with the reason, and the ledger records what was tried', () => {
+  const issues = [proposal(1, 'ana-example', 0)];
+  const comments = [say(201, 1, 'mallory-example', 1, '/close'), say(202, 1, 'ben-example', 2, '/ballot buidl 15')];
+  const first = run(issues, comments);
+  const refused = first.ledger.filter((e) => e.op === 'refused');
+  assert.deepEqual(refused.map((e) => [e.cid, e.actor, e.detail.tried, e.detail.args]), [[201, 'mallory-example', 'close', []], [202, 'ben-example', 'ballot', ['buidl', '15']]]);
+  assert.match(refused[0].detail.reason, /Only a maintainer can close/);
+  assert.match(refused[1].detail.reason, /Roles are research, build and check/);
+  assert.equal(first.replies.length, 2);
+  assert.deepEqual(first.replies.map((r) => r.issue), [1, 1]);
+  assert.match(first.replies[0].body, /Only a maintainer can close/);
+  assert.match(first.replies[0].body, /issuecomment-201/);
+  assert.match(first.replies[0].body, /^<!-- spare-shift:arbiter \{"v":1,"kind":"refusal"/);
+  // The next run, with the same comments and the replies now on GitHub, says nothing again.
+  const replies = first.replies.map((r, k) => say(900 + k, r.issue, P.ARBITER_LOGIN, 3, r.body));
+  const second = run(issues, comments.concat(replies), first.ledger);
+  assert.deepEqual(second.ledger, first.ledger);
+  assert.equal(second.replies.length, 0);
+});
+
+test('1.3 only a command on the first line counts: not a second command, a later line, a quote or a code block', () => {
+  const comments = [
+    say(301, 1, 'ben-example', 1, '/ballot build 15\n/close'),
+    say(302, 1, 'kim-example', 2, 'I agree with this.\n/close'),
+    say(303, 1, 'kim-example', 3, '> /close'),
+    say(304, 1, 'kim-example', 4, '```\n/close\n```'),
+    say(305, 1, 'kim-example', 5, '    /close'),
+    say(306, 1, 'kim-example', 6, '`/close`'),
+  ];
+  const issues = [proposal(1, 'ana-example', 0)];
+  const pre = [say(300, 1, STEWARD, 0.5, P.admitBody(card()))];
+  const out = run(issues, pre.concat(comments));
+  const user = out.ledger.filter((e) => e.cid !== null && e.cid !== 300);
+  assert.deepEqual(user.map((e) => [e.cid, e.op, e.detail.type || null]), [
+    [301, 'ballot', null], [302, 'say', 'comment'], [303, 'say', 'comment'], [304, 'say', 'comment'], [305, 'say', 'comment'], [306, 'say', 'comment'],
+  ]);
+  assert(!out.ledger.some((e) => e.op === 'close' || e.op === 'refused'));
+});
+
+test('1.3 /admit with a card that fails lint gets a reply naming what is missing', () => {
+  const bad = card();
+  delete bad.refute;
+  bad.scenarios[0].then = '';
+  const out = run([proposal(1, 'ana-example', 0)], [
+    say(401, 1, STEWARD, 1, P.admitBody(bad)),
+    say(402, 1, STEWARD, 2, '/admit\nNo card here.'),
+    say(403, 1, STEWARD, 3, '/admit\n\n```json\n{ "claim": "unfinished\n```'),
+  ]);
+  const refused = out.ledger.filter((e) => e.op === 'refused');
+  assert.equal(refused.length, 3);
+  assert.match(refused[0].detail.reason, /scenario 1 has no then/);
+  assert.match(refused[0].detail.reason, /refute is missing/);
+  assert.match(out.replies[0].body, /scenario 1 has no then; refute is missing/);
+  assert.match(refused[1].detail.reason, /json code block/);
+  assert.match(refused[2].detail.reason, /not valid JSON/);
+  assert.equal(out.ledger.filter((e) => e.op === 'admit').length, 0);
+});
+
+test('1.3 refute: no comment text reaches a shell, a file path or the engine as code', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-refute-'));
+  const cwd = process.cwd();
+  try {
+    process.chdir(dir);
+    const hostile = [
+      '/handoff $(touch pwned-shell)',
+      '/ballot `touch pwned-tick` 15',
+      '/handoff ../../pwned-path',
+      "/say position\nrequire('child_process').execSync('touch pwned-node')",
+      '/admit\n\n```json\n{"__proto__": {"polluted": true}, "constructor": {"prototype": {"polluted": true}}}\n```',
+      '/answer javascript:alert(1)',
+    ];
+    const issues = [proposal(1, 'ana-example', 0)];
+    const out = run(issues, hostile.map((body, k) => say(500 + k, 1, k === 4 ? STEWARD : 'mallory-example', 1 + k, body)));
+    assert.deepEqual(fs.readdirSync(dir), [], 'no file was written');
+    assert.equal({}.polluted, undefined, 'no prototype was changed');
+    assert.equal(out.ledger.filter((e) => e.op === 'refused').length, 5);
+    assert.equal(out.ledger.filter((e) => e.op === 'say').length, 1);
+    // The ledger holds no talk text.
+    assert(!JSON.stringify(out.ledger).includes('execSync'));
+  } finally {
+    process.chdir(cwd);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  // The core and the parser load nothing that reaches a shell, a file or code from text.
+  for (const file of ['reconcile.cjs', 'commands.cjs']) {
+    const src = fs.readFileSync(path.join(__dirname, file), 'utf8');
+    for (const bad of ['child_process', "require('node:fs')", "require('fs')", 'node:vm', 'eval(', 'new Function', 'fetch(']) {
+      assert(!src.includes(bad), file + ' mentions ' + bad);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
