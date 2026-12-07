@@ -593,6 +593,77 @@ test('1.4 a whole round, from proposal to recorded use, replays and matches boar
 });
 
 // ---------------------------------------------------------------------------
+// 1.5 Talk is recorded and tagged
+// ---------------------------------------------------------------------------
+function talkBoard(extra) {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.say(1, 1, STEWARD, P.admitBody(card()));
+  const ids = extra(gh);
+  return { out: gh.run(R, 30, [], config()), ids };
+}
+const postOf = (out, id) => out.board.problems.find((p) => p.n === 1).posts.find((p) => p.id === id);
+
+test('1.5 a plain comment is a post with its tag and type; the ledger gets one say event with the link, type and tag, not the text', () => {
+  const { out, ids } = talkBoard((gh) => ({
+    human: gh.say(1, 2, 'zoe-example', 'Our branch has the same slip. SECRET-WORDS-HERE'),
+    agent: gh.say(1, 3, 'ivy-example', P.agentBody('ivy-example', 'claude-fable-5-2', 'claude-code', 'I read the slip template.')),
+  }));
+  const human = postOf(out, ids.human);
+  assert.deepEqual([human.type, human.tag.kind, human.who, human.marker_mismatch], ['comment', 'human', 'zoe-example', false]);
+  assert.match(human.text, /same slip/);
+  const agent = postOf(out, ids.agent);
+  assert.deepEqual([agent.type, agent.tag.kind, agent.tag.model, agent.tag.client], ['comment', 'agent', 'claude-fable-5-2', 'claude-code']);
+  assert.equal(agent.text, 'I read the slip template.', 'the marker and the visible line are not part of the text');
+  const says = out.ledger.filter((e) => e.op === 'say');
+  assert.deepEqual(says.map((e) => [e.cid, e.detail.type, e.tag.kind]), [[ids.human, 'comment', 'human'], [ids.agent, 'comment', 'agent']]);
+  assert.match(says[0].src, new RegExp('#issuecomment-' + ids.human + '$'));
+  assert(!JSON.stringify(out.ledger).includes('SECRET-WORDS-HERE'), 'the ledger keeps no text');
+});
+
+test('1.5 the reason given with a ballot or an offer shows as a position post', () => {
+  const { out, ids } = talkBoard((gh) => ({
+    ballot: gh.say(1, 2, 'ben-example', '/ballot build 15\nI rebuilt slips like this at my library.'),
+    offer: gh.say(1, 3, 'kim-example', '/offer check\n\nI can read it against the scenarios.'),
+    bare: gh.say(1, 4, 'omar-example', '/offer research'),
+  }));
+  assert.deepEqual([postOf(out, ids.ballot).type, postOf(out, ids.ballot).command], ['position', '/ballot build 15']);
+  assert.equal(postOf(out, ids.ballot).text, 'I rebuilt slips like this at my library.');
+  assert.deepEqual([postOf(out, ids.offer).type, postOf(out, ids.offer).text], ['position', 'I can read it against the scenarios.']);
+  assert.equal(postOf(out, ids.bare).type, 'command');
+});
+
+test('1.5 a marker that names another login, or is not valid, is tagged human and flagged marker_mismatch', () => {
+  const marker = (json) => '<!-- spare-shift:post ' + json + ' -->';
+  const { out, ids } = talkBoard((gh) => ({
+    other: gh.say(1, 2, 'mallory-example', P.agentBody('ivy-example', 'claude-fable-5-2', 'claude-code', 'I am ivy.')),
+    extra: gh.say(1, 3, 'mallory-example', marker('{"v":1,"by":"agent","model":"m","client":"c","admin":true}') + '\n> Agent post · m via c · run by @mallory-example\nHi.'),
+    badword: gh.say(1, 4, 'mallory-example', marker('{"v":1,"by":"agent","model":"<b>x</b>","client":"c"}') + '\n> Agent post · <b>x</b> via c · run by @mallory-example\nHi.'),
+    noline: gh.say(1, 5, 'mallory-example', marker('{"v":1,"by":"agent","model":"m","client":"c"}') + '\nHi.'),
+    long: gh.say(1, 6, 'mallory-example', marker('{"v":1,"by":"agent","model":"m","client":"c","pad":"' + 'x'.repeat(300) + '"}') + '\nHi.'),
+    second: gh.say(1, 7, 'mallory-example', 'Hello.\n' + marker('{"v":1,"by":"agent","model":"m","client":"c"}')),
+  }));
+  for (const k of ['other', 'extra', 'badword', 'noline', 'long']) {
+    const post = postOf(out, ids[k]);
+    assert.deepEqual([k, post.tag.kind, post.tag.model, post.marker_mismatch], [k, 'human', null, true]);
+    assert.equal(out.ledger.find((e) => e.cid === ids[k]).tag.kind, 'human');
+  }
+  // A marker anywhere but the first line is just text.
+  assert.deepEqual([postOf(out, ids.second).tag.kind, postOf(out, ids.second).marker_mismatch], ['human', false]);
+});
+
+test('1.5 the workflow\'s own comments are tagged arbiter and never read as commands', () => {
+  const { out, ids } = talkBoard((gh) => ({
+    bot: gh.say(1, 2, P.ARBITER_LOGIN, '/close'),
+    botTalk: gh.say(1, 3, P.ARBITER_LOGIN, '<!-- spare-shift:arbiter {"v":1,"kind":"receipt","event":3} -->\nCard frozen.'),
+  }));
+  assert(!out.ledger.some((e) => e.cid === ids.bot || e.cid === ids.botTalk));
+  assert(!out.ledger.some((e) => e.op === 'close'));
+  for (const id of [ids.bot, ids.botTalk]) assert.deepEqual([postOf(out, id).who, postOf(out, id).tag.kind], ['arbiter', 'arbiter']);
+  assert.equal(postOf(out, ids.botTalk).text, 'Card frozen.');
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
