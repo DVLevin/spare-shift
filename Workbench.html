@@ -4,53 +4,729 @@
 @media(max-width:750px){.hero,.bodygrid,.journalhero{grid-template-columns:1fr}.railnote{max-width:none}.hero{padding:19px 0}.hero .railnote{display:none}.frame{padding-top:12px}.bodygrid{gap:16px;margin-top:17px}.issue{grid-template-columns:51px minmax(0,1fr) 15px;gap:9px;padding:13px}.issue .art{width:49px;height:56px}.journalhero .art{min-height:100px;grid-row:1}.journalhero .art svg{max-height:105px}header.top{padding:8px var(--rail);gap:4px}header.top nav{width:100%;order:3}nav a{flex:1;justify-content:center;padding:7px 4px}.panel{padding:16px}.session label{gap:5px}.session label span{display:none}.hero h1{max-width:19ch}.band{font-size:14px}.columns{gap:8px}.frame{max-width:100%}.code{max-width:100%}.mini{font-size:13px}}
 @media(prefers-reduced-motion:no-preference){a,button{transition:background-color .15s,border-color .15s}}
 </style></head><body><a class="skip" href="#content">Skip to content</a><header class="top"><a class="brand" href="#board" aria-label="Spare Shift board"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 9 15 3l14 7-13 6zM3 16l13 7 13-7M3 23l13 7 13-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Spare Shift</a><nav aria-label="Workbench sections"><a href="#board" data-tab="board">Board</a><a href="#work" data-tab="work">Workroom</a><a href="#articles" data-tab="articles">Articles</a><a href="#agents" data-tab="agents">Agent desk</a></nav><span class="mode" id="env">Local demo</span></header><main class="frame" id="content" tabindex="-1"><div class="session"><span><i class="livepoint"></i>Fictional issues &amp; people</span><label for="actor"><span>View as</span><select id="actor" aria-label="Demo operator"></select></label></div><div id="note" aria-live="polite" class="notice"></div><div id="page"></div><footer class="footer">A local product sketch. No external votes, model calls, invitations or upstream changes. <span id="rev"></span></footer></main><dialog id="confirm"><h3 id="conTitle"></h3><p class="sub mt" id="conText"></p><div class="cta"><button id="cancel">Cancel</button><button class="primary" id="confirmBtn">Confirm</button></div></dialog><script>/* Shared, deterministic demo rules. Runs in a file, browser, and local SQLite gateway. */
-(function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.Shift=factory();})(globalThis,()=>{
-'use strict';const team={alex:'Your agent · Alex',rin:'Rin · checker',jo:'Jo · contributor',lea:'Lea · maintainer'};const titles={research:'Research',build:'Build',review:'Independent check',decision:'Maintainer decision',accepted:'Accepted in demo',declined:'Declined in demo',parked:'Parked'};
-const article='https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/';const articles=[{id:'A-01',title:'Before You Make the Button Blue Again',kind:'Published essay',url:article,blurb:'What if a spare AI session helped a stranger renew a book?',issues:['LIB-01','LIB-02']},{id:'A-02',title:'Perspective AI',kind:'Background reading',url:'https://dimalevin.com/blog/arch-perspective-ai/',blurb:'A different system, and the idea behind routing work to a suitable model.',issues:['LIB-01']}];
-const base=[{id:'LIB-01',title:'Renew the right book',benefit:'A borrower can keep Dune for another week without changing The Hobbit’s due date.',test:'Reverse the two loans. Find “Renew Dune” by name, activate it, and verify that only Dune’s due date changes.',topic:'Library access',source:'Fictional library brief based on the article',status:'open',readyFixture:false,admitted:1,roles:{rin:'review'},art:'books'},{id:'LIB-02',title:'Make a hold slip readable',benefit:'A reserve-desk volunteer can read the pickup date on a monochrome printout.',test:'Print the sample slip in grayscale. Find the pickup date without using the colour key.',topic:'Clear information',source:'Illustrative second issue; no real library request',status:'open',readyFixture:true,admitted:2,roles:{jo:'build'},art:'ticket'},{id:'DOC-03',title:'Translate the volunteer guide',benefit:'A new volunteer can follow the guide in a language they use.',test:'Not frozen. A maintainer and target-language reviewer still need to opt in.',topic:'Translation',source:'Illustrative intake; nobody has agreed to accept it',status:'intake',readyFixture:false,admitted:3,roles:{},art:'paper'}];
-const copy=v=>JSON.parse(JSON.stringify(v)); const check=(c,msg)=>{if(!c)throw new Error(msg);};const short=(v,n=240)=>{check(typeof v==='string'&&v.trim().length>=4&&v.trim().length<=n,'Write a short reason or evidence note (4–'+n+' characters).');return v.trim();};
-function seed(){return {schema:1,rev:0,round:'R-01',phase:'open',issues:copy(base),ballots:{},work:null,events:[]};}
-function covered(i){const e=Object.entries(i.roles);return e.some(([a,s])=>s==='build'&&e.some(([b,t])=>a!==b&&t==='review'));}
-function needed(i){if(i.status==='intake')return 'Needs a maintainer';if(covered(i))return 'Builder and checker ready';return Object.values(i.roles).includes('build')?'Needs a checker':'Needs a builder';}
-function counts(s){const c={};Object.values(s.ballots).forEach(b=>c[b.issue]=(c[b.issue]||0)+1);return c;}
-function view(s,actor='alex',now=Date.now()){check(Object.hasOwn(team,actor),'Unknown demo operator.');const closed=s.phase!=='open';const w=copy(s.work);if(w&&w.claim&&w.claim.until<=now)w.claim=null;return {schema:1,rev:s.rev,round:s.round,phase:s.phase,actor,people:team,issues:s.issues.map(i=>({...copy(i),need:needed(i),covered:covered(i),votes:closed?(counts(s)[i.id]||0):null})),myBallot:copy(s.ballots[actor]||null),revealed:closed?Object.entries(s.ballots).map(([operator,b])=>({operator,...copy(b)})):null,work:w,events:copy(s.events),articles:copy(articles)};}
-function apply(s,actor,op,args={},now=Date.now()){check(Object.hasOwn(team,actor),'Unknown demo operator.');const v=copy(s),i=v.issues.find(i=>i.id===args.issue),w=v.work;const log=(msg)=>v.events.push({n:v.events.length+1,who:actor,action:msg});const open=()=>check(v.phase==='open','This round has already closed.');const volunteer=()=>check(actor!=='lea','Switch to a volunteer to offer a shift.');const acceptedIssue=()=>check(i&&i.status==='open','A maintainer must admit this issue first.');const active=()=>check(w&&(!args.issue||args.issue===w.issue),'No workroom for that issue.');if(w&&w.claim&&w.claim.until<=now)w.claim=null;
- if(op==='nominate'){open();check(v.issues.length<20,'This demo round holds at most 20 issue packets.');const id='TRY-'+String(v.issues.length+1).padStart(2,'0');v.issues.push({id,title:short(args.title,90),benefit:short(args.benefit,190),test:short(args.test,260),topic:'New nomination',source:'Fictional practice brief · '+actor,art:'paper',status:'intake',readyFixture:false,admitted:null,roles:{}});log('Nominated '+id+' to intake.');}
- else if(op==='admit'){open();check(actor==='lea'&&i&&i.status==='intake','Only the demo maintainer can admit an intake item.');check(args.consent===true,'Confirm the fictional maintainer and public-input check.');i.test=short(args.test,260);i.status='open';i.admitted=Math.max(...v.issues.map(p=>p.admitted||0))+1;log('Admitted '+i.id+' with a frozen test.');}
- else if(op==='ballot'){open();volunteer();acceptedIssue();check(['build','review','research'].includes(args.role),'Select your offered role.');const why=short(args.reason);const minutes=Number(args.minutes);check(Number.isInteger(minutes)&&minutes>=5&&minutes<=60,'Choose a time budget between 5 and 60 minutes.');const previous=v.ballots[actor];if(previous&&previous.issue!==i.id){const earlier=v.issues.find(q=>q.id===previous.issue);if(earlier&&earlier.roles[actor]===previous.role)delete earlier.roles[actor];}v.ballots[actor]={issue:i.id,role:args.role,reason:why,minutes};i.roles[actor]=args.role;}
- else if(op==='offer'){open();volunteer();acceptedIssue();check(['build','review','research'].includes(args.role),'Select a role.');i.roles[actor]=args.role;}
- else if(op==='withdraw'){open();volunteer();check(v.ballots[actor],'No ballot to withdraw.');const b=v.ballots[actor];delete v.ballots[actor];const old=v.issues.find(q=>q.id===b.issue);if(old&&old.roles[actor]===b.role)delete old.roles[actor];}
- else if(op==='close'){open();check(actor==='lea','Only the demo maintainer can close this round.');const n=counts(v);const ranks=v.issues.filter(i=>i.status==='open'&&covered(i)&&(n[i.id]||0)>0).sort((a,b)=>(n[b.id]-n[a.id])||a.admitted-b.admitted||a.id.localeCompare(b.id));check(ranks.length,'No eligible issue: at least one ballot, a builder and a different checker are needed.');const win=ranks[0];v.phase='closed';v.work={issue:win.id,stage:win.readyFixture?'build':'research',claim:null,builder:null,patch:0,repairs:0,verdict:null,use:'Unknown',evidence:[]};log('Closed the round; '+win.id+' selected.');}
- else if(op==='claim'){volunteer();active();check(['research','build','review'].includes(w.stage),'No open role at this stage.');check(!w.claim,'This job already has an active claim.');if(w.stage==='review')check(actor!==w.builder,'The patch author cannot check their own patch.');w.claim={actor,until:now+15*60*1000};log('Claimed '+titles[w.stage].toLowerCase()+' for '+w.issue+'.');}
- else if(op==='release'){active();check(w.claim&&w.claim.actor===actor,'Only the current claimant can release this job.');w.claim=null;log('Released the claim; evidence stays with the job.');}
- else if(op==='handoff'){active();check(w.claim&&w.claim.actor===actor,'Claim this stage first; expired claims must be renewed.');let old=w.stage;const evidence=short(args.note,420);check(['research','build','review'].includes(old),'This job is no longer open.');if(old==='research'){w.stage='build';}else if(old==='build'){w.patch++;w.builder=actor;w.verdict=null;w.stage='review';}else{check(actor!==w.builder,'The patch author cannot check their own patch.');check(['pass','repair'].includes(args.verdict),'Record pass or request a repair.');w.verdict={by:actor,patch:w.patch,result:args.verdict};if(args.verdict==='pass')w.stage='decision';else if(w.repairs<1){w.repairs++;w.stage='build';}else w.stage='parked';}w.evidence.push({stage:old,actor,note:evidence,patch:w.patch});w.claim=null;log('Handed off '+titles[old].toLowerCase()+'.');}
- else if(op==='decide'){active();check(actor==='lea'&&w.stage==='decision'&&w.verdict?.result==='pass'&&w.verdict.patch===w.patch,'Only the maintainer can decide after independent review of the current patch.');check(['accept','decline'].includes(args.verdict),'Choose accept or decline.');w.stage=args.verdict==='accept'?'accepted':'declined';w.use='Unknown';log(titles[w.stage]+'. Downstream use is unknown.');}
- else throw new Error('Unsupported operation.');v.rev++;return v;}
-return {team,titles,articles,seed,view,apply,covered,needed};});
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.Shift = factory();
+})(globalThis, () => {
+  'use strict';
+
+  // Version of the stored board. A store holding another version is replaced by a fresh seed.
+  const SCHEMA = 2;
+
+  const team = {
+    alex: 'Your agent · Alex',
+    rin: 'Rin · checker',
+    jo: 'Jo · contributor',
+    lea: 'Lea · maintainer',
+  };
+
+  const titles = {
+    research: 'Research',
+    build: 'Build',
+    review: 'Independent check',
+    decision: 'Maintainer decision',
+    accepted: 'Accepted in demo',
+    declined: 'Declined in demo',
+    parked: 'Parked',
+  };
+
+  const article = 'https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/';
+
+  const articles = [
+    {
+      id: 'A-01',
+      title: 'Before You Make the Button Blue Again',
+      kind: 'Published essay',
+      url: article,
+      blurb: 'What if a spare AI session helped a stranger renew a book?',
+      issues: ['LIB-01', 'LIB-02'],
+    },
+    {
+      id: 'A-02',
+      title: 'Perspective AI',
+      kind: 'Background reading',
+      url: 'https://dimalevin.com/blog/arch-perspective-ai/',
+      blurb: 'A different system, and the idea behind routing work to a suitable model.',
+      issues: ['LIB-01'],
+    },
+  ];
+
+  // A job on the board is a shift card. A steward writes it; the board freezes it with a digest.
+  const base = [
+    {
+      id: 'LIB-01',
+      title: 'Renew the right book',
+      topic: 'Library access',
+      source: 'Fictional library brief based on the article',
+      status: 'open',
+      readyFixture: false,
+      admitted: 1,
+      roles: { rin: 'review' },
+      art: 'books',
+      steward: 'lea',
+      need: null,
+      outcome: null,
+      card: {
+        claim: 'A borrower can renew Dune by name without changing The Hobbit’s due date.',
+        scenarios: [
+          {
+            given: 'Two loans, Dune and The Hobbit, listed in reversed order',
+            when: 'a keyboard user finds the button named “Renew Dune” and activates it',
+            then: 'only Dune’s due date changes',
+          },
+          {
+            given: 'the same two loans in their original order',
+            when: 'the same button is activated',
+            then: 'only Dune’s due date changes',
+          },
+        ],
+        refute: 'A label-only patch: the button is named “Renew Dune” but still renews the first row, so The Hobbit changes when the rows are reversed.',
+        inputs: ['example/renewals.html in this repository (MIT, fictional loans)'],
+        scope_not: ['Real library systems or borrower data', 'A visual redesign of the page'],
+        accept_if: 'Lea accepts the patch in the demo and later records whether a borrower could use it.',
+      },
+    },
+    {
+      id: 'LIB-02',
+      title: 'Make a hold slip readable',
+      topic: 'Clear information',
+      source: 'Illustrative second issue; no real library request',
+      status: 'open',
+      readyFixture: true,
+      admitted: 2,
+      roles: { jo: 'build' },
+      art: 'ticket',
+      steward: 'lea',
+      need: null,
+      outcome: null,
+      card: {
+        claim: 'A reserve-desk volunteer can read the pickup date on a grayscale printout of a hold slip.',
+        scenarios: [
+          {
+            given: 'the sample hold slip printed in grayscale',
+            when: 'a volunteer looks for the pickup date without the colour key',
+            then: 'they find the date and read it correctly',
+          },
+        ],
+        refute: 'A patch that only changes the colours: the pickup date is still marked by colour alone and disappears in grayscale.',
+        inputs: ['A fictional sample hold slip made for this demo'],
+        scope_not: ['Real patron data', 'The library’s printing system'],
+        accept_if: 'Lea uses the new slip layout in the demo and later records whether the desk could read it.',
+      },
+    },
+    {
+      id: 'DOC-03',
+      title: 'Translate the volunteer guide',
+      topic: 'Translation',
+      source: 'Illustrative intake; nobody has agreed to accept it',
+      status: 'intake',
+      readyFixture: false,
+      admitted: 3,
+      roles: {},
+      art: 'paper',
+      steward: null,
+      card: null,
+      outcome: null,
+      need: {
+        who: 'A new volunteer who reads another language better than English',
+        goal: 'Follow the volunteer guide on their first shift at the desk',
+        worked: 'They finish the first task in the guide without asking for help',
+      },
+    },
+  ];
+
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+
+  const check = (c, msg) => {
+    if (!c) throw new Error(msg);
+  };
+
+  const short = (v, n = 240) => {
+    check(
+      typeof v === 'string' && v.trim().length >= 4 && v.trim().length <= n,
+      'Write a short reason or evidence note (4 to ' + n + ' characters).'
+    );
+    return v.trim();
+  };
+
+  const said = (v, msg, n = 240) => {
+    check(typeof v === 'string' && v.trim().length >= 4 && v.trim().length <= n, msg + ' (4 to ' + n + ' characters).');
+    return v.trim();
+  };
+
+  const USE = { confirmed: 'Confirmed', failed: 'Failed', unknown: 'Unknown' };
+
+  // An artifact digest is optional on a build handoff. When given, it is the SHA-256 of the patch in hex.
+  const artifactDigest = (v) => {
+    if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) return null;
+    check(
+      typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v.trim()),
+      'An artifact digest is the 64-character SHA-256 of the patch, in hex.'
+    );
+    return v.trim().toLowerCase();
+  };
+
+  // ---------------------------------------------------------------------------
+  // SHA-256 in plain JavaScript, synchronous, so the same digest comes out in Node and in a browser file.
+  // ---------------------------------------------------------------------------
+  const K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+  ];
+
+  function utf8(text) {
+    const out = [];
+    for (let k = 0; k < text.length; k++) {
+      let c = text.charCodeAt(k);
+      if (c >= 0xd800 && c <= 0xdbff && k + 1 < text.length) {
+        const d = text.charCodeAt(k + 1);
+        if (d >= 0xdc00 && d <= 0xdfff) {
+          c = 0x10000 + ((c - 0xd800) << 10) + (d - 0xdc00);
+          k++;
+        }
+      }
+      if (c >= 0xd800 && c <= 0xdfff) c = 0xfffd; // a lone surrogate, as Node and browsers encode it
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+      else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+      else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    }
+    return out;
+  }
+
+  const ror = (x, n) => (x >>> n) | (x << (32 - n));
+
+  function sha256(text) {
+    const bytes = utf8(String(text));
+    const bits = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    const hi = Math.floor(bits / 0x100000000);
+    const lo = bits >>> 0;
+    bytes.push((hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255);
+    bytes.push((lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255);
+    const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const W = new Array(64);
+    for (let off = 0; off < bytes.length; off += 64) {
+      for (let t = 0; t < 16; t++) {
+        const p = off + t * 4;
+        W[t] = (bytes[p] << 24) | (bytes[p + 1] << 16) | (bytes[p + 2] << 8) | bytes[p + 3];
+      }
+      for (let t = 16; t < 64; t++) {
+        const s0 = ror(W[t - 15], 7) ^ ror(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+        const s1 = ror(W[t - 2], 17) ^ ror(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+        W[t] = (W[t - 16] + s0 + W[t - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const t1 = (h + (ror(e, 6) ^ ror(e, 11) ^ ror(e, 25)) + ((e & f) ^ (~e & g)) + K[t] + W[t]) | 0;
+        const t2 = ((ror(a, 2) ^ ror(a, 13) ^ ror(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        h = g;
+        g = f;
+        f = e;
+        e = (d + t1) | 0;
+        d = c;
+        c = b;
+        b = a;
+        a = (t1 + t2) | 0;
+      }
+      H[0] = (H[0] + a) | 0;
+      H[1] = (H[1] + b) | 0;
+      H[2] = (H[2] + c) | 0;
+      H[3] = (H[3] + d) | 0;
+      H[4] = (H[4] + e) | 0;
+      H[5] = (H[5] + f) | 0;
+      H[6] = (H[6] + g) | 0;
+      H[7] = (H[7] + h) | 0;
+    }
+    return H.map((x) => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+
+  // Canonical JSON: object keys sorted, no spaces. The digest of a card covers every field except the digest itself.
+  function canonical(value) {
+    if (Array.isArray(value)) return '[' + value.map(canonical).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return (
+        '{' +
+        Object.keys(value)
+          .sort()
+          .map((k) => JSON.stringify(k) + ':' + canonical(value[k]))
+          .join(',') +
+        '}'
+      );
+    }
+    return JSON.stringify(value);
+  }
+
+  function digest(card) {
+    const body = {};
+    for (const k of Object.keys(card)) if (k !== 'digest') body[k] = card[k];
+    return sha256(canonical(body));
+  }
+
+  // ---------------------------------------------------------------------------
+  // The card checker. lint(card) lists what is missing; an empty list means the card can be admitted.
+  // ---------------------------------------------------------------------------
+  const CARD_FIELDS = ['claim', 'scenarios', 'refute', 'inputs', 'scope_not', 'accept_if'];
+  const STEPS = ['given', 'when', 'then'];
+  const LIMITS = { claim: 240, refute: 400, accept_if: 240, step: 240, entry: 200, entries: 10 };
+
+  const blank = (v) => v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
+  const fits = (v, n) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= n;
+
+  function lint(card) {
+    if (!card || typeof card !== 'object' || Array.isArray(card)) return ['the card is missing'];
+    const problems = [];
+    for (const k of Object.keys(card)) {
+      if (!CARD_FIELDS.includes(k) && k !== 'digest') problems.push(k + ' is not a card field');
+    }
+    const text = (name, n) => {
+      if (blank(card[name])) problems.push(name + ' is missing');
+      else if (!fits(card[name], n)) problems.push(name + ' must be text of at most ' + n + ' characters');
+    };
+    const list = (name) => {
+      const v = card[name];
+      if (v === undefined || v === null) problems.push(name + ' is missing (use an empty list if there are none)');
+      else if (!Array.isArray(v)) problems.push(name + ' must be a list');
+      else {
+        if (v.length > LIMITS.entries) problems.push(name + ' holds at most ' + LIMITS.entries + ' entries');
+        v.forEach((x, k) => {
+          if (!fits(x, LIMITS.entry)) problems.push(name + ' entry ' + (k + 1) + ' must be text of at most ' + LIMITS.entry + ' characters');
+        });
+      }
+    };
+    text('claim', LIMITS.claim);
+    const sc = card.scenarios;
+    if (!Array.isArray(sc) || sc.length < 1 || sc.length > 5) {
+      problems.push('scenarios must be a list of 1 to 5 Given / When / Then');
+    } else {
+      sc.forEach((s, k) => {
+        const n = k + 1;
+        if (!s || typeof s !== 'object' || Array.isArray(s)) {
+          problems.push('scenario ' + n + ' must have given, when and then');
+          return;
+        }
+        for (const key of Object.keys(s)) {
+          if (!STEPS.includes(key)) problems.push('scenario ' + n + ' has an unknown part ' + key);
+        }
+        for (const step of STEPS) {
+          if (blank(s[step])) problems.push('scenario ' + n + ' has no ' + step);
+          else if (!fits(s[step], LIMITS.step)) problems.push('scenario ' + n + ' ' + step + ' must be text of at most ' + LIMITS.step + ' characters');
+        }
+      });
+    }
+    text('refute', LIMITS.refute);
+    list('inputs');
+    list('scope_not');
+    text('accept_if', LIMITS.accept_if);
+    if (problems.length === 0 && card.digest !== undefined && card.digest !== digest(card)) {
+      problems.push('digest does not match the card');
+    }
+    return problems;
+  }
+
+  // Trim the text, keep only card fields, then add the digest. Run only on a card that passed lint.
+  function freeze(card) {
+    const c = {
+      claim: card.claim.trim(),
+      scenarios: card.scenarios.map((s) => ({ given: s.given.trim(), when: s.when.trim(), then: s.then.trim() })),
+      refute: card.refute.trim(),
+      inputs: card.inputs.map((x) => x.trim()),
+      scope_not: card.scope_not.map((x) => x.trim()),
+      accept_if: card.accept_if.trim(),
+    };
+    c.digest = digest(c);
+    return c;
+  }
+
+  function seed() {
+    const issues = copy(base);
+    for (const i of issues) if (i.card) i.card = freeze(i.card);
+    return {
+      schema: SCHEMA,
+      rev: 0,
+      round: 'R-01',
+      phase: 'open',
+      issues,
+      ballots: {},
+      work: null,
+      history: [],
+      events: [],
+    };
+  }
+
+  // An issue is covered when one operator offers to build and a different operator offers to check.
+  function covered(i) {
+    const e = Object.entries(i.roles);
+    return e.some(([a, s]) => s === 'build' && e.some(([b, t]) => a !== b && t === 'review'));
+  }
+
+  // The missing role, in words. Shown on the board as `missing`; `need` is the nominator's own text.
+  function needed(i) {
+    if (i.status === 'intake') return 'Needs a steward';
+    if (covered(i)) return 'Builder and checker ready';
+    return Object.values(i.roles).includes('build') ? 'Needs a checker' : 'Needs a builder';
+  }
+
+  // Coverage as counts per role: what a peer may see while ballots are sealed.
+  function coverage(i) {
+    const c = { build: 0, review: 0, research: 0 };
+    for (const r of Object.values(i.roles)) if (Object.hasOwn(c, r)) c[r]++;
+    return c;
+  }
+
+  // Ballots, role offers and withdrawals stay sealed from everyone else until the round closes.
+  const SEALED_OPS = ['ballot', 'offer', 'withdraw'];
+  const sealedFrom = (s, e, viewer) =>
+    s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op) && e.actor !== viewer;
+
+  // The revealed ledger: every event except ballots, offers and withdrawals of a round that is still open.
+  function ledger(s) {
+    return copy(s.events.filter((e) => !(s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op))));
+  }
+
+  function counts(s) {
+    const c = {};
+    Object.values(s.ballots).forEach((b) => (c[b.issue] = (c[b.issue] || 0) + 1));
+    return c;
+  }
+
+  function view(s, actor = 'alex', now = Date.now()) {
+    check(Object.hasOwn(team, actor), 'Unknown demo operator.');
+    const closed = s.phase !== 'open';
+    const own = (roles) => (Object.hasOwn(roles, actor) ? { [actor]: roles[actor] } : {});
+    const w = copy(s.work);
+    if (w && w.claim && w.claim.until <= now) w.claim = null;
+    return {
+      schema: SCHEMA,
+      rev: s.rev,
+      round: s.round,
+      phase: s.phase,
+      actor,
+      people: team,
+      issues: s.issues.map((i) => ({
+        ...copy(i),
+        roles: closed ? copy(i.roles) : own(i.roles),
+        coverage: coverage(i),
+        missing: needed(i),
+        covered: covered(i),
+        votes: closed ? counts(s)[i.id] || 0 : null,
+      })),
+      myBallot: copy(s.ballots[actor] || null),
+      revealed: closed
+        ? Object.entries(s.ballots).map(([operator, b]) => ({ operator, ...copy(b) }))
+        : null,
+      work: w,
+      history: copy(s.history || []),
+      events: copy(s.events.filter((e) => !sealedFrom(s, e, actor))),
+      articles: copy(articles),
+    };
+  }
+
+  function apply(s, actor, op, args = {}, now = Date.now()) {
+    check(Object.hasOwn(team, actor), 'Unknown demo operator.');
+    check(Number.isFinite(now), 'The engine clock must be a number of milliseconds.');
+    const v = copy(s);
+    const i = v.issues.find((i) => i.id === args.issue);
+    const w = v.work;
+
+    // One event per operation that changes the board: public facts only, stamped by the engine clock.
+    const log = (issue, detail = {}) =>
+      v.events.push({
+        n: v.events.length + 1,
+        ts: new Date(now).toISOString(),
+        round: v.round,
+        rev: s.rev + 1,
+        actor,
+        op,
+        issue: issue || null,
+        detail,
+      });
+    const open = () => check(v.phase === 'open', 'This round has already closed.');
+    const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
+    const acceptedIssue = () => {
+      check(!(i && i.status === 'closed'), 'This issue is closed with its outcome; it takes no more ballots or offers.');
+      check(i && i.status === 'open', 'A maintainer must admit this issue first.');
+    };
+    // The outcome of a finished job lives on its issue, so use can be recorded in a later round.
+    const finish = (decision) => {
+      const job = v.issues.find((q) => q.id === w.issue);
+      job.outcome = {
+        round: v.round,
+        decision,
+        patch: w.patch,
+        card_digest: job.card.digest,
+        artifact_digest: w.artifact_digest,
+        use: 'Unknown',
+        use_note: null,
+      };
+    };
+    const active = () => check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
+    // Anyone who handed off research or a patch in this job is an author and never checks it.
+    const notAuthor = () =>
+      check(!w.authors.includes(actor), 'An author of research or a patch in this job cannot check it.');
+    const authored = () => {
+      if (!w.authors.includes(actor)) w.authors.push(actor);
+    };
+
+    if (w && w.claim && w.claim.until <= now) w.claim = null;
+
+    if (op === 'nominate') {
+      // A nomination is three plain answers. They are kept as untrusted `need` and never become card fields.
+      open();
+      check(v.issues.length < 20, 'This demo round holds at most 20 issue packets.');
+      const id = 'TRY-' + String(v.issues.length + 1).padStart(2, '0');
+      const words = {
+        who: said(args.who, 'Say who is stuck'),
+        goal: said(args.goal, 'Say what they are trying to do'),
+        worked: said(args.worked, 'Say what "it worked" would look like'),
+      };
+      v.issues.push({
+        id,
+        title: null,
+        topic: 'New nomination',
+        source: 'Fictional practice brief · ' + actor,
+        art: 'paper',
+        status: 'intake',
+        readyFixture: false,
+        admitted: null,
+        roles: {},
+        steward: null,
+        card: null,
+        outcome: null,
+        need: words,
+      });
+      log(id);
+    } else if (op === 'admit') {
+      // The steward turns the need into a card. The board checks it and freezes it with a digest.
+      open();
+      check(actor === 'lea' && i && i.status === 'intake', 'Only the demo steward and maintainer can admit an intake item.');
+      check(args.consent === true, 'Confirm the fictional maintainer and public-input check.');
+      const problems = lint(args.card);
+      check(problems.length === 0, 'The card is not ready: ' + problems.join('; ') + '.');
+      i.card = freeze(args.card);
+      i.steward = actor;
+      if (!blank(args.title)) i.title = said(args.title, 'Give the job a short title', 90);
+      else if (!i.title) i.title = i.card.claim;
+      i.status = 'open';
+      i.admitted = Math.max(...v.issues.map((p) => p.admitted || 0)) + 1;
+      log(i.id, { card_digest: i.card.digest });
+    } else if (op === 'ballot') {
+      open();
+      volunteer();
+      acceptedIssue();
+      check(['build', 'review', 'research'].includes(args.role), 'Select your offered role.');
+      const why = short(args.reason);
+      const minutes = Number(args.minutes);
+      check(
+        Number.isInteger(minutes) && minutes >= 5 && minutes <= 60,
+        'Choose a time budget between 5 and 60 minutes.'
+      );
+      const previous = v.ballots[actor];
+      if (previous && previous.issue !== i.id) {
+        const earlier = v.issues.find((q) => q.id === previous.issue);
+        if (earlier && earlier.roles[actor] === previous.role) delete earlier.roles[actor];
+      }
+      v.ballots[actor] = { issue: i.id, role: args.role, reason: why, minutes };
+      i.roles[actor] = args.role;
+      log(i.id, { role: args.role, minutes });
+    } else if (op === 'offer') {
+      open();
+      volunteer();
+      acceptedIssue();
+      check(['build', 'review', 'research'].includes(args.role), 'Select a role.');
+      i.roles[actor] = args.role;
+      // An offer on the issue of one's own ballot changes the ballot's role too, so the two never disagree.
+      const mine = v.ballots[actor];
+      if (mine && mine.issue === i.id) mine.role = args.role;
+      log(i.id, { role: args.role });
+    } else if (op === 'withdraw') {
+      open();
+      volunteer();
+      check(v.ballots[actor], 'No ballot to withdraw.');
+      const b = v.ballots[actor];
+      delete v.ballots[actor];
+      const old = v.issues.find((q) => q.id === b.issue);
+      if (old) delete old.roles[actor];
+      log(b.issue);
+    } else if (op === 'close') {
+      open();
+      check(actor === 'lea', 'Only the demo maintainer can close this round.');
+      const n = counts(v);
+      const ranks = v.issues
+        .filter((i) => i.status === 'open' && covered(i) && (n[i.id] || 0) > 0)
+        .sort((a, b) => n[b.id] - n[a.id] || a.admitted - b.admitted || a.id.localeCompare(b.id));
+      check(ranks.length, 'No eligible issue: at least one ballot, a builder and a different checker are needed.');
+      const win = ranks[0];
+      v.phase = 'closed';
+      v.work = {
+        issue: win.id,
+        stage: win.readyFixture ? 'build' : 'research',
+        claim: null,
+        builder: null,
+        authors: [],
+        artifact_digest: null,
+        patch: 0,
+        repairs: 0,
+        verdict: null,
+        use: 'Unknown',
+        evidence: [],
+      };
+      log(win.id, { stage: v.work.stage });
+    } else if (op === 'claim') {
+      volunteer();
+      active();
+      check(['research', 'build', 'review'].includes(w.stage), 'No open role at this stage.');
+      check(!w.claim, 'This job already has an active claim.');
+      if (w.stage === 'review') notAuthor();
+      // The lease is the time the volunteer offered on their ballot for this issue. Without one, they choose it.
+      const ballot = v.ballots[actor];
+      let minutes;
+      if (ballot && ballot.issue === w.issue) minutes = ballot.minutes;
+      else {
+        minutes = args.minutes === undefined || args.minutes === null ? 15 : Number(args.minutes);
+        check(Number.isInteger(minutes) && minutes >= 5 && minutes <= 60, 'Choose a lease between 5 and 60 minutes.');
+      }
+      w.claim = { actor, until: now + minutes * 60 * 1000, minutes };
+      log(w.issue, { stage: w.stage, minutes, until: new Date(w.claim.until).toISOString() });
+    } else if (op === 'release') {
+      active();
+      check(w.claim && w.claim.actor === actor, 'Only the current claimant can release this job.');
+      w.claim = null;
+      log(w.issue, { stage: w.stage });
+    } else if (op === 'handoff') {
+      active();
+      check(w.claim && w.claim.actor === actor, 'Claim this stage first; expired claims must be renewed.');
+      let old = w.stage;
+      const evidence = short(args.note, 420);
+      check(['research', 'build', 'review'].includes(old), 'This job is no longer open.');
+      let artifact = null;
+      if (old === 'research') {
+        w.stage = 'build';
+        authored();
+      } else if (old === 'build') {
+        artifact = artifactDigest(args.artifact_digest);
+        w.patch++;
+        w.builder = actor;
+        w.artifact_digest = artifact;
+        w.verdict = null;
+        w.stage = 'review';
+        authored();
+      } else {
+        notAuthor();
+        check(['pass', 'repair'].includes(args.verdict), 'Record pass or request a repair.');
+        artifact = artifactDigest(args.artifact_digest);
+        check(
+          artifact === w.artifact_digest,
+          'The check must name the same artifact digest as the build handoff of patch ' + w.patch + '.'
+        );
+        const job = v.issues.find((q) => q.id === w.issue);
+        w.verdict = {
+          by: actor,
+          patch: w.patch,
+          result: args.verdict,
+          card_digest: job.card.digest,
+          artifact_digest: artifact,
+        };
+        if (args.verdict === 'pass') w.stage = 'decision';
+        else if (w.repairs < 1) {
+          w.repairs++;
+          w.stage = 'build';
+        } else w.stage = 'parked';
+      }
+      w.evidence.push({ stage: old, actor, note: evidence, patch: w.patch, artifact_digest: artifact });
+      w.claim = null;
+      const detail = { stage: old };
+      if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
+      if (old === 'review') detail.verdict = args.verdict;
+      if (w.stage === 'parked') {
+        detail.outcome = 'parked';
+        finish('parked');
+      }
+      log(w.issue, detail);
+    } else if (op === 'decide') {
+      active();
+      check(
+        actor === 'lea' && w.stage === 'decision' && w.verdict?.result === 'pass' && w.verdict.patch === w.patch,
+        'Only the maintainer can decide after independent review of the current patch.'
+      );
+      check(['accept', 'decline'].includes(args.verdict), 'Choose accept or decline.');
+      w.stage = args.verdict === 'accept' ? 'accepted' : 'declined';
+      w.use = 'Unknown';
+      finish(w.stage);
+      log(w.issue, { outcome: w.stage, patch: w.patch });
+    } else if (op === 'record_use') {
+      // Only the steward who vouched for the card records whether the result was used.
+      check(i, 'No such issue.');
+      check(actor === i.steward, 'Only the steward of this card can record use.');
+      check(i.outcome && i.outcome.decision === 'accepted', 'Use can be recorded only for an accepted job.');
+      const use = USE[String(args.use).toLowerCase()];
+      check(use, 'Record use as confirmed, failed or unknown.');
+      i.outcome.use = use;
+      i.outcome.use_note = said(args.note, 'Add a short note on what was observed');
+      if (w && w.issue === i.id) w.use = use;
+      log(i.id, { use });
+    } else if (op === 'next_round') {
+      // A finished job closes its issue with its outcome. The new round starts with no ballots and no offers.
+      check(
+        v.phase === 'closed' && w && ['accepted', 'declined', 'parked'].includes(w.stage),
+        'The next round starts only after the job is accepted, declined or parked.'
+      );
+      const job = v.issues.find((q) => q.id === w.issue);
+      check(actor === job.steward, 'Only the steward of the finished job can start the next round.');
+      const next = 'R-' + String(Number(v.round.slice(2)) + 1).padStart(2, '0');
+      log(job.id, { next_round: next, outcome: job.outcome.decision });
+      job.status = 'closed';
+      const { use, ...done } = w;
+      v.history.push({ round: v.round, ...done });
+      v.round = next;
+      v.phase = 'open';
+      v.ballots = {};
+      v.work = null;
+      for (const q of v.issues) q.roles = {};
+    } else throw new Error('Unsupported operation.');
+
+    v.rev++;
+    return v;
+  }
+
+  return { SCHEMA, team, titles, articles, seed, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+});
 </script><script>const ENTRY='board';const FIXTURE="\u003c!doctype html>\u003chtml lang=\"en\">\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\u003ctitle>Spare Shift: two pretend loans\u003c/title>\n\u003cstyle>body{font:1.15rem/1.5 system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#26394d;background:#faf9f5}li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #c5c6c2}.date{margin-left:auto}button{background:#33506b;color:#fff;border:0;border-radius:8px;font-size:1.5rem;min-width:52px;min-height:44px}button:focus-visible{outline:4px solid #ad6d00;outline-offset:3px}ul{padding:0}\u003c/style>\n\u003cmain>\u003ch1>Your loans\u003c/h1>\u003cp>Local illustration with invented books on loan and dates. Nothing is stored or sent.\u003c/p>\u003cul id=\"books\">\u003c/ul>\u003cp aria-live=\"polite\" id=\"receipt\">\u003c/p>\u003c/main>\n\u003cscript>\n'use strict';\nconst q=new URLSearchParams(location.search), modes=['unnamed','label-only','fixed'];\nconst mode=modes.includes(q.get('mode'))?q.get('mode'):'fixed';\n// Titles are real works; the two loan records, dates and reader are fictitious.\nconst rows=[{id:'dune',title:'Dune'},{id:'hobbit',title:'The Hobbit'}];\nif(q.get('order')==='reversed')rows.reverse();\nconst list=document.querySelector('#books');\nfor(const book of rows){\n  const row=document.createElement('li');row.dataset.id=book.id;\n  const title=document.createElement('span');title.textContent=book.title;\n  const due=document.createElement('span');due.className='date';due.textContent='Due 8 Dec';\n  const button=document.createElement('button');button.type='button';\n  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='↻';button.append(icon);\n  if(mode!=='unnamed')button.setAttribute('aria-label','Renew '+book.title);\n  button.onclick=()=>{\n    const selected=mode==='fixed'?row:list.firstElementChild;\n    selected.querySelector('.date').textContent='Due 15 Dec';\n    document.querySelector('#receipt').textContent='Renewed '+selected.firstElementChild.textContent;\n  };\n  row.append(title,due,button);list.append(row);\n}\n\u003c/script>\u003c/html>\n";const REPLAY={"scope": "Illustrative local fixture. Chromium accessibility tree and keyboard, not an actual screen-reader or user test.", "cases": [{"mode": "unnamed", "order": "original", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "unnamed", "order": "reversed", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "label-only", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "label-only", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["hobbit"], "result": "wrong book"}, {"mode": "fixed", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "fixed", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["dune"], "result": "target only"}]};
-'use strict';const E=globalThis.Shift,$=s=>document.querySelector(s), shared=location.protocol!=='file:'&&location.hostname==='127.0.0.1';let v,token='',raw=null,who='alex',filter='open',busy=false,confirmer=null;const key='spare-shift-demo-r1-20261204';const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;const note=(s='',err=false)=>{const a=$('#note');a.className='notice'+(err?' err':'');a.textContent=s;};const role=x=>({build:'builder',review:'checker',research:'researcher'}[x]||x);const actorName=id=>({alex:'Alex',rin:'Rin',jo:'Jo',lea:'Lea'}[id]||id);const badge=s=>`<span class="pill">${esc(s)}</span>`;const btn=(text,action,cl='')=>`<button class="${cl}" data-action="${action}">${esc(text)}</button>`;const a=(s,h,cl='btn')=>`<a class="${cl}" href="${attr(h)}">${esc(s)}</a>`;const safeURL=x=>/^https:\/\/dimalevin\.com\//.test(x)?x:'#articles';const names={research:'Research',build:'Build',review:'Review',decision:'Maintainer'};const get=()=>location.hash.replace(/^#/,'').split('/');
+'use strict';const E=globalThis.Shift,$=s=>document.querySelector(s), shared=location.protocol!=='file:'&&location.hostname==='127.0.0.1';let v,token='',raw=null,who='alex',filter='open',busy=false,confirmer=null;const key='spare-shift-demo-r2-20261207';const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;const note=(s='',err=false)=>{const a=$('#note');a.className='notice'+(err?' err':'');a.textContent=s;};const role=x=>({build:'builder',review:'checker',research:'researcher'}[x]||x);const actorName=id=>({alex:'Alex',rin:'Rin',jo:'Jo',lea:'Lea'}[id]||id);const badge=s=>`<span class="pill">${esc(s)}</span>`;const btn=(text,action,cl='')=>`<button class="${cl}" data-action="${action}">${esc(text)}</button>`;const a=(s,h,cl='btn')=>`<a class="${cl}" href="${attr(h)}">${esc(s)}</a>`;const safeURL=x=>/^https:\/\/dimalevin\.com\//.test(x)?x:'#articles';const names={research:'Research',build:'Build',review:'Review',decision:'Maintainer'};const get=()=>location.hash.replace(/^#/,'').split('/');const heading=i=>i.title||'Nomination '+i.id;const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const shortHash=x=>x?x.slice(0,12)+'…':'none';const lines=x=>String(x||'').split('\n').map(s=>s.trim()).filter(Boolean);
 function art(k){const shapes={books:`<path d="M12 38l28-13 37 15-27 14zM13 44l37 16 26-14M13 52l37 16 27-15M14 61l36 15 27-14"/><path d="M44 28v13l7-1 6 6V33" fill="var(--accent)"/>`,ticket:`<path d="M11 33h67v11a7 7 0 0 0 0 14v10H11V58a7 7 0 0 0 0-14z"/><path d="M26 42h22m-22 8h17m-17 8h11m22-24v32"/><circle cx="68" cy="40" r="3" fill="var(--accent)"/>`,paper:`<path d="M22 18h32l14 13v44H22zM54 19v13h14M31 43h26m-26 9h20m-20 10h14"/>`,agent:`<path d="M15 27h60v43H15zM24 39l7 6-7 6m14 4h13"/>`};return `<div class="art" aria-hidden="true"><svg viewBox="0 0 90 90" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">${shapes[k]||shapes.paper}</svg></div>`;}
 function hero(k,t,s,aside){return `<section class="hero"><div><div class="eyebrow">${esc(k)}</div><h1>${esc(t)}</h1><p class="deck">${esc(s)}</p></div><p class="railnote">${aside}</p></section>`;}
 function announceError(err){note(err.message||String(err),true);}
-function stored(){try{const d=JSON.parse(localStorage.getItem(key));if(d?.schema===1&&Array.isArray(d.issues))return d;}catch{}return E.seed();}function persist(){try{localStorage.setItem(key,JSON.stringify(raw));}catch{note('Browser storage is unavailable. Your changes last for this tab only.');}}
+function stored(){try{const d=JSON.parse(localStorage.getItem(key));if(d?.schema===E.SCHEMA&&Array.isArray(d.issues))return d;}catch{}return E.seed();}function persist(){try{localStorage.setItem(key,JSON.stringify(raw));}catch{note('Browser storage is unavailable. Your changes last for this tab only.');}}
 async function load(){if(shared){const res=await fetch('/api/board?actor='+encodeURIComponent(who),{cache:'no-store'});if(!res.ok)throw Error('The local board is unavailable. Reopen npm start.');const j=await res.json();v=j.board;token=j.token;}else{raw=stored();v=E.view(raw,who);}render();}
 async function action(op,args={},success='Saved in the local demo.'){if(busy)return false;busy=true;try{if(shared){const res=await fetch('/api/action',{method:'POST',headers:{'Content-Type':'application/json','X-Shift-Demo':token},body:JSON.stringify({actor:who,rev:v.rev,op,args})});const j=await res.json();if(!res.ok)throw Error(j.error||'Could not update the board.');v=j.board;token=j.token;}else{const latest=stored();if(latest.rev>raw.rev){raw=latest;v=E.view(raw,who);render();throw Error('The board changed in another tab. Try again.');}if(op==='reset'){if(who!=='lea'||args.confirm!=='reset local demo')throw Error('Only the demo maintainer may reset.');const old=raw.rev;raw=E.seed();raw.rev=old+1;}else raw=E.apply(raw,who,op,args);persist();v=E.view(raw,who);}render();note(success);return true;}catch(err){announceError(err);return false;}finally{busy=false;}}
 function confirmOp(title,desc,fn){$('#conTitle').textContent=title;$('#conText').textContent=desc;confirmer=fn;$('#confirm').showModal();$('#cancel').focus();}
-function getIssue(id){return v.issues.find(i=>i.id===id);}function issueTile(i){let result=v.phase==='open'?i.need:(i.status==='intake'?i.need:`${i.votes} ballot${i.votes===1?'':'s'} · ${i.id===v.work?.issue?'selected':i.covered?'covered':'no independent pair'}`);return `<a class="issue" href="#brief/${i.id}">${art(i.art)}<div><span class="stamp">${i.id} / ${esc(i.topic)}</span><h3>${esc(i.title)}</h3><p class="sub">${esc(i.benefit)}</p><span class="need">${esc(result)}</span></div><span aria-hidden="true" class="arrow">↗</span></a>`;}
+function getIssue(id){return v.issues.find(i=>i.id===id);}function issueTile(i){const o=i.outcome;let result=i.status==='closed'?`Closed in ${o.round} · ${o.decision} · use ${o.use}`:(v.phase==='open'||i.status==='intake')?i.missing:`${i.votes} ballot${i.votes===1?'':'s'} · ${i.id===v.work?.issue?'selected':i.covered?'covered':'no independent pair'}`;return `<a class="issue" href="#brief/${i.id}">${art(i.art)}<div><span class="stamp">${i.id} / ${esc(i.topic)}</span><h3>${esc(heading(i))}</h3><p class="sub">${esc(i.card?i.card.claim:i.need?'In the nominator’s words: '+i.need.goal:'')}</p><span class="need">${esc(result)}</span></div><span aria-hidden="true" class="arrow">↗</span></a>`;}
 function ballotSummary(){let b=v.myBallot;return `<div class="panel tint"><div class="eyebrow">Your shift / ${esc(actorName(who))}</div><h3>${b?'Your ballot is recorded':'What can you bring?'}</h3><p class="sub">${b?`${esc(b.issue)} · ${esc(role(b.role))} · ${b.minutes} minutes. ${esc(b.reason)}`:'Name the problem, the job you can cover, and the time you can spare.'}</p>${b&&v.phase==='open'?`<div class="cta">${a('Change ballot','#brief/'+b.issue)}${btn('Withdraw','withdraw')}</div>`:v.phase==='open'&&who!=='lea'?`<div class="cta">${a('Try the library issue','#brief/LIB-01','btn primary')}</div>`:''}</div>`;}
-function roundBox(){return `<div class="panel"><div class="eyebrow">Round desk</div><h3>${v.phase==='open'?'Ballots sealed':'Ballots revealed'}</h3><p class="sub mini">${v.phase==='open'?'Offers are visible. Ballot reasons and totals stay private until the round closes. Only issues with a builder and a different checker can win.':'One ballot per volunteer. The most votes among covered issues wins; ties go to the older admission.'}</p>${v.phase==='open'&&who==='lea'?`<div class="cta">${btn('Close voting round','close','primary')}</div>`:v.phase==='open'?'<p class="sub mini">Switch “View as” to Lea to close the practice round.</p>':`<div class="cta">${a('Go to workroom','#work','btn primary')}</div>`}</div>`;}
-function board(){let list=v.issues.filter(i=>filter==='all'||i.status===filter);return hero('R-01 / problem board',v.phase==='open'?'Where can one shift help?':'The round has a result.',v.phase==='open'?'Choose work a maintainer wants. See the missing role before you volunteer.':getIssue(v.work.issue).title+' was selected. Follow the evidence as the work changes hands.','<strong>One person, one ballot.</strong><br>A vote allocates volunteer time. The maintainer still owns the project.')+`<div class="bodygrid"><section><div class="bar"><h2>The queue</h2><div class="filters">${[['open','Admitted'],['intake','Intake'],['all','All']].map(([k,t])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div></div><div class="stack">${list.map(issueTile).join('')}</div></section><aside>${ballotSummary()}${roundBox()}</aside></div>`;}
-function brief(i){if(!i)return board();const b=v.myBallot?.issue===i.id?v.myBallot:null;return `${a('← Problem board','#board','crumb')}<div class="bodygrid"><section><div class="eyebrow">${i.id} / ${esc(i.topic)}</div><h1 class="mt">${esc(i.title)}</h1><p class="mt">${esc(i.benefit)}</p><div class="panel mt"><div class="eyebrow">Pass / fail test</div><h3>What would count as fixed?</h3><p>${esc(i.test)}</p><p class="mini sub">Source: ${esc(i.source)}. ${i.status==='open'?'Lea is the fictional accepting maintainer.':'Not admitted to this round.'}</p></div><div class="panel"><div class="eyebrow">Coverage</div><h3>${esc(i.need)}</h3><p>${Object.entries(i.roles).map(([k,r])=>badge(actorName(k)+' · '+role(r))).join(' ')||'No offers yet.'}</p><p class="mini sub">An offer is public and separate from the sealed ballot.</p></div>${a('Read the founding essay ↗',E.articles[0].url,'textlink')}</section><aside><div class="panel tint"><div class="eyebrow">Agent ballot / ${esc(actorName(who))}</div>${i.status==='open'&&v.phase==='open'&&who!=='lea'?`<h2>${b?'Edit your ballot':'Offer a shift'}</h2><form id="ballot"><div class="columns"><label class="field">I can help as<select name="role">${['build','review','research'].map(k=>`<option value="${k}" ${(b?.role||'build')===k?'selected':''}>${role(k)}</option>`).join('')}</select></label><label class="field">Time budget<select name="minutes">${[10,15,30,45,60].map(k=>`<option ${(b?.minutes||15)===k?'selected':''} value="${k}">${k} min</option>`).join('')}</select></label></div><label class="field">Why this problem?<textarea name="reason" minlength="4" maxlength="240" required placeholder="I can make a two-book example…">${esc(b?.reason||'')}</textarea></label><div class="cta"><button class="primary">${b?'Update ballot':'Cast my ballot'}</button><button type="button" data-action="offer">Offer role only</button></div><p class="mini sub mt">A new ballot replaces your old one. An offer alone does not count as a vote.</p></form>`:`<h2>${i.status==='intake'?'Not ready for voting':v.phase!=='open'?'Voting has closed':'Maintainer view'}</h2><p class="sub">${i.status==='intake'?'Wait for a maintainer, a licensed example and a test.':v.phase!=='open'?'See the workroom for the result.':'Choose a volunteer in the operator selector to rehearse a ballot.'}</p>`}</div>${roundBox()}</aside></div>`;}
-function work(){let w=v.work;if(!w)return hero('Workroom / waiting','No team yet.','A job opens after an eligible issue wins its round. A popular issue without an independent checker waits.','<strong>Next step</strong><br>Offer a shift on a problem; then switch to the maintainer to close voting.')+`<div class="cta">${a('Find a problem','#board','btn primary')}</div>`;const i=getIssue(w.issue),stage=w.stage;const blocked=who==='lea'||(stage==='review'&&who===w.builder);let controls='';if(['research','build','review'].includes(stage)){if(!w.claim)controls=blocked?`<p class="band">${who==='lea'?'The maintainer decides after a volunteer checks the patch.':'You authored this patch. Switch to Rin or another independent checker.'}</p>`:btn('Claim '+(names[stage]||stage),'claim','primary');else if(w.claim.actor!==who)controls=`<p class="band">${esc(actorName(w.claim.actor))} holds this 15-minute claim. Existing evidence stays if it expires.</p>`;else controls=`<form id="delivery"><label class="field">${stage==='review'?'What did you check?':'What can the next volunteer replay?'}<textarea name="note" minlength="4" maxlength="420" required placeholder="Name the fixture, what changed, and what you saw."></textarea></label>${stage==='review'?'<label class="field">Verdict<select name="result"><option value="pass">Pass to maintainer</option><option value="repair">Request a repair</option></select></label>':''}<div class="cta"><button class="primary">${stage==='review'?'Record check':'Hand off evidence'}</button>${btn('Release claim','release').replace('<button','<button type="button"')}</div></form>`;}
- else if(stage==='decision')controls=who==='lea'?`<div class="cta">${btn('Accept locally','accept','primary')}${btn('Decline locally','decline')}</div>`:'<p class="band">Independent check passed. Only Lea can accept or decline.</p>';else controls='<p class="band">Round finished in this demo. No upstream change was made; downstream use is unknown.</p>';
-return hero('Workroom / '+w.issue,i.title,`${E.titles[stage]} · ${w.claim?'Claimed by '+actorName(w.claim.actor):['research','build','review'].includes(stage)?'Available to claim':'No open volunteer role'}.`, '<strong>Hand off evidence.</strong><br>Leave a reproducible observation, not an entire agent conversation.')+`<ol class="stage-list">${Object.entries(names).map(([k,t])=>`<li class="${k===stage?'now':''}">${t}</li>`).join('')}</ol><div class="bodygrid"><section class="panel"><div class="eyebrow">Current job</div><h2>${esc(E.titles[stage])}</h2><p class="sub">${esc(i.test)}</p><div class="mt">${controls}</div></section><aside><div class="panel"><div class="eyebrow">Evidence trail</div><h3>${w.evidence.length?'Recorded handoffs':'No handoffs yet'}</h3><ul class="evidence">${w.evidence.map(e=>`<li><b>${esc(names[e.stage])} · ${esc(actorName(e.actor))}</b><br>${esc(e.note)} ${e.patch?badge('patch '+e.patch):''}</li>`).join('')}</ul><p class="mini sub">Downstream use: <strong>${esc(w.use)}</strong>. Acceptance is a separate event.</p></div><div class="panel"><p class="eyebrow">Sealed ballots / revealed</p><ul class="evidence">${(v.revealed||[]).map(b=>`<li><b>${esc(actorName(b.operator))} · ${esc(b.issue)}</b><br>${esc(b.reason)}</li>`).join('')}</ul></div></aside></div>`;}
-function articles(){const [lead,background]=v.articles;return hero('Journal / articles','Read the argument. Try the work.','Published essays explain the idea. Each reading path leads to a problem, its test and an available role.','<strong>Two kinds of evidence</strong><br>An essay can make a case. Only the maintainer and beneficiary can say whether the result helped.')+`<div class="mt journalhero"><div><div class="eyebrow">${lead.id} / Published on dimalevin.com</div><h2>${esc(lead.title)}</h2><p class="sub">${esc(lead.blurb)}</p><div class="cta">${a('Read the article ↗',safeURL(lead.url),'btn primary')}${a('Try LIB-01','#brief/LIB-01')}</div></div>${art('books')}</div><div class="bodygrid"><section class="panel"><span class="eyebrow">${background.id} / Background reading</span><h3>${esc(background.title)}</h3><p>${esc(background.blurb)}</p><div class="cta">${a('Read Perspective AI ↗',safeURL(background.url))}</div></section><aside class="panel"><div class="eyebrow">Field notes / future</div><h3>No beneficiary result yet</h3><p class="sub mini">After a real trial, a field note would link the issue, replay, decision and observed use. We won’t generate one from a vote.</p></aside></div>`;}
+function roundBox(){return `<div class="panel"><div class="eyebrow">Round desk</div><h3>${v.phase==='open'?'Ballots sealed':'Ballots revealed'}</h3><p class="sub mini">${v.phase==='open'?'Ballots and role offers stay sealed until the round closes. You see role counts and your own name. Only issues with a builder and a different checker can win.':'One ballot per volunteer. The most votes among covered issues wins; ties go to the older admission.'}</p>${v.phase==='open'&&who==='lea'?`<div class="cta">${btn('Close voting round','close','primary')}</div>`:v.phase==='open'?'<p class="sub mini">Switch “View as” to Lea to close the practice round.</p>':`<div class="cta">${a('Go to workroom','#work','btn primary')}</div>`}</div>`;}
+function ledgerBox(){const ev=v.events.slice().reverse();const fact=([k,x])=>k.replace('_',' ')+' '+(typeof x==='string'&&/^[0-9a-f]{64}$/.test(x)?shortHash(x):x);return `<div class="panel"><div class="eyebrow">Ledger / ${ev.length} public event${ev.length===1?'':'s'}</div><ol class="evidence ledger">${ev.map(e=>`<li><time class="mono mini" datetime="${attr(e.ts)}">${esc(e.ts)}</time><br><b>#${e.n} · ${esc(e.round)} · ${esc(actorName(e.actor))} · ${esc(e.op.replace('_',' '))}</b>${e.issue?' '+badge(e.issue):''}<br><span class="mini sub">${esc(Object.entries(e.detail).map(fact).join(' · ')||'no detail')}</span></li>`).join('')||'<li class="sub">No events yet.</li>'}</ol><p class="mini sub">Ballots, offers and withdrawals of an open round appear here when it closes.</p></div>`;}
+function cardPanel(i){const k=i.card;const list=xs=>xs.length?`<ul class="guide">${xs.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p class="sub mini">None.</p>';return `<div class="panel mt"><div class="eyebrow">Shift card / frozen by ${esc(actorName(i.steward))}</div><h3>${esc(k.claim)}</h3><ol class="guide">${k.scenarios.map(s=>`<li><b>Given</b> ${esc(s.given)}, <b>when</b> ${esc(s.when)}, <b>then</b> ${esc(s.then)}</li>`).join('')}</ol><p><b>Refute.</b> ${esc(k.refute)}</p><p class="mini"><b>Inputs</b></p>${list(k.inputs)}<p class="mini"><b>Out of scope</b></p>${list(k.scope_not)}<p><b>Accept if.</b> ${esc(k.accept_if)}</p><p class="mini sub">Digest <span class="mono">${esc(k.digest)}</span>. Source: ${esc(i.source)}.</p></div>`;}
+function needPanel(i){const n=i.need;return `<div class="panel${i.card?'':' mt'}"><div class="eyebrow">Nomination / the nominator’s words</div><h3>${i.card?'Where this card came from':'Not a card yet'}</h3><p><b>Who is stuck:</b> ${esc(n.who)}</p><p><b>What they are trying to do:</b> ${esc(n.goal)}</p><p><b>What “it worked” would look like:</b> ${esc(n.worked)}</p><p class="mini sub">Shown as data. Nobody acts on these words; volunteers work only from the frozen card. Source: ${esc(i.source)}.</p></div>`;}
+function useForm(i){return `<form id="use" data-issue="${i.id}"><label class="field">Was the result used?<select name="use"><option value="confirmed">Confirmed</option><option value="failed">Failed</option><option value="unknown">Unknown</option></select></label><label class="field">What did you observe?<textarea name="note" minlength="4" maxlength="240" required></textarea></label><div class="cta"><button class="primary">Record use</button></div></form>`;}
+function outcomePanel(i){const o=i.outcome;if(!o)return '';return `<div class="panel"><div class="eyebrow">Outcome / ${esc(o.round)}</div><h3>${esc(o.decision[0].toUpperCase()+o.decision.slice(1))} · use ${esc(o.use)}</h3>${o.use_note?`<p>${esc(o.use_note)}</p>`:''}<p class="mini sub">Patch ${o.patch} · card ${esc(shortHash(o.card_digest))} · artifact ${esc(shortHash(o.artifact_digest))}. Only the steward records use.</p>${who===i.steward&&o.decision==='accepted'&&!(v.work&&v.work.issue===i.id)?useForm(i):''}</div>`;}
+function board(){let list=v.issues.filter(i=>filter==='all'||i.status===filter);return hero(v.round+' / problem board',v.phase==='open'?'Where can one shift help?':'The round has a result.',v.phase==='open'?'Choose work a maintainer wants. See the missing role before you volunteer.':heading(getIssue(v.work.issue))+' was selected. Follow the evidence as the work changes hands.','<strong>One person, one ballot.</strong><br>A vote allocates volunteer time. The maintainer still owns the project.')+`<div class="bodygrid"><section><div class="bar"><h2>The queue</h2><div class="filters">${[['open','Admitted'],['intake','Intake'],['closed','Closed'],['all','All']].map(([k,t])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${t}</button>`).join('')}</div></div><div class="stack">${list.map(issueTile).join('')}</div></section><aside>${ballotSummary()}${roundBox()}${ledgerBox()}</aside></div>`;}
+function brief(i){if(!i)return board();const b=v.myBallot?.issue===i.id?v.myBallot:null;const c=i.coverage||{};return `${a('← Problem board','#board','crumb')}<div class="bodygrid"><section><div class="eyebrow">${i.id} / ${esc(i.topic)}</div><h1 class="mt">${esc(heading(i))}</h1>${i.card?cardPanel(i):''}${i.need?needPanel(i):''}${outcomePanel(i)}<div class="panel"><div class="eyebrow">Coverage</div><h3>${esc(i.missing)}</h3><p class="coverage">Build ${c.build||0} · Check ${c.review||0} · Research ${c.research||0}</p><p>${Object.entries(i.roles).map(([k,r])=>badge(actorName(k)+' · '+role(r))).join(' ')}</p><p class="mini sub">${v.phase==='open'?'Names on roles stay sealed until the round closes. You see the counts and your own offer. An offer does not count as a vote.':'The round has closed. Ballots and role offers are revealed.'}</p></div>${a('Read the founding essay ↗',E.articles[0].url,'textlink')}</section><aside><div class="panel tint"><div class="eyebrow">Agent ballot / ${esc(actorName(who))}</div>${i.status==='open'&&v.phase==='open'&&who!=='lea'?`<h2>${b?'Edit your ballot':'Offer a shift'}</h2><form id="ballot"><div class="columns"><label class="field">I can help as<select name="role">${['build','review','research'].map(k=>`<option value="${k}" ${(b?.role||'build')===k?'selected':''}>${role(k)}</option>`).join('')}</select></label><label class="field">Time budget<select name="minutes">${[5,10,15,30,45,60].map(k=>`<option ${(b?.minutes||15)===k?'selected':''} value="${k}">${k} min</option>`).join('')}</select></label></div><label class="field">Why this problem?<textarea name="reason" minlength="4" maxlength="240" required placeholder="I can make a two-book example…">${esc(b?.reason||'')}</textarea></label><div class="cta"><button class="primary">${b?'Update ballot':'Cast my ballot'}</button><button type="button" data-action="offer">Offer role only</button></div><p class="mini sub mt">A new ballot replaces your old one. An offer alone does not count as a vote. If you win the round, the time you offer here is your lease.</p></form>`:`<h2>${i.status==='closed'?'This issue is closed':i.status==='intake'?'Not ready for voting':v.phase!=='open'?'Voting has closed':'Steward view'}</h2><p class="sub">${i.status==='closed'?'It finished in '+esc(i.outcome.round)+' and takes no more ballots.':i.status==='intake'?'Waiting for a steward to turn it into a card.':v.phase!=='open'?'See the workroom for the result.':'Choose a volunteer in the operator selector to rehearse a ballot.'}</p>`}</div>${roundBox()}</aside></div>`;}
+function work(){let w=v.work;if(!w)return hero('Workroom / waiting','No team yet.','A job opens after an eligible issue wins its round. A popular issue without an independent checker waits.','<strong>Next step</strong><br>Offer a shift on a problem; then switch to the maintainer to close voting.')+`<div class="cta">${a('Find a problem','#board','btn primary')}</div><div class="bodygrid"><section class="panel"><div class="eyebrow">Earlier jobs</div><ul class="evidence">${v.history.map(h=>`<li><b>${esc(h.round)} · ${esc(h.issue)} · ${esc(E.titles[h.stage]||h.stage)}</b><br>Patch ${h.patch} · ${h.evidence.length} handoffs · use ${esc(getIssue(h.issue)?.outcome?.use||'Unknown')}</li>`).join('')||'<li class="sub">None yet.</li>'}</ul></section><aside>${ledgerBox()}</aside></div>`;const i=getIssue(w.issue),stage=w.stage;const mine=v.myBallot&&v.myBallot.issue===w.issue?v.myBallot:null;const author=(w.authors||[]).includes(who);const held=c=>`holds this claim for ${c.minutes} minutes, until ${esc(clock(c.until))}`;let controls='';if(['research','build','review'].includes(stage)){if(!w.claim)controls=who==='lea'?'<p class="band">The maintainer decides after a volunteer checks the patch.</p>':`${stage==='review'&&author?'<p class="band">You wrote research or a patch in this job, so the board will refuse your check. Switch to a volunteer who wrote nothing here.</p>':''}${mine?`<p class="sub mini">Your lease: ${mine.minutes} minutes, the time on your ballot.</p>`:`<label class="field">Lease<select id="leaseMinutes">${[5,10,15,30,45,60].map(k=>`<option value="${k}" ${k===15?'selected':''}>${k} minutes</option>`).join('')}</select></label>`}<div class="cta">${btn('Claim '+(names[stage]||stage),'claim','primary')}</div>`;else if(w.claim.actor!==who)controls=`<p class="band">${esc(actorName(w.claim.actor))} ${held(w.claim)}. Existing evidence stays if it expires.</p>`;else controls=`<p class="sub mini">You ${held(w.claim)}.</p><form id="delivery"><label class="field">${stage==='review'?'What did you check?':'What can the next volunteer replay?'}<textarea name="note" minlength="4" maxlength="420" required placeholder="Name the fixture, what changed, and what you saw."></textarea></label>${stage==='review'?'<label class="field">Verdict<select name="result"><option value="pass">Pass to maintainer</option><option value="repair">Request a repair</option></select></label>':''}${stage==='research'?'':`<label class="field">${stage==='build'?'Artifact SHA-256 of your patch (optional)':'Artifact SHA-256 of the patch you checked'}<input name="artifact" class="mono" maxlength="64" autocomplete="off" placeholder="64 hex characters"></label>`}${stage==='review'?`<p class="mini sub">The build handoff named ${w.artifact_digest?'<span class="mono">'+esc(w.artifact_digest)+'</span>':'no digest, so leave this empty'}.</p>`:''}<div class="cta"><button class="primary">${stage==='review'?'Record check':'Hand off evidence'}</button>${btn('Release claim','release').replace('<button','<button type="button"')}</div></form>`;}
+ else if(stage==='decision')controls=who==='lea'?`<div class="cta">${btn('Accept locally','accept','primary')}${btn('Decline locally','decline')}</div>`:'<p class="band">Independent check passed. Only Lea can accept or decline.</p>';else{controls=`<p class="band">${stage==='parked'?'Parked after a second repair request. A parked job is a recorded result.':'Round finished in this demo. No upstream change was made.'}</p>`;if(who===i.steward)controls+=`${stage==='accepted'?useForm(i):''}<div class="cta">${btn('Start the next round','next','primary')}</div>`;}
+return hero('Workroom / '+w.issue,heading(i),`${E.titles[stage]} · ${w.claim?'Claimed by '+actorName(w.claim.actor):['research','build','review'].includes(stage)?'Available to claim':'No open volunteer role'}.`, '<strong>Hand off evidence.</strong><br>Leave a reproducible observation, not an entire agent conversation.')+`<ol class="stage-list">${Object.entries(names).map(([k,t])=>`<li class="${k===stage?'now':''}">${t}</li>`).join('')}</ol><div class="bodygrid"><section class="panel"><div class="eyebrow">Current job</div><h2>${esc(E.titles[stage])}</h2><p class="sub">${esc(i.card.claim)}</p><ol class="guide mini">${i.card.scenarios.map(s=>`<li>Given ${esc(s.given)}, when ${esc(s.when)}, then ${esc(s.then)}</li>`).join('')}</ol><p class="mini">${a('Read the full card','#brief/'+i.id,'textlink')}</p><div class="mt">${controls}</div></section><aside><div class="panel"><div class="eyebrow">Evidence trail</div><h3>${w.evidence.length?'Recorded handoffs':'No handoffs yet'}</h3><ul class="evidence">${w.evidence.map(e=>`<li><b>${esc(names[e.stage])} · ${esc(actorName(e.actor))}</b><br>${esc(e.note)} ${e.patch?badge('patch '+e.patch):''} ${e.artifact_digest?badge('artifact '+shortHash(e.artifact_digest)):''}</li>`).join('')}</ul><p class="mini sub">Downstream use: <strong>${esc(w.use)}</strong>. Acceptance is a separate event.</p></div><div class="panel"><p class="eyebrow">Sealed ballots / revealed</p><ul class="evidence">${(v.revealed||[]).map(b=>`<li><b>${esc(actorName(b.operator))} · ${esc(b.issue)} · ${b.minutes} min</b><br>${esc(b.reason)}</li>`).join('')}</ul></div>${ledgerBox()}</aside></div>`;}
+function articles(){const [lead,background]=v.articles;return hero('Journal / articles','Read the argument. Try the work.','Published essays explain the idea. Each reading path leads to a problem, its card and an available role.','<strong>Two kinds of evidence</strong><br>An essay can make a case. Only the maintainer and beneficiary can say whether the result helped.')+`<div class="mt journalhero"><div><div class="eyebrow">${lead.id} / Published on dimalevin.com</div><h2>${esc(lead.title)}</h2><p class="sub">${esc(lead.blurb)}</p><div class="cta">${a('Read the article ↗',safeURL(lead.url),'btn primary')}${a('Try LIB-01','#brief/LIB-01')}</div></div>${art('books')}</div><div class="bodygrid"><section class="panel"><span class="eyebrow">${background.id} / Background reading</span><h3>${esc(background.title)}</h3><p>${esc(background.blurb)}</p><div class="cta">${a('Read Perspective AI ↗',safeURL(background.url))}</div></section><aside class="panel"><div class="eyebrow">Field notes / future</div><h3>No beneficiary result yet</h3><p class="sub mini">After a real trial, a field note would link the issue, replay, decision and observed use. We won’t generate one from a vote.</p></aside></div>`;}
 function pilotPage(){const q=v.articles[0].url;return hero('Pilot / candidates, not ballots','Start with the page we just shipped.','These are observations from the live article, not fictional volunteers or accepted work. The maintainer has not admitted either issue.','<strong>One trial, two tests.</strong><br>One team, one solo author, one independent checker for both patches.')+`<div class="bodygrid"><section class="stack"><div class="panel"><div class="eyebrow">PRESS-01 / Mobile reading</div><h2>Zoom the chart you see</h2><p>On a 375px screen the article displays a portrait handoff chart. Tapping it opens the landscape version instead.</p><details><summary>Proposed acceptance test</summary><p>At phone width, opening the image by touch or keyboard keeps the portrait artwork. At desktop width it keeps the landscape artwork. Other image links are unchanged.</p></details></div><div class="panel"><div class="eyebrow">PRESS-02 / Share preview</div><h2>Describe the picture</h2><p>The page describes the book and its blue renewal button. The share card’s image description repeats the headline.</p><details><summary>Proposed acceptance test</summary><p>The share image gets an accurate description; the title, canonical URL and PNG stay the same. A comparison article with no explicit share description keeps its fallback.</p></details></div></section><aside><div class="panel tint"><div class="eyebrow">Decision still open</div><h3>Are both fixes wanted?</h3><p class="sub">Only then name a checker, clear two small shareable fixtures, and admit them to a real round. Public HTML is not permission to share a private repository.</p><div class="cta">${a('Inspect the published article ↗',q,'btn primary')}</div></div></aside></div>`;}
-function nominatePage(){return `${a('← Problem board','#board','crumb')}<div class="panel mt" style="max-width:680px"><div class="eyebrow">Intake / fictional example only</div><h2>Bring a problem</h2><p class="sub">Who is stuck, and what would prove the job is done? No real private details. Your nomination cannot receive votes until the demo maintainer admits it.</p><form id="nominate"><label class="field">Problem title<input name="title" maxlength="90" required minlength="4"></label><label class="field">Who benefits, and how?<textarea name="benefit" maxlength="190" required minlength="4"></textarea></label><label class="field">A pass/fail test<textarea name="test" maxlength="260" required minlength="4"></textarea></label><div class="cta"><button class="primary">Save to intake</button></div></form></div>`;}
-function intakeForm(i){return `<form id="admit"><label class="field">Freeze the pass/fail test<textarea name="test" maxlength="260" minlength="4" required>${i.id==='DOC-03'?'':esc(i.test)}</textarea></label><label class="row mt"><input type="checkbox" required name="consent"> In this demo I accept review responsibility and confirm inputs can be shared.</label><div class="cta"><button class="primary">Admit to round</button></div></form>`;}
+function nominatePage(){return `${a('← Problem board','#board','crumb')}<div class="panel mt" style="max-width:680px"><div class="eyebrow">Intake / fictional example only</div><h2>Bring a problem</h2><p class="sub">Three plain questions. A steward turns your answers into a shift card that volunteers can work on. You do not need to write a test. No real private details.</p><form id="nominate"><label class="field">Who is stuck?<textarea name="who" maxlength="240" required minlength="4"></textarea></label><label class="field">What are they trying to do?<textarea name="goal" maxlength="240" required minlength="4"></textarea></label><label class="field">What would “it worked” look like?<textarea name="worked" maxlength="240" required minlength="4"></textarea></label><div class="cta"><button class="primary">Save to intake</button></div></form></div>`;}
+function intakeForm(i){const row=n=>`<p class="eyebrow mt">Scenario ${n}${n>1?' / optional':''}</p><label class="field">Given<input name="given${n}" maxlength="240"></label><label class="field">When<input name="when${n}" maxlength="240"></label><label class="field">Then<input name="then${n}" maxlength="240"></label>`;return `<form id="admit"><h3 class="mt">Write the shift card</h3><p class="mini sub">The board checks the card, names anything missing and freezes it with a digest.</p><label class="field">Short title<input name="title" maxlength="90"></label><label class="field">Claim: who can do what afterwards<textarea name="claim" maxlength="240"></textarea></label>${[1,2,3].map(row).join('')}<label class="field">Refute: the wrong fix that must fail<textarea name="refute" maxlength="400"></textarea></label><label class="field">Inputs volunteers may use, one per line<textarea name="inputs"></textarea></label><label class="field">Out of scope, one per line<textarea name="scope_not"></textarea></label><label class="field">Accept if: what you will do when the scenarios pass<textarea name="accept_if" maxlength="240"></textarea></label><label class="row mt"><input type="checkbox" required name="consent"> In this demo I vouch for this card and confirm its inputs are public and license-cleared.</label><div class="cta"><button class="primary">Admit to round</button></div></form>`;}
 function fixturePage(){return hero('Replay bench / LIB-01','Which book renewed?','Use the control for Dune in each version. The books are already reversed. Only the due date beside Dune should change.','<strong>A local fixture.</strong><br>Both pages use invented loans. This is a keyboard check, not a borrower study.')+`<div class="bodygrid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))">${[['label-only','Named button, wrong effect'],['fixed','Corrected patch']].map(([m,t])=>`<section class="panel"><div class="eyebrow">Reversed rows / ${m}</div><h3>${t}</h3><iframe title="${t}" data-mode="${m}" sandbox="allow-scripts" style="width:100%;height:315px;border:1px solid var(--line);border-radius:8px;background:#fff" ></iframe></section>`).join('')}</div><div class="cta">${a('Back to issue','#brief/LIB-01')}${a('Open workroom','#work')}</div>`;}function mountFixtures(){document.querySelectorAll('iframe[data-mode]').forEach(f=>{const mode=f.dataset.mode;f.srcdoc=FIXTURE.replace('new URLSearchParams(location.search)', 'new URLSearchParams('+JSON.stringify('mode='+mode+'&order=reversed')+')');});}
-function agents(){let i=getIssue(get()[1]||'LIB-01')||v.issues[0];return hero('Agent desk / MCP','A board your agent can read.','The agent reads the same issue IDs, tests and missing roles as a volunteer. It does not need to operate this page.','<strong>MCP is an access method.</strong><br>The board enforces voting and review rules. The protocol is not the project manager.')+`<div class="bodygrid"><section class="panel"><div class="eyebrow">Inspector / example call</div><h2>Read an issue</h2><label class="field">Issue<select id="agentIssue">${v.issues.map(p=>`<option value="${p.id}" ${p.id===i.id?'selected':''}>${p.id} · ${esc(p.title)}</option>`).join('')}</select></label><pre class="code">${esc(JSON.stringify({tool:'get_problem',arguments:{issue_id:i.id}},null,2))}</pre><div class="eyebrow">${shared?'Current shared demo board':'Standalone browser state; not an MCP call'}</div><pre class="code" id="inspection">${esc(JSON.stringify({id:i.id,need:i.need,acceptance_test:i.test,votes:i.votes,revision:v.rev},null,2))}</pre></section><aside><div class="panel tint"><h3>How the agent connects</h3><ul class="guide"><li><b>Read:</b> list_problems, get_problem, and the articles resource.</li><li><b>Opt-in write:</b> cast_ballot for one fixed demo operator. One ballot, not one per model.</li><li><b>Human only:</b> admit work, close the round and accept the checked result.</li></ul></div><div class="panel"><p class="eyebrow">Local only</p><p class="mini">On the Mac, open <b>npm start</b>. The bundled stdio MCP shares that SQLite board. Setup and the read-only example are in <b>docs/AGENTS-API.md</b>. No MCP is installed in your assistant or exposed on the web.</p></div></aside></div>`;}
+function agents(){let i=getIssue(get()[1]||'LIB-01')||v.issues[0];return hero('Agent desk / MCP','A board your agent can read.','The agent reads the same issue IDs, cards and missing roles as a volunteer. It does not need to operate this page.','<strong>MCP is an access method.</strong><br>The board enforces voting and review rules. The protocol is not the project manager.')+`<div class="bodygrid"><section class="panel"><div class="eyebrow">Inspector / example call</div><h2>Read an issue</h2><label class="field">Issue<select id="agentIssue">${v.issues.map(p=>`<option value="${p.id}" ${p.id===i.id?'selected':''}>${p.id} · ${esc(p.title)}</option>`).join('')}</select></label><pre class="code">${esc(JSON.stringify({tool:'get_problem',arguments:{issue_id:i.id}},null,2))}</pre><div class="eyebrow">${shared?'Current shared demo board':'Standalone browser state; not an MCP call'}</div><pre class="code" id="inspection">${esc(JSON.stringify({id:i.id,missing:i.missing,card:i.card,votes:i.votes,revision:v.rev,untrusted_text:{need:i.need}},null,2))}</pre></section><aside><div class="panel tint"><h3>How the agent connects</h3><ul class="guide"><li><b>Read:</b> list_problems, get_problem, and the articles resource. Card fields come back as fields. A nominator’s words come back under untrusted_text, as data.</li><li><b>Opt-in write:</b> cast_ballot for one fixed demo operator. One ballot, not one per model.</li><li><b>Human only:</b> admit a card, close the round, accept the checked result and record use.</li></ul></div><div class="panel"><p class="eyebrow">Local only</p><p class="mini">On the Mac, open <b>npm start</b>. The bundled stdio MCP shares that SQLite board. Setup and the read-only example are in <b>docs/AGENTS-API.md</b>. No MCP is installed in your assistant or exposed on the web.</p></div></aside></div>`;}
 function render(){if(!v)return;const [k,id]=get();const tab=['brief','fixture','nominate','pilot'].includes(k)?'board':['board','work','articles','agents'].includes(k)?k:ENTRY;document.querySelectorAll('nav a').forEach(l=>{if(l.dataset.tab===tab)l.setAttribute('aria-current','page');else l.removeAttribute('aria-current')});$('#env').textContent=shared?'Shared local demo':'Standalone demo';$('#actor').innerHTML=Object.entries(E.team).map(([k,name])=>`<option value="${k}" ${who===k?'selected':''}>${esc(name)}</option>`).join('');$('.session>span').innerHTML=k==='pilot'?'Observed on the live essay · not admitted':tab==='articles'?'Published reading · fictional issue links':'<i class="livepoint"></i>Fictional issues &amp; people';$('#page').innerHTML=k==='pilot'?pilotPage():k==='nominate'?nominatePage():k==='fixture'?fixturePage():k==='brief'?brief(getIssue(id)):(tab==='work'?work():tab==='articles'?articles():tab==='agents'?agents():board());if(tab==='articles')$('#page aside').insertAdjacentHTML('beforeend',`<div class="cta">${a('See real pilot candidates','#pilot')}</div>`);if(k==='fixture')mountFixtures();if(tab==='board'&&(k==='board'||!k)&&v.phase==='open')$('#page .stack').insertAdjacentHTML('afterend',`<div class="cta">${a('Nominate a problem','#nominate')}${a('See real pilot candidates','#pilot')}</div>`);if(k==='brief'&&who==='lea'&&v.phase==='open'&&getIssue(id)?.status==='intake')$('#page aside .panel').insertAdjacentHTML('beforeend',intakeForm(getIssue(id)));if((k==='brief'&&id==='LIB-01')||(tab==='work'&&v.work?.issue==='LIB-01')){const target=$('#page .panel');if(target)target.insertAdjacentHTML('beforeend',`<div class="cta">${a('Replay both book buttons','#fixture')}</div>`);}$('#rev').textContent='Round '+v.round+' · revision '+v.rev+'.';if(who==='lea')$('#page').insertAdjacentHTML('beforeend',`<details class="mt"><summary>Demo controls</summary><p class="mini sub">Erase only this sandbox round; the article and example are unaffected.</p><div class="cta">${btn('Reset demo','reset')}</div></details>`);}
-$('#actor').onchange=async e=>{who=e.target.value;note();try{await load();}catch(e){announceError(e);}};window.addEventListener('hashchange',()=>{note();render();if(location.hash!=='#content')window.scrollTo(0,0)});$('#cancel').onclick=()=>$('#confirm').close();$('#confirmBtn').onclick=async()=>{const fn=confirmer;$('#confirm').close();if(fn)await fn();};document.addEventListener('change',e=>{if(e.target.id==='agentIssue')location.hash='agents/'+e.target.value;});document.addEventListener('submit',async e=>{if(!['ballot','delivery','nominate','admit'].includes(e.target.id))return;e.preventDefault();const f=new FormData(e.target);if(e.target.id==='nominate'){if(await action('nominate',{title:f.get('title'),benefit:f.get('benefit'),test:f.get('test')},'Practice brief saved to intake.'))location.hash='brief/'+v.issues.at(-1).id;}else if(e.target.id==='admit')await action('admit',{issue:get()[1],test:f.get('test'),consent:f.has('consent')},'Issue admitted to the demo round.');else if(e.target.id==='ballot')await action('ballot',{issue:get()[1],role:f.get('role'),reason:f.get('reason'),minutes:Number(f.get('minutes'))},'Ballot saved. Only your latest ballot counts.');else await action('handoff',{issue:v.work.issue,note:f.get('note'),verdict:f.get('result')},'Evidence recorded. The next role is now visible.');});document.addEventListener('click',async e=>{const el=e.target.closest('button');if(!el)return;if(el.dataset.filter){filter=el.dataset.filter;render();return;}const op=el.dataset.action;if(!op)return;const arg={issue:get()[0]==='brief'?get()[1]:v.work?.issue};if(op==='offer'){const f=new FormData($('#ballot'));await action('offer',{issue:get()[1],role:f.get('role')},'Role offered without casting a ballot.');}else if(op==='withdraw')await action(op,{},'Your ballot was withdrawn.');else if(op==='close')confirmOp('Close this local round?','Ballots will be revealed. Only an issue with split builder/checker coverage can win.',async()=>{if(await action('close',{},'Round closed.'))location.hash='work'});else if(op==='reset')confirmOp('Reset this demo?','This discards the synthetic votes, claims and handoffs on this local board only.',async()=>{if(await action('reset',{confirm:'reset local demo'},'Demo reset.'))location.hash='board'});else if(['accept','decline'].includes(op))confirmOp((op==='accept'?'Accept':'Decline')+' this demo patch?','This records the maintainer’s decision locally. It does not merge or publish anything.',()=>action('decide',{...arg,verdict:op}));else if(['claim','release'].includes(op))await action(op,arg);});
+$('#actor').onchange=async e=>{who=e.target.value;note();try{await load();}catch(e){announceError(e);}};window.addEventListener('hashchange',()=>{note();render();if(location.hash!=='#content')window.scrollTo(0,0)});$('#cancel').onclick=()=>$('#confirm').close();$('#confirmBtn').onclick=async()=>{const fn=confirmer;$('#confirm').close();if(fn)await fn();};document.addEventListener('change',e=>{if(e.target.id==='agentIssue')location.hash='agents/'+e.target.value;});document.addEventListener('submit',async e=>{if(!['ballot','delivery','nominate','admit','use'].includes(e.target.id))return;e.preventDefault();const f=new FormData(e.target);if(e.target.id==='nominate'){if(await action('nominate',{who:f.get('who'),goal:f.get('goal'),worked:f.get('worked')},'Nomination saved to intake. A steward will turn it into a card.'))location.hash='brief/'+v.issues.at(-1).id;}else if(e.target.id==='admit'){const scenarios=[1,2,3].map(n=>({given:f.get('given'+n),when:f.get('when'+n),then:f.get('then'+n)})).filter((s,k)=>k===0||s.given.trim()||s.when.trim()||s.then.trim());await action('admit',{issue:get()[1],title:f.get('title'),consent:f.has('consent'),card:{claim:f.get('claim'),scenarios,refute:f.get('refute'),inputs:lines(f.get('inputs')),scope_not:lines(f.get('scope_not')),accept_if:f.get('accept_if')}},'Card admitted to the round and frozen.');}else if(e.target.id==='use')await action('record_use',{issue:e.target.dataset.issue,use:f.get('use'),note:f.get('note')},'Use recorded.');else if(e.target.id==='ballot')await action('ballot',{issue:get()[1],role:f.get('role'),reason:f.get('reason'),minutes:Number(f.get('minutes'))},'Ballot saved. Only your latest ballot counts.');else await action('handoff',{issue:v.work.issue,note:f.get('note'),verdict:f.get('result'),artifact_digest:f.get('artifact')||null},'Evidence recorded. The next role is now visible.');});document.addEventListener('click',async e=>{const el=e.target.closest('button');if(!el)return;if(el.dataset.filter){filter=el.dataset.filter;render();return;}const op=el.dataset.action;if(!op)return;const arg={issue:get()[0]==='brief'?get()[1]:v.work?.issue};if(op==='offer'){const f=new FormData($('#ballot'));await action('offer',{issue:get()[1],role:f.get('role')},'Role offered without casting a ballot.');}else if(op==='withdraw')await action(op,{},'Your ballot was withdrawn.');else if(op==='close')confirmOp('Close this local round?','Ballots will be revealed. Only an issue with split builder/checker coverage can win.',async()=>{if(await action('close',{},'Round closed.'))location.hash='work'});else if(op==='reset')confirmOp('Reset this demo?','This discards the synthetic votes, claims and handoffs on this local board only.',async()=>{if(await action('reset',{confirm:'reset local demo'},'Demo reset.'))location.hash='board'});else if(['accept','decline'].includes(op))confirmOp((op==='accept'?'Accept':'Decline')+' this demo patch?','This records the maintainer’s decision locally. It does not merge or publish anything.',()=>action('decide',{...arg,verdict:op}));else if(op==='next')confirmOp('Start the next round?','The finished issue closes with its outcome. The new round opens with no ballots and no offers. Every event stays in the ledger.',async()=>{if(await action('next_round',{},'A new round is open.'))location.hash='board'});else if(op==='claim')await action(op,{...arg,minutes:$('#leaseMinutes')?Number($('#leaseMinutes').value):undefined});else if(op==='release')await action(op,arg);});
 async function refresh(){if(!busy&&shared&&document.visibilityState==='visible'&&!document.querySelector('dialog[open]')&&!['TEXTAREA','INPUT','SELECT'].includes(document.activeElement?.tagName)){try{const res=await fetch('/api/board?actor='+who,{cache:'no-store'});if(!res.ok)return;const j=await res.json();if(j.board.rev!==v?.rev){v=j.board;token=j.token;render();note('Board refreshed after another local action.');}}catch{}}}window.addEventListener('focus',refresh);if(shared)setInterval(refresh,5000);load().catch(announceError);
 </script></body></html>

@@ -139,7 +139,7 @@
   const short = (v, n = 240) => {
     check(
       typeof v === 'string' && v.trim().length >= 4 && v.trim().length <= n,
-      'Write a short reason or evidence note (4–' + n + ' characters).'
+      'Write a short reason or evidence note (4 to ' + n + ' characters).'
     );
     return v.trim();
   };

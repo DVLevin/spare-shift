@@ -765,6 +765,27 @@ test('0.7 the steward records use later for an accepted issue from an earlier ro
 });
 
 // ---------------------------------------------------------------------------
+// 0.10 The workbench shows all of it (the browser run itself is workbench/check_browser.cjs)
+// ---------------------------------------------------------------------------
+test('0.10 both HTML views are built from the current engine and view', () => {
+  const root = path.join(__dirname, '..');
+  const engine = fs.readFileSync(path.join(__dirname, 'engine.cjs'), 'utf8');
+  const view = fs.readFileSync(path.join(__dirname, 'view.js'), 'utf8');
+  for (const name of ['Workbench.html', 'Reading Room.html']) {
+    const html = fs.readFileSync(path.join(root, name), 'utf8');
+    assert(html.includes(engine), name + ' embeds an older engine; run python3 workbench/assemble.py');
+    assert(html.includes(view), name + ' embeds an older view; run python3 workbench/assemble.py');
+    // The embedded engine, run as a plain browser script, gives the same card digests as Node.
+    const script = html.slice(html.indexOf('<script>') + 8, html.indexOf('</script>'));
+    const context = vm.createContext({});
+    vm.runInContext(script, context);
+    for (const i of context.Shift.seed().issues.filter((x) => x.card)) {
+      assert.equal(i.card.digest, nodeDigest(JSON.parse(JSON.stringify(i.card))), name + ' ' + i.id);
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
