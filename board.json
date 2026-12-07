@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "sample": false,
+  "repo": "DVLevin/spare-shift",
+  "as_of": "2026-12-07T14:18:49.500Z",
+  "built": "2026-12-07T14:18:49.500Z",
+  "paused": false,
+  "round": {
+    "id": "R-01",
+    "phase": "open",
+    "rules": {
+      "sealed": false,
+      "rehearsal": true,
+      "pilot": true
+    },
+    "opened": null,
+    "job": null
+  },
+  "roles": {
+    "stewards": [
+      "DVLevin"
+    ],
+    "maintainers": [
+      "DVLevin"
+    ],
+    "approved": []
+  },
+  "problems": [],
+  "events": [],
+  "people": [],
+  "counts": {
+    "events": 0,
+    "problems": 0,
+    "people": 0
+  },
+  "rounds": []
+}
