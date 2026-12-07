@@ -101,6 +101,79 @@ test('1.1 refute: a role comes only from the roles the arbiter recorded, never f
 });
 
 // ---------------------------------------------------------------------------
+// 1.2 The rules of a round are written down
+// ---------------------------------------------------------------------------
+// Runs problem #1 of publicRound() to an accepted job, so a next round can start.
+function acceptedJob(s, t) {
+  const op = (who, name, args = {}) => (s = E.apply(s, who, name, args, (t += MIN)));
+  op('ben-example', 'ballot', { issue: 1, role: 'build', minutes: 15 });
+  op('kim-example', 'offer', { issue: 1, role: 'review' });
+  op(STEWARD, 'close');
+  op('ben-example', 'claim');
+  op('ben-example', 'handoff', { verb: 'handoff', url: 'https://example.org/notes/1' });
+  op('ben-example', 'claim');
+  op('ben-example', 'handoff', { verb: 'handoff', url: 'https://example.org/patch/1', artifact_digest: A1 });
+  op('kim-example', 'claim');
+  op('kim-example', 'handoff', { verb: 'check', verdict: 'pass', artifact_digest: A1 });
+  op(STEWARD, 'decide', { verdict: 'accept' });
+  return { s, t };
+}
+
+test('1.2 when a round opens, one ledger event records its rules: sealed, rehearsal and pilot', () => {
+  let s = E.publicBoard();
+  s = E.apply(s, 'arbiter', 'roles', { stewards: [STEWARD], maintainers: [STEWARD] }, T0);
+  s = E.apply(s, 'arbiter', 'open_round', { rules: { sealed: false, rehearsal: true } }, T0);
+  const opened = s.events.filter((e) => e.op === 'open_round');
+  assert.equal(opened.length, 1);
+  assert.equal(opened[0].round, 'R-01');
+  assert.equal(opened[0].actor, 'arbiter');
+  assert.deepEqual(opened[0].detail, { rules: { sealed: false, rehearsal: true, pilot: true } });
+  assert.deepEqual(s.rules, { sealed: false, rehearsal: true, pilot: true });
+  assert.throws(() => E.apply(s, 'arbiter', 'open_round', { rules: { sealed: false } }, T0), /already open/);
+  // The next round records its own rules on its next_round event.
+  let { s: done, t } = acceptedJob(publicRound(), T0 + 10 * MIN);
+  done = E.apply(done, STEWARD, 'next_round', { rules: { sealed: false, rehearsal: false } }, t + MIN);
+  assert.deepEqual(done.events.at(-1).detail, { next_round: 'R-02', outcome: 'accepted', rules: { sealed: false, rehearsal: false, pilot: true } });
+  assert.deepEqual(done.rounds.map((r) => [r.id, r.rules.rehearsal, r.job]), [['R-01', false, 1], ['R-02', false, null]]);
+});
+
+test('1.2 in an open round that is not sealed, ballots and offers are in the ledger with names before the round closes', () => {
+  let s = publicRound();
+  s = E.apply(s, 'ben-example', 'ballot', { issue: 1, role: 'build', minutes: 15 }, T0 + 10 * MIN);
+  s = E.apply(s, 'kim-example', 'offer', { issue: 1, role: 'review' }, T0 + 11 * MIN);
+  s = E.apply(s, 'kim-example', 'withdraw', { issue: 1 }, T0 + 12 * MIN);
+  assert.equal(s.phase, 'open');
+  assert.deepEqual(
+    E.ledger(s).filter((e) => ['ballot', 'offer', 'withdraw'].includes(e.op)).map((e) => [e.actor, e.op, e.issue]),
+    [['ben-example', 'ballot', 1], ['kim-example', 'offer', 1], ['kim-example', 'withdraw', 1]]
+  );
+  // The demo board stays sealed.
+  let demo = E.apply(E.seed(), 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 15 }, T0);
+  assert.deepEqual(E.ledger(demo).map((e) => e.op), []);
+});
+
+test('1.2 with no /registered every round is a pilot round; after it, new rounds are not, and the current one stays a pilot', () => {
+  let s = publicRound();
+  assert.equal(s.rules.pilot, true);
+  assert.throws(() => E.apply(s, 'ben-example', 'registered', { digest: A1 }, T0 + 5 * MIN), /maintainer/);
+  assert.throws(() => E.apply(s, STEWARD, 'registered', { digest: 'abc' }, T0 + 5 * MIN), /SHA-256/);
+  s = E.apply(s, STEWARD, 'registered', { digest: A1.toUpperCase(), url: 'https://example.org/registration' }, T0 + 5 * MIN);
+  assert.deepEqual(s.events.at(-1).detail, { digest: A1, url: 'https://example.org/registration' });
+  assert.equal(s.rules.pilot, true, 'the round that was open when the registration was filed stays a pilot round');
+  assert.throws(() => E.apply(s, STEWARD, 'registered', { digest: A1 }, T0 + 6 * MIN), /already recorded/);
+  let { s: done, t } = acceptedJob(s, T0 + 10 * MIN);
+  done = E.apply(done, STEWARD, 'next_round', { rules: { sealed: false, rehearsal: false } }, t + MIN);
+  assert.deepEqual(done.rules, { sealed: false, rehearsal: false, pilot: false });
+});
+
+test('1.2 /next sealed is refused: a sealed round on GitHub needs commit and reveal, which is not built yet', () => {
+  let { s, t } = acceptedJob(publicRound(), T0 + 10 * MIN);
+  assert.throws(() => E.apply(s, STEWARD, 'next_round', { rules: { sealed: true, rehearsal: false } }, t + MIN), /commit and reveal/);
+  let first = E.apply(E.publicBoard(), 'arbiter', 'roles', { stewards: [STEWARD], maintainers: [STEWARD] }, T0);
+  assert.throws(() => E.apply(first, 'arbiter', 'open_round', { rules: { sealed: true } }, T0), /commit and reveal/);
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);

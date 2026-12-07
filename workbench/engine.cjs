@@ -405,13 +405,16 @@
   }
 
   // Ballots, role offers and withdrawals stay sealed from everyone else until the round closes.
+  // The demo board is always sealed. A round on the public board says whether it is sealed in its rules.
   const SEALED_OPS = ['ballot', 'offer', 'withdraw'];
-  const sealedFrom = (s, e, viewer) =>
-    s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op) && e.actor !== viewer;
+  const DEMO_RULES = { sealed: true, rehearsal: false, pilot: true };
+  const rulesOf = (s) => s.rules || DEMO_RULES;
+  const hidden = (s, e) => rulesOf(s).sealed && s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op);
+  const sealedFrom = (s, e, viewer) => hidden(s, e) && e.actor !== viewer;
 
-  // The revealed ledger: every event except ballots, offers and withdrawals of a round that is still open.
+  // The revealed ledger: every event except ballots, offers and withdrawals of a sealed round that is still open.
   function ledger(s) {
-    return copy(s.events.filter((e) => !(s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op))));
+    return copy(s.events.filter((e) => !hidden(s, e)));
   }
 
   function counts(s) {
@@ -542,6 +545,10 @@
     // The rules of a round on the public board.
     const roundRules = (r) => {
       check(r && typeof r === 'object' && !Array.isArray(r), 'Name the rules of the round.');
+      check(
+        r.sealed !== true,
+        'A sealed round on GitHub needs commit and reveal, which is not built yet. Start an open round with /next open.'
+      );
       return { sealed: false, rehearsal: r.rehearsal === true, pilot: !v.board.registered };
     };
 
@@ -850,6 +857,15 @@
         v.rules = fresh;
         v.rounds.push({ id: next, rules: fresh, opened: at, closed: null, job: null });
       }
+    } else if (pub && op === 'registered') {
+      // The study registration is filed. Rounds that open after this are no longer pilot rounds.
+      check(maintainer(), 'Only a maintainer can record the registration. Maintainers are listed in board/roles.json.');
+      check(!v.board.registered, 'The registration is already recorded.');
+      const hex = typeof args.digest === 'string' ? args.digest.trim().toLowerCase() : '';
+      check(/^[0-9a-f]{64}$/.test(hex), 'Name the registration by its SHA-256: sha256: and 64 hex characters.');
+      const url = blank(args.url) ? null : link(args.url);
+      v.board.registered = { digest: hex, url, at };
+      log(null, { digest: hex, url });
     } else if (pub && op === 'roles') {
       // The arbiter records the stewards and maintainers named in board/roles.json on main.
       const people = (x) => {
