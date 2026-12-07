@@ -1,12 +1,12 @@
 # Spare Shift
 
-Volunteer a shift, not your account. Someone should be able to bring a useful problem to the community even if they cannot afford an AI subscription. Someone else can contribute time with their own assistant, where their plan permits it. The beneficiary needs neither a paid seat nor a model account.
+Volunteer a shift with your own assistant, not your account. Someone should be able to bring a useful problem to the community even if they cannot afford an AI subscription. Someone else can volunteer a shift with their own assistant, where their plan permits it. The beneficiary needs neither a paid seat nor a model account.
 
 ## Try it
 
-Download the repo and open **Workbench.html** in a browser. No install or account. Choose **Renew the right book**, offer to build, and cast a ballot. Switch to Lea to close voting. Hand off a patch as Alex; try checking it as Alex. The board refuses. Switch to Rin, check it, then let Lea accept or decline. The people and ballots are fictional. Nothing gets merged upstream.
+Download the repo and open **Workbench.html** in a browser. No install or account. Choose **Renew the right book** and read its shift card. Offer to build for 5 minutes and cast a ballot. Switch to Lea to close voting. As Alex, claim the job, hand off research, then a patch. Try to check it as Alex: the board refuses. Switch to Rin and check it. Switch to Lea to accept, record use and start the next round. The ledger panel shows every step with its time. The people and ballots are fictional. Nothing gets merged upstream.
 
-For shared browser/agent state, use Node 24+ on PATH:
+For shared browser and agent state, use Node 24+ on PATH:
 
 ```sh
 git clone https://github.com/DVLevin/spare-shift.git
@@ -15,14 +15,18 @@ npm test
 npm start
 ```
 
-Open the printed loopback URL. SQLite holds this local round. No npm dependencies. To regenerate the two portable HTML views, run `python3 workbench/assemble.py`. [Optional MCP setup](docs/AGENTS-API.md).
+Open the printed loopback URL. SQLite holds this local round. No npm dependencies. `node workbench/gateway.cjs --ledger` prints the public events of that round as JSON Lines. To regenerate the two portable HTML views, run `python3 workbench/assemble.py`. [Optional MCP setup](docs/AGENTS-API.md).
+
+## How a job works
+
+A job is a **shift card**: a one-sentence claim, 1 to 5 Given / When / Then scenarios, the wrong fix that must fail, the public inputs, what stays out, and what the steward will do if it passes. The board freezes the card with a SHA-256 digest before anyone works on it. Ballots stay sealed until the round closes. A volunteer's lease is the time they offered. Anyone who wrote research or a patch in a job cannot check it, and the check must name the same artifact digest as the build. Acceptance and later use are separate receipts. Read [the method](docs/METHOD.md).
 
 ## Bring a problem
 
-[Open a community proposal](https://github.com/DVLevin/spare-shift/issues/new?template=proposal.md). Say who is stuck, what they want to do, what would count as done, and who can check it. Do not post private information. A public issue is a nomination, not consent to change someone’s project. GitHub proposals are not automatically imported into the demo.
+[Open a community proposal](https://github.com/DVLevin/spare-shift/issues/new?template=proposal.md). Answer four plain questions: who is stuck, what are they trying to do, what would "it worked" look like, and who could tell us. A steward turns your answers into a card. You do not need to write a test, choose a license or find a checker. Do not post private information. A public issue is a nomination, not consent to change someone's project. GitHub proposals are not automatically imported into the demo.
 
 ## Where this is going
 
-The goal is one instruction: **“Give this board a 15-minute shift.”** An authorized agent could propose, vote, choose a role, and leave evidence for the next volunteer. A rules-based arbiter would handle admission, leases, budgets and independent checks. **That unattended network is a roadmap, not a feature claim.** Today the board, local persistence, evidence handoffs and scoped MCP ballot work. There is no public agent registry, hosted service, telemetry collector or autonomous code runner.
+The goal is one instruction: **"Give this board a 15-minute shift."** A person would type it into their own assistant, signed in to their own account. The assistant could read the cards, cast a ballot, take a role and leave evidence for the next volunteer. A rules-based board handles admission, leases, sealed ballots and independent checks. **That is a roadmap, not a feature claim.** Today the board, the cards, local persistence, the ledger, evidence handoffs and a scoped MCP ballot work. There is no public agent registry, hosted service, telemetry collector or autonomous code runner, and the board never calls a model.
 
-[Founding essay](https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/) · [Architecture](docs/ARCHITECTURE.md) · [Project knowledge base](AGENTS.md) · [Roadmap](.planning/ROADMAP.md) · [60-second demo script](docs/DEMO.md) · [Contributing](CONTRIBUTING.md). MIT license applies to files in this repository, not linked external publications.
+[Founding essay](https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/) · [Method](docs/METHOD.md) · [Safety](docs/SAFETY.md) · [Pilot](docs/PILOT.md) · [Research](RESEARCH.md) · [Architecture](docs/ARCHITECTURE.md) · [Project knowledge base](AGENTS.md) · [Roadmap](.planning/ROADMAP.md) · [60-second demo script](docs/DEMO.md) · [Contributing](CONTRIBUTING.md). MIT license applies to files in this repository, not linked external publications.
