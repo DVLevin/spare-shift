@@ -657,6 +657,11 @@ function reconcile(ledger, issues, comments, config) {
     if (!props.has(n) || meta.cids.has(c.id) || !allowed(c.user)) continue;
     items.push({ at: c.created_at, rank: 1, id: c.id, kind: 'comment', comment: c, n });
   }
+  // A filed proposal that is no longer listed as one (deleted, or its label removed without the marker)
+  // leaves the board the same way as one closed as not planned, so the ledger and board.json agree.
+  for (const i of s.issues) {
+    if (!i.shelved && !props.has(i.id)) items.push({ at: iso(last), rank: 2, id: i.id, kind: 'shelve', issue: { html_url: null } });
+  }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.rank - b.rank || a.id - b.id);
 
   const handle = (c, n, clock) => {

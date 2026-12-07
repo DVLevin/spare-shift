@@ -559,6 +559,30 @@ test('1.4 an issue closed as not planned leaves board.json; reopened, it comes b
   assert.deepEqual(out.board.problems.map((p) => p.n).sort(), [1, 2]);
 });
 
+test('1.4 a filed proposal that leaves the list (deleted, or its label removed without the marker) leaves board.json, and replay agrees', () => {
+  const { gh, end } = history();
+  let out = gh.run(R, end, [], config());
+  // Issue 2 was filed by its label only. The label goes.
+  gh.at(end + 1, (w) => (w.issues.get(2).labels = []));
+  out = gh.run(R, end + 2, out.ledger, config());
+  assert.deepEqual(out.board.problems.map((p) => p.n), [1]);
+  assert.deepEqual([out.ledger.at(-1).op, out.ledger.at(-1).issue], ['shelve', 2]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-gone-'));
+  try {
+    writeJsonl(path.join(dir, 'ledger.jsonl'), out.ledger);
+    fs.writeFileSync(path.join(dir, 'board.json'), JSON.stringify(out.board));
+    const r = replay(dir, ['ledger.jsonl']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  // The label comes back: so does the problem.
+  gh.at(end + 3, (w) => (w.issues.get(2).labels = [{ name: 'proposal' }]));
+  out = gh.run(R, end + 4, out.ledger, config());
+  assert.equal(out.ledger.at(-1).op, 'unshelve');
+  assert.deepEqual(out.board.problems.map((p) => p.n).sort(), [1, 2]);
+});
+
 // A whole round on a simulated GitHub, run by the arbiter every few minutes. Its board.json is the
 // fixture the site is built against: board/fixtures/expected-board.json. UPDATE_FIXTURES=1 rewrites it.
 function wholeRound() {
