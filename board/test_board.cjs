@@ -5,6 +5,17 @@ const crypto = require('node:crypto');
 const E = require('../workbench/engine.cjs');
 
 const results = [];
+const pending = [];
+function testAsync(name, fn) {
+  pending.push(
+    Promise.resolve()
+      .then(fn)
+      .then(
+        () => results.push({ name, ok: true }),
+        (err) => results.push({ name, ok: false, err })
+      )
+  );
+}
 function test(name, fn) {
   try {
     fn();
@@ -819,6 +830,170 @@ test('1.7 refute: a rehearsal check is never shown as an independent check, in t
 });
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 1.8 Workflows
+// ---------------------------------------------------------------------------
+const ROOT = path.join(__dirname, '..');
+const WORKFLOW = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'arbiter.yml'), 'utf8');
+
+test('1.8 no workflow step puts an expression into a run line: event text reaches Node only through the API, files or env', () => {
+  const lines = WORKFLOW.split('\n');
+  const runs = lines.filter((l) => /^\s*(-\s+)?run:/.test(l));
+  assert(runs.length >= 4);
+  for (const l of runs) {
+    assert(!l.includes('${{'), l);
+    assert(!/run:\s*[|>]/.test(l), 'single-line run steps only: ' + l);
+  }
+  assert(!/github\.event\.(issue|comment)/.test(WORKFLOW), 'no event text in the workflow at all');
+  const shell = fs.readFileSync(path.join(__dirname, 'steps.sh'), 'utf8');
+  assert(!shell.includes('${{'));
+});
+
+test('1.8 no code from a pull request or a fork is checked out or run: main only, no pull_request triggers', () => {
+  assert(!/^\s*pull_request(_target)?\s*:/m.test(WORKFLOW));
+  assert(!/pull_request/.test(WORKFLOW.split('jobs:')[0]));
+  const checkouts = WORKFLOW.match(/uses: actions\/checkout@[^\n]+\n\s+with:\n\s+ref: main/g) || [];
+  assert.equal(checkouts.length, (WORKFLOW.match(/actions\/checkout@/g) || []).length);
+  // A copy of the repository cannot write to this board.
+  return null;
+});
+
+test('1.8 permissions are minimal per job, runs are serialized, and only official actions/* actions are used', () => {
+  assert.match(WORKFLOW, /^permissions: \{\}$/m);
+  assert.match(WORKFLOW, /^concurrency:\n  group: arbiter\n  cancel-in-progress: false$/m);
+  const uses = WORKFLOW.match(/uses: [^\s]+/g);
+  for (const u of uses) assert.match(u, /^uses: actions\/[a-z-]+@v[0-9]+$/, u);
+  const arbiter = WORKFLOW.split('\n  arbiter:\n')[1].split('\n  deploy:\n')[0];
+  const deploy = WORKFLOW.split('\n  deploy:\n')[1];
+  assert.match(arbiter, /permissions:\n      contents: write\n      issues: write\n    outputs/);
+  assert.match(deploy, /permissions:\n      pages: write\n      id-token: write\n    environment/);
+  assert.match(WORKFLOW, /cron: '\*\/15 \* \* \* \*'/);
+  assert.match(WORKFLOW, /workflow_dispatch:/);
+  assert.match(WORKFLOW, /paths: \['site\/\*\*', 'Workbench\.html'\]/);
+});
+
+const git = (cwd, ...a) => {
+  const r = spawnSync('git', a, { cwd, encoding: 'utf8', timeout: 20000, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
+  if (r.status !== 0) throw new Error('git ' + a.join(' ') + ': ' + r.stderr);
+  return r.stdout.trim();
+};
+const sh = (cwd, ...a) => {
+  const r = spawnSync('bash', [path.join(__dirname, 'steps.sh'), ...a], { cwd, encoding: 'utf8', timeout: 20000, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' } });
+  if (r.status !== 0) throw new Error('steps.sh ' + a.join(' ') + ': ' + r.stdout + r.stderr);
+  return r.stdout;
+};
+
+test('1.8 when the board branch does not exist, the first run creates it; the next run builds on it; pages assembles the site', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-branch-'));
+  try {
+    const remote = path.join(tmp, 'remote.git');
+    const work = path.join(tmp, 'work');
+    git(tmp, 'init', '--quiet', '--bare', '-b', 'main', remote);
+    git(tmp, 'clone', '--quiet', remote, work);
+    fs.mkdirSync(path.join(work, 'site', 'data'), { recursive: true });
+    fs.writeFileSync(path.join(work, 'site', 'index.html'), '<!doctype html><title>Board</title>');
+    fs.writeFileSync(path.join(work, 'Workbench.html'), '<!doctype html><title>Workbench</title>');
+    git(work, 'add', '.');
+    git(work, '-c', 'user.name=t', '-c', 'user.email=t@example.org', 'commit', '--quiet', '-m', 'main');
+    git(work, 'push', '--quiet', 'origin', 'main');
+    const board = path.join(tmp, 'board');
+    assert.match(sh(work, 'open', board), /does not exist yet/);
+    assert.deepEqual(fs.readdirSync(board).filter((f) => f !== '.git'), [], 'the new branch holds none of main');
+    fs.writeFileSync(path.join(board, 'ledger.jsonl'), '{"n":1}\n');
+    fs.writeFileSync(path.join(board, 'board.json'), '{"schema":1}\n');
+    sh(work, 'save', board);
+    assert.equal(git(remote, 'ls-tree', '--name-only', 'board'), 'board.json\nledger.jsonl');
+    assert.equal(git(remote, 'log', '-1', '--format=%an <%ae>', 'board'), 'github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>');
+    // The next run finds the branch and adds to it.
+    const board2 = path.join(tmp, 'board2');
+    assert(!/does not exist/.test(sh(work, 'open', board2)));
+    assert.equal(fs.readFileSync(path.join(board2, 'ledger.jsonl'), 'utf8'), '{"n":1}\n');
+    assert.match(sh(work, 'save', board2), /No change/);
+    fs.appendFileSync(path.join(board2, 'ledger.jsonl'), '{"n":2}\n');
+    sh(work, 'save', board2);
+    assert.equal(git(remote, 'rev-list', '--count', 'board'), '2');
+    const pages = path.join(tmp, 'pages');
+    sh(work, 'pages', board2, pages);
+    assert.deepEqual(fs.readdirSync(pages).sort(), ['data', 'index.html', 'workbench.html']);
+    assert.deepEqual(fs.readdirSync(path.join(pages, 'data')).sort(), ['board.json', 'ledger.jsonl']);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+// A fake GitHub REST API for the runner: pages with Link headers, and a record of every write.
+function fakeApi(snap, opts = {}) {
+  const calls = [];
+  const page = (items, url, size) => {
+    const u = new URL(url);
+    const n = Number(u.searchParams.get('page') || '1');
+    const body = items.slice((n - 1) * size, n * size);
+    const headers = new Map();
+    if (n * size < items.length) {
+      u.searchParams.set('page', String(n + 1));
+      headers.set('link', '<' + u.toString() + '>; rel="next"');
+    }
+    return { body, headers };
+  };
+  const fetchFn = async (url, init) => {
+    calls.push({ method: init.method, url, body: init.body ? JSON.parse(init.body) : undefined, auth: init.headers.Authorization });
+    const u = new URL(url);
+    let out = { body: {}, headers: new Map() };
+    if (init.method === 'GET' && u.pathname.endsWith('/issues')) out = page(snap.issues, url, 2);
+    else if (init.method === 'GET' && u.pathname.endsWith('/issues/comments')) out = page(snap.comments, url, 3);
+    else if (init.method === 'GET' && u.pathname.endsWith('/labels')) out = { body: (opts.labels || []).map((name) => ({ name })), headers: new Map() };
+    return { ok: true, status: 200, headers: { get: (k) => out.headers.get(k.toLowerCase()) || null }, json: async () => out.body };
+  };
+  return { fetchFn, calls };
+}
+
+testAsync('1.8 the runner reads every page, writes the ledger and board.json only on change, then replies and labels', async () => {
+  const { gh, end } = history();
+  const snap = gh.snapshot(end);
+  snap.issues.sort((a, b) => a.number - b.number);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-runner-'));
+  const A = require('./arbiter.cjs');
+  try {
+    const board = path.join(tmp, 'board');
+    const out = path.join(tmp, 'out');
+    fs.mkdirSync(board);
+    const output = path.join(tmp, 'github_output');
+    const env = { GITHUB_TOKEN: 'test-token-not-real', GITHUB_REPOSITORY: P.REPO, GITHUB_OUTPUT: output, EVENT_NAME: 'issue_comment' };
+    const logs = [];
+    const api = fakeApi(snap);
+    const first = await A.reconcileCmd({ boardDir: board, outDir: out, env, fetchFn: api.fetchFn, now: T0 + end * MIN, log: (x) => logs.push(x) });
+    assert.equal(first.changed, true);
+    assert(snap.issues.length > 2 && snap.comments.length > 3);
+    assert.equal(api.calls.filter((c) => c.url.includes('/issues?')).length, Math.ceil(snap.issues.length / 2), 'every page of issues');
+    assert.equal(api.calls.filter((c) => c.url.includes('/issues/comments')).length, Math.ceil(snap.comments.length / 3), 'every page of comments');
+    assert(api.calls.every((c) => c.auth === 'Bearer test-token-not-real' && c.method === 'GET'));
+    assert.match(fs.readFileSync(output, 'utf8'), /changed=true\ndeploy=true/);
+    assert(!logs.join('\n').includes('test-token-not-real'));
+    const ledger = fs.readFileSync(path.join(board, 'ledger.jsonl'), 'utf8');
+    // Same input, later clock: nothing changes, nothing to deploy on a scheduled run.
+    fs.writeFileSync(output, '');
+    const again = await A.reconcileCmd({ boardDir: board, outDir: out, env: { ...env, EVENT_NAME: 'schedule' }, fetchFn: fakeApi(snap).fetchFn, now: T0 + (end + 5) * MIN, log: () => {} });
+    assert.equal(again.changed, false);
+    assert.match(fs.readFileSync(output, 'utf8'), /changed=false\ndeploy=false/);
+    assert.equal(fs.readFileSync(path.join(board, 'ledger.jsonl'), 'utf8'), ledger);
+    // Apply posts what the first run decided.
+    fs.writeFileSync(path.join(out, 'replies.json'), JSON.stringify(first.out.replies));
+    fs.writeFileSync(path.join(out, 'labels.json'), JSON.stringify(first.out.labels));
+    const w = fakeApi(snap, { labels: ['proposal'] });
+    await A.applyCmd({ outDir: out, env, fetchFn: w.fetchFn, log: () => {} });
+    const posts = w.calls.filter((c) => c.method === 'POST' && /\/issues\/[0-9]+\/comments$/.test(c.url));
+    assert.equal(posts.length, first.out.replies.length);
+    const created = w.calls.filter((c) => c.method === 'POST' && /\/labels$/.test(new URL(c.url).pathname) && !/issues/.test(c.url));
+    assert.deepEqual(created.map((c) => c.body.name).sort(), ['card', 'in-work']);
+    // A copy of the repository does not write to this board.
+    await assert.rejects(A.reconcileCmd({ boardDir: board, outDir: out, env: { ...env, GITHUB_REPOSITORY: 'someone/fork' }, fetchFn: api.fetchFn, now: T0, log: () => {} }), /belongs to DVLevin\/spare-shift/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+(async () => {
+await Promise.all(pending);
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
@@ -830,3 +1005,4 @@ if (failed.length) {
 } else {
   console.log('PASS: ' + results.length + ' public board tests.');
 }
+})();

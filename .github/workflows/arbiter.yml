@@ -1,0 +1,78 @@
+# The arbiter. It reads the issues and comments of this repository, applies the rules in
+# workbench/engine.cjs from main, keeps the ledger on the board branch, replies, sets labels
+# and publishes the site. Issue and comment text reaches Node only through the GitHub API,
+# never through this file: no run line below contains an expression.
+name: Arbiter
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, deleted, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited, deleted]
+  push:
+    branches: [main]
+    paths: ['site/**', 'Workbench.html']
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+# One run at a time. A newer pending run replaces an older pending one; that is safe because
+# every run reconciles everything from the API, not from its own event.
+concurrency:
+  group: arbiter
+  cancel-in-progress: false
+
+jobs:
+  arbiter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      deploy: ${{ steps.reconcile.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Open the board branch
+        run: bash board/steps.sh open "$RUNNER_TEMP/board"
+      - name: Reconcile
+        id: reconcile
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: node board/arbiter.cjs reconcile --board "$RUNNER_TEMP/board" --out "$RUNNER_TEMP/out"
+      - name: Save the ledger
+        run: bash board/steps.sh save "$RUNNER_TEMP/board"
+      - name: Reply and label
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node board/arbiter.cjs apply --out "$RUNNER_TEMP/out"
+      - name: Assemble the site
+        if: steps.reconcile.outputs.deploy == 'true'
+        run: bash board/steps.sh pages "$RUNNER_TEMP/board" "$RUNNER_TEMP/pages"
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.reconcile.outputs.deploy == 'true'
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    needs: arbiter
+    if: needs.arbiter.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
