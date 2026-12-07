@@ -21,6 +21,10 @@
     ],
     "maintainers": [
       "DVLevin"
+    ],
+    "approved": [
+      "ben-example",
+      "kim-example"
     ]
   },
   "problems": [
@@ -272,8 +276,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4000601020,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000601020",
+          "id": 4000601022,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000601022",
           "at": "2026-12-08T09:06:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -334,8 +338,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4000901021,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000901021",
+          "id": 4000901023,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000901023",
           "at": "2026-12-08T09:09:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -377,8 +381,31 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001300010,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300010",
+          "id": 4001250010,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001250010",
+          "at": "2026-12-08T09:12:30Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/approve ben-example",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001300011,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300011",
           "at": "2026-12-08T09:13:00Z",
           "who": "ben-example",
           "tag": {
@@ -397,8 +424,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001301023,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001301023",
+          "id": 4001301025,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001301025",
           "at": "2026-12-08T09:13:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -417,8 +444,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001400011,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400011",
+          "id": 4001400012,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400012",
           "at": "2026-12-08T09:14:00Z",
           "who": "ben-example",
           "tag": {
@@ -437,8 +464,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001500012,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500012",
+          "id": 4001500013,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500013",
           "at": "2026-12-08T09:15:00Z",
           "who": "ana-example",
           "tag": {
@@ -459,8 +486,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001600013,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600013",
+          "id": 4001600014,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600014",
           "at": "2026-12-08T09:16:00Z",
           "who": "ben-example",
           "tag": {
@@ -479,8 +506,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001700014,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700014",
+          "id": 4001700015,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700015",
           "at": "2026-12-08T09:17:00Z",
           "who": "ben-example",
           "tag": {
@@ -499,8 +526,31 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001800015,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800015",
+          "id": 4001750016,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001750016",
+          "at": "2026-12-08T09:17:30Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/approve kim-example",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001800017,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800017",
           "at": "2026-12-08T09:18:00Z",
           "who": "kim-example",
           "tag": {
@@ -519,8 +569,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001900016,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900016",
+          "id": 4001900018,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900018",
           "at": "2026-12-08T09:19:00Z",
           "who": "kim-example",
           "tag": {
@@ -539,8 +589,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001901024,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001901024",
+          "id": 4001901026,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001901026",
           "at": "2026-12-08T09:19:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -559,8 +609,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4002000017,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000017",
+          "id": 4002000019,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000019",
           "at": "2026-12-08T09:20:00Z",
           "who": "DVLevin",
           "tag": {
@@ -582,8 +632,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4002501025,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002501025",
+          "id": 4002501027,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002501027",
           "at": "2026-12-08T09:25:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -602,8 +652,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4003000018,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000018",
+          "id": 4003000020,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000020",
           "at": "2026-12-08T09:30:00Z",
           "who": "DVLevin",
           "tag": {
@@ -625,8 +675,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4003100019,
-          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100019",
+          "id": 4003100021,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100021",
           "at": "2026-12-08T09:31:00Z",
           "who": "DVLevin",
           "tag": {
@@ -648,7 +698,7 @@
           "marker_mismatch": false
         }
       ],
-      "posts_total": 21
+      "posts_total": 23
     },
     {
       "n": 2,
@@ -744,8 +794,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4001301022,
-          "url": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001301022",
+          "id": 4001301024,
+          "url": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001301024",
           "at": "2026-12-08T09:13:00.600Z",
           "who": "arbiter",
           "tag": {
@@ -1065,6 +1115,28 @@
     },
     {
       "n": 13,
+      "ts": "2026-12-08T09:12:30.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "approve",
+      "issue": 1,
+      "detail": {
+        "login": "ben-example"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001250010",
+      "cid": 4001250010
+    },
+    {
+      "n": 14,
       "ts": "2026-12-08T09:13:00.000Z",
       "round": "R-01",
       "actor": "ben-example",
@@ -1081,11 +1153,11 @@
         "minutes": 15,
         "until": "2026-12-08T09:28:00.000Z"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300010",
-      "cid": 4001300010
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300011",
+      "cid": 4001300011
     },
     {
-      "n": 14,
+      "n": 15,
       "ts": "2026-12-08T09:14:00.000Z",
       "round": "R-01",
       "actor": "ben-example",
@@ -1101,11 +1173,11 @@
         "stage": "research",
         "url": "https://example.org/notes/1"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400011",
-      "cid": 4001400011
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400012",
+      "cid": 4001400012
     },
     {
-      "n": 15,
+      "n": 16,
       "ts": "2026-12-08T09:15:00.000Z",
       "round": "R-01",
       "actor": "ana-example",
@@ -1122,11 +1194,11 @@
       "detail": {
         "type": "evidence"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500012",
-      "cid": 4001500012
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500013",
+      "cid": 4001500013
     },
     {
-      "n": 16,
+      "n": 17,
       "ts": "2026-12-08T09:16:00.000Z",
       "round": "R-01",
       "actor": "ben-example",
@@ -1143,11 +1215,11 @@
         "minutes": 15,
         "until": "2026-12-08T09:31:00.000Z"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600013",
-      "cid": 4001600013
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600014",
+      "cid": 4001600014
     },
     {
-      "n": 17,
+      "n": 18,
       "ts": "2026-12-08T09:17:00.000Z",
       "round": "R-01",
       "actor": "ben-example",
@@ -1165,11 +1237,33 @@
         "artifact_digest": "5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e",
         "url": "https://example.org/patches/1"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700014",
-      "cid": 4001700014
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700015",
+      "cid": 4001700015
     },
     {
-      "n": 18,
+      "n": 19,
+      "ts": "2026-12-08T09:17:30.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "approve",
+      "issue": 1,
+      "detail": {
+        "login": "kim-example"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001750016",
+      "cid": 4001750016
+    },
+    {
+      "n": 20,
       "ts": "2026-12-08T09:18:00.000Z",
       "round": "R-01",
       "actor": "kim-example",
@@ -1186,11 +1280,11 @@
         "minutes": 15,
         "until": "2026-12-08T09:33:00.000Z"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800015",
-      "cid": 4001800015
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800017",
+      "cid": 4001800017
     },
     {
-      "n": 19,
+      "n": 21,
       "ts": "2026-12-08T09:19:00.000Z",
       "round": "R-01",
       "actor": "kim-example",
@@ -1209,11 +1303,11 @@
         "verdict": "pass",
         "independent": true
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900016",
-      "cid": 4001900016
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900018",
+      "cid": 4001900018
     },
     {
-      "n": 20,
+      "n": 22,
       "ts": "2026-12-08T09:20:00.000Z",
       "round": "R-01",
       "actor": "DVLevin",
@@ -1232,11 +1326,11 @@
         "outcome": "accepted",
         "patch": 1
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000017",
-      "cid": 4002000017
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000019",
+      "cid": 4002000019
     },
     {
-      "n": 21,
+      "n": 23,
       "ts": "2026-12-08T09:30:00.000Z",
       "round": "R-01",
       "actor": "DVLevin",
@@ -1254,11 +1348,11 @@
       "detail": {
         "use": "confirmed"
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000018",
-      "cid": 4003000018
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000020",
+      "cid": 4003000020
     },
     {
-      "n": 22,
+      "n": 24,
       "ts": "2026-12-08T09:31:00.000Z",
       "round": "R-01",
       "actor": "DVLevin",
@@ -1282,8 +1376,8 @@
           "pilot": true
         }
       },
-      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100019",
-      "cid": 4003100019
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100021",
+      "cid": 4003100021
     }
   ],
   "people": [
@@ -1326,7 +1420,7 @@
       ],
       "shifts": 0,
       "minutes": 0,
-      "posts": 6
+      "posts": 8
     },
     {
       "who": "kim-example",
@@ -1368,7 +1462,7 @@
     }
   ],
   "counts": {
-    "events": 22,
+    "events": 24,
     "problems": 2,
     "people": 6
   },

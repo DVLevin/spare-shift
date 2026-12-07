@@ -4,7 +4,7 @@
 
 const ROLES = { research: 'research', build: 'build', check: 'review' };
 const SAY = ['position', 'question', 'objection', 'evidence'];
-const COMMANDS = ['admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide', 'use', 'next', 'say', 'answer', 'registered'];
+const COMMANDS = ['admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide', 'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke'];
 const AGENT_KEYS = ['by', 'client', 'model', 'v'];
 const AGENT_WORD = /^[A-Za-z0-9 ._-]{1,60}$/;
 const LINE_MAX = 300;
@@ -178,6 +178,13 @@ function toCall(req, ctx) {
       const m = /^(?:https:\/\/github\.com\/[A-Za-z0-9-]+\/[A-Za-z0-9._-]+\/issues\/[0-9]+#issuecomment-)?([0-9]{1,15})$/.exec(t[0]);
       if (!m) usage('/answer <link to the objection> or /answer <comment id>');
       return { op: 'answer', args: { ...a, ref: Number(m[1]), self: ctx.cid } };
+    }
+    case 'approve':
+    case 'revoke': {
+      arity(t, 1, 1, '/' + req.name + ' @login');
+      const login = t[0].replace(/^@/, '');
+      if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) usage('/' + req.name + ' @login');
+      return { op: req.name, args: { issue: ctx.issue, login } };
     }
     case 'registered':
       arity(t, 1, 2, '/registered sha256:<hex> or /registered sha256:<hex> <link>');

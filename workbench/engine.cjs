@@ -371,7 +371,7 @@
       work: null,
       history: [],
       events: [],
-      board: { stewards: [], maintainers: [], registered: null },
+      board: { stewards: [], maintainers: [], registered: null, approved: [] },
       rules: null,
       rounds: [],
     };
@@ -553,6 +553,15 @@
       }
       check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
     };
+    // In a counted round on the public board, only a login a steward approved works on a job.
+    // Proposing, backing, talk, ballots and offers stay open to everyone; a rehearsal needs no approval.
+    const approvedToWork = () => {
+      if (!pub || rulesOf(v).rehearsal) return;
+      check(
+        listed(v.board.approved, actor),
+        'A steward approves who works on a job in a counted round. Ask on this issue for /approve @' + actor + ', then try again.'
+      );
+    };
     // Anyone who handed off research or a patch in this job is an author and never checks it.
     const notAuthor = () =>
       check(!w.authors.includes(me), 'An author of research or a patch in this job cannot check it.');
@@ -731,6 +740,7 @@
       }
       log(win.id, detail);
     } else if (op === 'claim') {
+      approvedToWork();
       volunteer();
       active();
       check(['research', 'build', 'review'].includes(w.stage), 'No open role at this stage.');
@@ -752,6 +762,7 @@
       w.claim = null;
       log(w.issue, { stage: w.stage });
     } else if (op === 'handoff') {
+      approvedToWork();
       active();
       check(w.claim && w.claim.actor === me, 'Claim this stage first; expired claims must be renewed.');
       let old = w.stage;
@@ -902,6 +913,18 @@
       o.open = false;
       o.answer = Number.isInteger(args.self) ? args.self : null;
       log(i.id, { answers: o.id });
+    } else if (pub && (op === 'approve' || op === 'revoke')) {
+      check(steward(), 'Only a steward can approve or revoke who works on a job. Stewards are listed in board/roles.json.');
+      check(typeof args.login === 'string' && LOGIN.test(args.login), 'Name a GitHub login, like /approve @login.');
+      const has = listed(v.board.approved, args.login);
+      if (op === 'approve') {
+        check(!has, 'That login is already approved.');
+        v.board.approved.push(args.login);
+      } else {
+        check(has, 'That login is not approved.');
+        v.board.approved = v.board.approved.filter((x) => !same(x, args.login));
+      }
+      log(args.issue || null, { login: args.login });
     } else if (pub && op === 'registered') {
       // The study registration is filed. Rounds that open after this are no longer pilot rounds.
       check(maintainer(), 'Only a maintainer can record the registration. Maintainers are listed in board/roles.json.');

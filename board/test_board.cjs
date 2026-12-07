@@ -78,6 +78,8 @@ test('1.1 a login outside board/roles.json is refused admit, close, decide, use 
   op('kim-example', 'offer', { issue: 1, role: 'review' });
   assert.throws(() => op('mallory-example', 'close'), /Only a maintainer can close/);
   op(STEWARD, 'close');
+  op(STEWARD, 'approve', { login: 'ben-example' });
+  op(STEWARD, 'approve', { login: 'kim-example' });
   op('ben-example', 'claim');
   op('ben-example', 'handoff', { verb: 'handoff', url: 'https://example.org/notes/1' });
   op('ben-example', 'claim');
@@ -120,6 +122,8 @@ function acceptedJob(s, t) {
   op('ben-example', 'ballot', { issue: 1, role: 'build', minutes: 15 });
   op('kim-example', 'offer', { issue: 1, role: 'review' });
   op(STEWARD, 'close');
+  op(STEWARD, 'approve', { login: 'ben-example' });
+  op(STEWARD, 'approve', { login: 'kim-example' });
   op('ben-example', 'claim');
   op('ben-example', 'handoff', { verb: 'handoff', url: 'https://example.org/notes/1' });
   op('ben-example', 'claim');
@@ -242,6 +246,8 @@ test('1.3 each command becomes its engine operation, with the comment author as 
     say(108, 1, STEWARD, 8, '/answer ' + link(107) + '\nIt does, in the footer. The card stays as frozen.'),
     say(109, 1, STEWARD, 9, '/registered sha256:' + A1),
     say(110, 1, STEWARD, 10, '/close'),
+    say(1100, 1, STEWARD, 10.5, '/approve @ben-example'),
+    say(1101, 1, STEWARD, 10.6, '/approve kim-example'),
     say(111, 1, 'ben-example', 11, '/claim'),
     say(112, 1, 'ben-example', 12, '/release'),
     say(113, 1, 'ben-example', 13, '/claim 20'),
@@ -262,7 +268,7 @@ test('1.3 each command becomes its engine operation, with the comment author as 
     [
       [101, 'admit', STEWARD], [102, 'ballot', 'ben-example'], [103, 'offer', 'kim-example'], [104, 'ballot', 'omar-example'],
       [105, 'withdraw', 'omar-example'], [106, 'say', 'kim-example'], [107, 'say', 'omar-example'], [108, 'answer', STEWARD],
-      [109, 'registered', STEWARD], [110, 'close', STEWARD], [111, 'claim', 'ben-example'], [112, 'release', 'ben-example'],
+      [109, 'registered', STEWARD], [110, 'close', STEWARD], [1100, 'approve', STEWARD], [1101, 'approve', STEWARD], [111, 'claim', 'ben-example'], [112, 'release', 'ben-example'],
       [113, 'claim', 'ben-example'], [114, 'handoff', 'ben-example'], [115, 'claim', 'ben-example'], [116, 'handoff', 'ben-example'],
       [117, 'claim', 'kim-example'], [118, 'handoff', 'kim-example'], [119, 'decide', STEWARD], [120, 'record_use', STEWARD],
       [121, 'next_round', STEWARD],
@@ -402,6 +408,7 @@ function history() {
   gh.say(2, t(10), STEWARD, P.admitBody(card()));
   gh.say(2, t(11), 'omar-example', '/ballot research 10');
   gh.say(1, t(12), STEWARD, '/close');
+  gh.say(1, t(12.5), STEWARD, '/approve @ben-example');
   gh.say(1, t(13), 'ben-example', '/claim');
   gh.say(1, t(14), 'ben-example', '/handoff https://example.org/notes/1');
   return { gh, marks, end: 20 };
@@ -424,9 +431,9 @@ test('1.4 the same issues and comments give the same ledger whether the arbiter 
   for (const name of ['twice', 'every', 'missed']) assert.deepEqual(ledgers[name], ledgers.once, name);
   const cids = ledgers.once.filter((e) => e.cid !== null).map((e) => e.cid);
   assert.equal(new Set(cids).size, cids.length, 'no comment is handled twice');
-  assert.equal(cids.length, 10);
+  assert.equal(cids.length, 11);
   assert.deepEqual(ops(ledgers.once), [
-    'roles', 'open_round', 'nominate', 'nominate', 'admit', 'ballot', 'offer', 'refused', 'say', 'admit', 'ballot', 'close', 'claim', 'handoff',
+    'roles', 'open_round', 'nominate', 'nominate', 'admit', 'ballot', 'offer', 'refused', 'say', 'admit', 'ballot', 'close', 'approve', 'claim', 'handoff',
   ]);
 });
 
@@ -559,6 +566,7 @@ function wholeRound() {
   gh.say(1, 15, 'ana-example', '/say evidence\nThe desk keeps a photo of last week\'s slips.');
   gh.say(1, 16, 'ben-example', '/claim 20');
   gh.say(1, 17, 'ben-example', '/handoff https://example.org/patches/1 sha256:' + A1);
+  gh.say(1, 17.5, STEWARD, '/approve @kim-example');
   gh.say(1, 18, 'kim-example', '/claim');
   gh.say(1, 19, 'kim-example', '/check pass sha256:' + A1 + '\nRead it against the three scenarios; all hold.');
   gh.say(1, 20, STEWARD, '/decide accept');
@@ -803,6 +811,7 @@ test('1.7 in a round that is not a rehearsal, independence is by login alone', (
   gh2.say(1, 2, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/ballot build 15'));
   gh2.say(1, 3, 'kim-example', '/offer check');
   gh2.say(1, 4, STEWARD, '/close');
+  gh2.say(1, 4.5, STEWARD, '/approve @ivy-example');
   gh2.say(1, 5, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
   gh2.say(1, 6, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/notes/1'));
   gh2.say(1, 7, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
@@ -830,6 +839,82 @@ test('1.7 refute: a rehearsal check is never shown as an independent check, in t
 });
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 1.12 Working needs a steward's yes
+// ---------------------------------------------------------------------------
+function countedJob(gh) {
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.say(1, 1, STEWARD, P.admitBody(card()));
+  gh.say(1, 2, 'ben-example', '/ballot build 15');
+  gh.say(1, 3, 'kim-example', '/offer check');
+  gh.say(1, 4, STEWARD, '/close');
+}
+
+test('1.12 in a counted round, /claim, /handoff and /check from a login the steward has not approved are refused, with how to ask', () => {
+  const gh = new GitHub(T0);
+  countedJob(gh);
+  const ids = [
+    gh.say(1, 5, 'ben-example', '/claim'),
+    gh.say(1, 6, 'ben-example', '/handoff https://example.org/notes/1'),
+    gh.say(1, 7, 'kim-example', '/check pass sha256:' + A1),
+  ];
+  const out = gh.run(R, 10, [], config());
+  for (const id of ids) {
+    const e = out.ledger.find((x) => x.cid === id);
+    assert.equal(e.op, 'refused');
+    assert.match(e.detail.reason, /steward approves who works/);
+    assert.match(e.detail.reason, /\/approve @/);
+  }
+  assert.deepEqual(out.board.roles.approved, []);
+});
+
+test('1.12 /approve @login and /revoke @login by the steward are recorded and hold from then on; nobody else can approve', () => {
+  const gh = new GitHub(T0);
+  countedJob(gh);
+  const notSteward = gh.say(1, 5, 'ben-example', '/approve @ben-example');
+  gh.say(1, 6, STEWARD, '/approve @ben-example');
+  const claim = gh.say(1, 7, 'ben-example', '/claim');
+  gh.say(1, 8, 'ben-example', '/release');
+  const revoke = gh.say(1, 9, STEWARD, '/revoke @ben-example');
+  const after = gh.say(1, 10, 'ben-example', '/claim');
+  const out = gh.run(R, 12, [], config());
+  assert.match(out.ledger.find((e) => e.cid === notSteward).detail.reason, /Only a steward can approve/);
+  assert.equal(out.ledger.find((e) => e.cid === claim).op, 'claim');
+  assert.deepEqual(out.ledger.find((e) => e.cid === revoke).detail, { login: 'ben-example' });
+  assert.equal(out.ledger.find((e) => e.cid === after).op, 'refused');
+  assert.deepEqual(out.board.roles.approved, []);
+  const before = gh.run(R, 6.5, [], config());
+  assert.deepEqual(before.board.roles.approved, ['ben-example']);
+});
+
+test('1.12 proposing, backing, talk, ballots and offers stay open to everyone; a rehearsal round needs no approval', () => {
+  const gh = new GitHub(T0);
+  countedJob(gh);
+  const out = gh.run(R, 10, [], config());
+  assert(!out.ledger.some((e) => e.op === 'refused'));
+  assert.deepEqual(ops(out.ledger), ['roles', 'open_round', 'nominate', 'admit', 'ballot', 'offer', 'close']);
+  const gh2 = new GitHub(T0);
+  oneOperatorJob(gh2);
+  assert(!gh2.run(R, 20, [], rehearsal()).ledger.some((e) => e.op === 'refused' || e.op === 'approve'));
+});
+
+test('1.12 refute: two fresh accounts cannot build and check a job in a counted round without the steward approving either', () => {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.say(1, 1, STEWARD, P.admitBody(card()));
+  gh.say(1, 2, 'fresh-one', '/ballot build 15');
+  gh.say(1, 3, 'fresh-two', '/offer check');
+  gh.say(1, 4, STEWARD, '/close');
+  const tries = [
+    ['fresh-one', '/claim'], ['fresh-one', '/handoff https://example.org/notes/1'], ['fresh-one', '/claim'],
+    ['fresh-one', '/handoff https://example.org/patches/1 sha256:' + A1], ['fresh-two', '/claim'], ['fresh-two', '/check pass sha256:' + A1],
+  ].map(([who, body], k) => gh.say(1, 5 + k, who, body));
+  const out = gh.run(R, 20, [], config());
+  for (const id of tries) assert.equal(out.ledger.find((e) => e.cid === id).op, 'refused');
+  assert(!out.ledger.some((e) => ['claim', 'handoff'].includes(e.op)));
+  assert.equal(out.board.problems[0].work.stage, 'research');
+});
+
 // ---------------------------------------------------------------------------
 // 1.8 Workflows
 // ---------------------------------------------------------------------------

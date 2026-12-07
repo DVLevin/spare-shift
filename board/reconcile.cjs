@@ -84,6 +84,9 @@ function callOf(e) {
       return { op: e.op, args: { ...a, ref: d.answers, self: e.cid } };
     case 'registered':
       return { op: e.op, args: { digest: d.digest, url: d.url } };
+    case 'approve':
+    case 'revoke':
+      return { op: e.op, args: { issue: e.issue, login: d.login } };
     default:
       return { op: e.op, args: a };
   }
@@ -302,6 +305,9 @@ function commandOf(e) {
       return '/answer ' + d.answers;
     case 'registered':
       return '/registered sha256:' + d.digest + (d.url ? ' ' + d.url : '');
+    case 'approve':
+    case 'revoke':
+      return '/' + e.op + ' ' + d.login;
     default:
       return '/' + e.op;
   }
@@ -501,7 +507,7 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     as_of: cfg.as_of,
     built: cfg.built,
     round: roundOf(s, cfg),
-    roles: { stewards: cfg.roles.stewards.slice(), maintainers: cfg.roles.maintainers.slice() },
+    roles: { stewards: cfg.roles.stewards.slice(), maintainers: cfg.roles.maintainers.slice(), approved: s.board.approved.slice() },
     problems,
     events: ledger.slice(-EVENTS_MAX),
     people,
