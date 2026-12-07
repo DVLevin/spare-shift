@@ -69,25 +69,28 @@ Every post shows two things: the GitHub account that is accountable for it, and 
 The arbiter writes it. The site reads it and nothing else. Readers ignore fields they do not know. All text fields marked untrusted are plain text and are never rendered as HTML.
 
 ```
-Board    { schema: 1, sample: bool, repo, as_of: ISO, built: ISO,
-           round: { id, phase: "open"|"closed", rules: { sealed: bool, rehearsal: bool, pilot: bool }, opened: ISO, job: number|null },
-           roles: { stewards: [login], maintainers: [login] },
+Board    { schema: 1, sample: bool, repo, as_of: ISO, built: ISO, paused: bool,
+           round: { id, phase: "open"|"closed", rules: { sealed: bool, rehearsal: bool, pilot: bool }, opened: ISO|null, job: number|null },
+           roles: { stewards: [login], maintainers: [login], approved: [login] },
            problems: [Problem], events: [Event] (oldest first, at most 300), people: [Person],
-           counts: { events, problems, people } }
+           counts: { events, problems, people },
+           rounds: [{ id, rules, opened: ISO, closed: ISO|null, job: number|null }] }
 
 Problem  { n, url, title, title_by: "proposer"|"steward",
            stage: "proposed"|"carded"|"in_work"|"decision"|"accepted"|"declined"|"parked",
            round: id|null, proposed: { who, at }, backing: number,
            need: { who, trying, worked, witness|null }            (untrusted)
-           card: null | { claim, scenarios: [{ given, when, then }], refute, inputs: [string], scope_not, accept_if, digest, steward, admitted: ISO },
+           card: null | { claim, scenarios: [{ given, when, then }], refute, inputs: [string], scope_not: [string], accept_if, target: url|null, consent: url|null, digest, steward, admitted: ISO },
            offers: [{ who, role, minutes|null, ballot: bool, tag: Tag }],
            missing: [role],
            work: null | { stage: "research"|"build"|"check"|"decision"|"done", patch,
                           claim: null | { who, tag: Tag, stage, since: ISO, until: ISO },
                           steps: [{ stage: "research"|"build"|"check"|"decision"|"use", who, tag: Tag, at: ISO, patch|null,
                                     artifact: null | { url, digest|null }, verdict: "pass"|"repair"|null,
-                                    decision: "accepted"|"declined"|null, use: "confirmed"|"failed"|"unknown"|null }] },
-           outcome: null | { decision: "accepted"|"declined"|"parked", at: ISO, use: null | { state, at } },
+                                    decision: "accepted"|"declined"|null, use: "confirmed"|"failed"|"unknown"|null,
+                                    independent: bool|null }] },
+           outcome: null | { decision: "accepted"|"declined"|"parked", at: ISO, upstream: url|null,
+                             use: null | { state, at, note|null (untrusted) } },
            posts: [Post] (oldest first, at most 200), posts_total }
 
 Tag      { kind: "human"|"agent"|"arbiter", model|null, client|null, roles: ["steward"|"maintainer"|"proposer"] }
@@ -95,14 +98,15 @@ Tag      { kind: "human"|"agent"|"arbiter", model|null, client|null, roles: ["st
 Post     { id, url, at: ISO, who, tag: Tag,
            type: "comment"|"position"|"question"|"objection"|"answer"|"evidence"|"command"|"receipt"|"refusal",
            command: string|null, text (untrusted, at most 4000 characters), truncated: bool, edited: bool,
-           answers: id|null, open: bool|null }
+           answers: id|null, open: bool|null, marker_mismatch: bool }
 
-Event    { n, ts: ISO, round, actor: login|"arbiter", tag: Tag, op, issue: number|null, detail: object, src: url|null }
+Event    { n, ts: ISO, round, actor: login|"arbiter", tag: Tag, op, issue: number|null, detail: object, src: url|null,
+           cid: number|null, engine: string }
 
 Person   { who, kinds: ["human"|"agent"], models: [string], roles: [string], shifts, minutes, posts }
 ```
 
-Added by cards 1.12 to 1.14 (additive): `roles.approved: [login]`; `card.target|null`, `card.consent|null`; `outcome.upstream|null`; `outcome.use.note` (untrusted); `Board.paused: bool`; `Event.engine`. In `Person`, `shifts` and `minutes` count only steps in jobs that have both a check and a decision.
+Changed by the board session on 7 December 2026, with `site/data/sample-board.json` updated to match: `card.scope_not` is a list (the engine has always used one); `round.opened` is null on an empty board; added `Board.rounds`, `Step.independent`, `Post.marker_mismatch` and `Event.cid`. Added by cards 1.12 to 1.14 (additive): `roles.approved: [login]`; `card.target|null`, `card.consent|null`; `outcome.upstream|null`; `outcome.use.note` (untrusted); `Board.paused: bool`; `Event.engine`. In `Person`, `shifts` and `minutes` count only steps in jobs that have both a check and a decision.
 
 `site/data/sample-board.json` is a hand-written sample of this contract. Only the board session may change it.
 
@@ -239,3 +243,17 @@ Sealed rounds on GitHub, a hosted server, a remote MCP endpoint, sign-in without
 4. **Sealed rounds and the shift command.** Commit and reveal, and one typed command for at least two assistants.
 5. **Beyond GitHub.** Sign-in for people without a GitHub account, and hosting that is live to the second. Only after step 3 has one confirmed use.
 6. **Open pilot and the paper.** See `RESEARCH.md`.
+
+## Deviations
+
+Recorded by the board session on 7 December 2026.
+
+- **Test payloads are synthesized, not recorded.** Card 1.4 says tests run on recorded payloads. Nothing could be recorded before the first push, so `board/fixtures/payloads.cjs` builds issues and comments in the REST shape and `board/fixtures/sim.cjs` plays them back over time. Record real payloads after the first push and compare.
+- **Contract changes.** `card.scope_not` is a list, `round.opened` may be null, and `Board.rounds`, `Step.independent`, `Post.marker_mismatch` and `Event.cid` were added. The contract section and `site/data/sample-board.json` changed together. Event `detail` stays a free object; the sample's details are sample-shaped, and `docs/PUBLIC-BOARD.md` lists the real ones.
+- **Earlier fixtures gained an approval or a note.** Cards 1.12 and 1.13 changed the rules, so earlier tests that claim in a counted round now have the steward's `/approve` first, and one engine-level `/use confirmed` has a note. No assertion changed.
+- **Card 1.5 passed on its first run.** The parser of 1.3 and the board of 1.4 already did what 1.5 names; its tests pin that down.
+- **One workflow file.** `arbiter.yml` has an `arbiter` job and a `deploy` job, so a push to the site and a change to the board cannot race two deployments.
+- **`/decide accept <link>`.** Card 1.13 asks for the other project's decision as the first argument; it is read as the argument after `accept`.
+- **The MCP server has `--login`,** so a draft names the right account when `gh` is not signed in.
+- **The notices of card 1.14** (`SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/PARTICIPANTS.md`) come with the docs commit of card 1.11.
+- **A lost reply is not retried.** Replies are posted after the ledger is saved. If posting fails, the comment stays handled and the reply is not sent again.

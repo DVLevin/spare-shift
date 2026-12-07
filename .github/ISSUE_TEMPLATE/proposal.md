@@ -8,6 +8,8 @@ Answer in your own words. Do not include names, contact details or anything priv
 
 A steward will read your answers and turn them into a shift card that volunteers can work on. You do not need to write a test, choose a license or find someone to check the work. A public issue is a suggestion, not permission to change anyone's project.
 
+Everything you post here is public, with your GitHub login. Read [what that means](https://github.com/DVLevin/spare-shift/blob/main/docs/PARTICIPANTS.md) before you post.
+
 **1. Who is stuck?**
 
 

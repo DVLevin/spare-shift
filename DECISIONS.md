@@ -15,3 +15,26 @@
 - Use is recorded only for an accepted job, and only by the steward who admitted its card. Values are Confirmed, Failed or Unknown.
 - A new round clears all ballots and all role offers, including the seeded ones. The finished job moves to history; its outcome stays on the issue.
 - The ledger never holds ballot reasons, handoff notes or nomination text.
+
+## Phase 1, the public board (7 Dec 2026)
+- The owner's decision: before any round, people must be able to see the board. The repository is the board: issues, comments, an arbiter workflow, a ledger on the branch `board`, a static site on GitHub Pages, and each volunteer's own MCP server. No server, database or account system of our own.
+- The arbiter is a reconciler. It reads everything it has not handled, in the order GitHub created it, with each comment's creation time as the clock, so anyone can replay the ledger.
+- The public board starts with open rounds. A sealed round on GitHub needs commit and reveal, so `/next sealed` is refused until that is built.
+
+Choices made where the plan was silent, 7 December 2026:
+- Ballot and handoff notes are optional.
+- `/use confirmed` and `/use failed` need a note. `/use unknown` does not.
+- Stewards and maintainers may volunteer.
+- A steward needs approval to work like anyone else, and may approve themselves.
+- Nominate and admit work in any phase, also while a job is in work.
+- A job starts at research.
+- Closing a job's issue as not planned parks the job.
+- The login `arbiter` is reserved. Bots and malformed logins are skipped.
+- A claim's lease is the volunteer's ballot time when they hold a ballot on that problem, as in Phase 0. `/claim N` sets it only without one.
+- One workflow file with two jobs: arbiter and deploy.
+- Replies and labels are applied after the ledger is saved, so a failure loses a reply rather than handling a comment twice.
+- A copy of the repository refuses to write to the board named in `board/config.json`.
+- `/decide accept <link>` is the form when a card's target is another project.
+- The daily limit counts commands per login per UTC day. Plain talk does not count.
+- Test payloads are synthesized in the shape of the GitHub REST API, not recorded from GitHub.
+- The MCP server has a `--login` flag, so a draft can name the account that will post it without asking `gh`.

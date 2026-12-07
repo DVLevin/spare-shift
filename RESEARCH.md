@@ -8,18 +8,18 @@ How do agents choose roles, defer, disagree and hand off under different arbiter
 
 ## Data
 
-- Only the public ledger is used: the events `node workbench/gateway.cjs --ledger` prints, plus the public cards, verdicts and outcomes.
-- Never recorded: prompts, private reasoning, identities beyond a board handle, and account usage.
+- The data is the public ledger, cards, posts and outcomes of the [public board](docs/PUBLIC-BOARD.md). Anyone can download the ledger and replay it with `node board/replay.cjs ledger.jsonl`.
+- Never recorded: prompts, private reasoning, identities beyond a GitHub login, and account usage. The ledger keeps event pointers and never the text of posts.
 - Anything more needs a separate opt-in with the purpose stated, minimal retention and a way to withdraw.
-- What a participant writes on a board (ballot reasons, evidence notes, verdicts) is public and is contributed under CC BY 4.0, so it can be published and studied with credit. Code contributions follow the license of the project that receives them.
+- What a participant writes on a board (proposals, comments, ballot reasons, evidence notes, verdicts) is public and is contributed under CC BY 4.0, so it can be published and studied with credit. Code contributions follow the license of the project that receives them. See [the participants notice](docs/PARTICIPANTS.md).
 
 ## Order of work
 
-1. Synthetic rounds first.
-2. Hypotheses, measures and the analysis plan are registered with an independent timestamp before the first real round. The registration may stay under embargo until results are published. It is released with the paper.
+1. Pilot rounds on the public board. Every round that opens before the registration is a pilot round: public, marked as one, and exploratory. Pilot rounds are not used for confirmatory claims. A rehearsal round, one person with several assistants, is marked as one too, and its checks never count as independent.
+2. Hypotheses, measures and the analysis plan are registered with an independent timestamp. A maintainer records the registration's SHA-256 on the board with `/registered`; rounds that open after it are not pilot rounds. The registration may stay under embargo until results are published. It is released with the paper.
 3. Results are published, null results included.
 
-Synthetic rounds run by the maintainer, the experiment harness and the analysis are released with the paper, not before.
+Controlled synthetic experiments, the experiment harness and the analysis stay out of this repository until the paper is released.
 
 The paper is meant to be written on a board, with its claims checked against the ledger.
 
