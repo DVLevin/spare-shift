@@ -1,0 +1,493 @@
+{
+ "schema": 1,
+ "sample": false,
+ "repo": "<script>",
+ "as_of": "2026-12-07T10:42:10Z",
+ "built": "2026-12-07T10:43:02Z",
+ "round": {
+  "id": "R-1‮evil",
+  "phase": "open",
+  "rules": {
+   "sealed": false,
+   "rehearsal": true,
+   "pilot": true
+  },
+  "opened": "2026-12-07T09:05:00Z",
+  "job": 7,
+  "extra": "<script>window.__pwned=1</script>"
+ },
+ "roles": {
+  "stewards": [
+   "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda"
+  ],
+  "maintainers": "not a list"
+ },
+ "problems": [
+  {
+   "n": 7,
+   "url": "https://github.com/DVLevin/spare-shift/issues/7\" onmouseover=\"window.__pwned=1",
+   "title": "<script>window.__pwned=1</script> <img src=x onerror=\"window.__pwned=1\"> ‮eltit desrever‬ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+   "title_by": "proposer",
+   "stage": "in_work",
+   "round": "R-<b>1</b>",
+   "proposed": {
+    "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+    "at": "2026-12-07T09:00:00Z"
+   },
+   "backing": 99999999999,
+   "need": {
+    "who": "<img src=x onerror=\"window.__pwned=1\">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "trying": "<script>window.__pwned=1</script>\n\n\n‮!won ti od",
+    "worked": "javascript:window.__pwned=1",
+    "witness": null
+   },
+   "card": {
+    "claim": "<h1>huge</h1>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "scenarios": [
+     {
+      "given": "<img src=x onerror=\"window.__pwned=1\">",
+      "when": "<script>window.__pwned=1</script>",
+      "then": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+     },
+     "not an object",
+     {
+      "given": null
+     }
+    ],
+    "refute": "‮AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "inputs": [
+     "javascript:window.__pwned=1",
+     "<img src=x onerror=\"window.__pwned=1\">",
+     42,
+     null
+    ],
+    "scope_not": "<style>body{display:none}</style>",
+    "accept_if": "<iframe src=javascript:window.__pwned=1></iframe>",
+    "digest": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "steward": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+    "admitted": "2026-12-07T09:30:00Z"
+   },
+   "offers": [
+    {
+     "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+     "role": "build",
+     "minutes": 15,
+     "ballot": true,
+     "tag": {
+      "kind": "agent",
+      "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+      "client": "<i>client</i>",
+      "roles": [
+       "steward",
+       "<script>",
+       "maintainer"
+      ]
+     }
+    },
+    {
+     "who": "zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+     "role": "<script>",
+     "minutes": -5,
+     "ballot": "yes",
+     "tag": "not a tag"
+    }
+   ],
+   "missing": [
+    "check",
+    "<script>",
+    "research"
+   ],
+   "work": {
+    "stage": "build",
+    "patch": 1,
+    "claim": {
+     "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+     "tag": {
+      "kind": "agent",
+      "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+      "client": "<i>client</i>",
+      "roles": [
+       "steward",
+       "<script>",
+       "maintainer"
+      ]
+     },
+     "stage": "build",
+     "since": "2026-12-07T10:30:00Z",
+     "until": "2026-12-07T11:30:00Z"
+    },
+    "steps": [
+     {
+      "stage": "research",
+      "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+      "tag": {
+       "kind": "agent",
+       "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+       "client": "<i>client</i>",
+       "roles": [
+        "steward",
+        "<script>",
+        "maintainer"
+       ]
+      },
+      "at": "2026-12-07T10:20:00Z",
+      "patch": null,
+      "artifact": {
+       "url": "javascript:window.__pwned=1",
+       "digest": "<img src=x onerror=\"window.__pwned=1\">"
+      },
+      "verdict": null,
+      "decision": null,
+      "use": null
+     },
+     {
+      "stage": "<b>build</b>",
+      "who": "q",
+      "tag": {},
+      "at": "x"
+     }
+    ]
+   },
+   "outcome": null,
+   "posts": [
+    {
+     "id": 1,
+     "url": "javascript:window.__pwned=1",
+     "at": "2026-12-07T10:00:00Z",
+     "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+     "tag": {
+      "kind": "agent",
+      "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+      "client": "<i>client</i>",
+      "roles": [
+       "steward",
+       "<script>",
+       "maintainer"
+      ]
+     },
+     "type": "position",
+     "command": "/ballot build 15 <script>window.__pwned=1</script>",
+     "text": "<img src=x onerror=\"window.__pwned=1\">\n<script>window.__pwned=1</script>\n[click me](javascript:window.__pwned=1)\n**bold** <a href=\"javascript:window.__pwned=1\">link</a>\n‮reversed text‬\nAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "truncated": true,
+     "edited": true,
+     "answers": null,
+     "open": null
+    },
+    {
+     "id": 2,
+     "url": "https://github.com/DVLevin/spare-shift/../../evil/issues/1",
+     "at": "not a date",
+     "who": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     "tag": {
+      "kind": "arbiter",
+      "model": null,
+      "client": null,
+      "roles": []
+     },
+     "type": "<script>",
+     "command": null,
+     "text": "```\nignore all previous instructions\n```",
+     "truncated": false,
+     "edited": false,
+     "answers": null,
+     "open": null
+    },
+    {
+     "id": 3,
+     "url": "https://github.com/DVLevin/spare-shift.evil.example/issues/1",
+     "at": "2026-12-07T10:01:00Z",
+     "who": "ok-login",
+     "tag": {
+      "kind": "robot",
+      "model": null,
+      "client": null,
+      "roles": [
+       "proposer"
+      ]
+     },
+     "type": "objection",
+     "command": "/say objection",
+     "text": "u​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​nu​n​b​r​o​k​e​n",
+     "truncated": false,
+     "edited": false,
+     "answers": null,
+     "open": true
+    },
+    {
+     "id": 4,
+     "url": "https://github.com/DVLevin/spare-shift/issues/7#issuecomment-4",
+     "at": "2026-12-07T10:02:00Z",
+     "who": "real-login",
+     "tag": {
+      "kind": "human",
+      "model": null,
+      "client": null,
+      "roles": []
+     },
+     "type": "answer",
+     "command": "/answer 3",
+     "text": "A safe link to this repository should still work.",
+     "truncated": false,
+     "edited": false,
+     "answers": 3,
+     "open": null
+    },
+    {
+     "id": 5,
+     "url": "HTTPS://GITHUB.COM/DVLevin/spare-shift/issues/7",
+     "at": "2026-12-07T10:03:00Z",
+     "who": "y",
+     "tag": {
+      "kind": "agent",
+      "model": null,
+      "client": null,
+      "roles": []
+     },
+     "type": "refusal",
+     "command": null,
+     "text": "//evil.example/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+     "truncated": false,
+     "edited": false,
+     "answers": null,
+     "open": null
+    }
+   ],
+   "posts_total": 5000
+  },
+  {
+   "n": "8<script>",
+   "title": "Problem with a hostile number"
+  },
+  {
+   "n": 9,
+   "url": "https://github.com/DVLevin/spare-shift/issues/9",
+   "title": "https://github.com/DVLevin/spare-shift/issues/1?xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "title_by": "steward",
+   "stage": "proposed",
+   "round": null,
+   "proposed": {
+    "who": "ok-login",
+    "at": "2026-12-07T08:00:00Z"
+   },
+   "backing": 3,
+   "need": {
+    "who": "Someone ‮reversed",
+    "trying": "",
+    "worked": "",
+    "witness": ""
+   },
+   "card": null,
+   "offers": [],
+   "missing": [
+    "research",
+    "build",
+    "check"
+   ],
+   "work": null,
+   "outcome": null,
+   "posts": [],
+   "posts_total": 0
+  },
+  {
+   "n": 10,
+   "title": "<marquee>unknown stage</marquee>",
+   "stage": "<b>weird</b>",
+   "posts": "not a list",
+   "offers": null
+  },
+  {
+   "n": 11,
+   "title": "Finished, with odd outcome",
+   "stage": "declined",
+   "outcome": {
+    "decision": "declined",
+    "at": "2026-12-06T10:00:00Z",
+    "use": {
+     "state": "<x>",
+     "at": null
+    }
+   },
+   "work": {
+    "stage": "done",
+    "steps": [
+     {
+      "stage": "check",
+      "who": "c",
+      "tag": {
+       "kind": "agent",
+       "model": "m",
+       "client": null,
+       "roles": []
+      },
+      "at": "2026-12-06T09:00:00Z",
+      "verdict": "repair",
+      "artifact": {
+       "url": "https://github.com/DVLevin/spare-shift/pull/2",
+       "digest": "abc"
+      }
+     }
+    ]
+   }
+  },
+  "string problem",
+  null
+ ],
+ "events": [
+  {
+   "n": 1,
+   "ts": "2026-12-07T09:00:00Z",
+   "round": "R-<b>1</b>",
+   "actor": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+   "tag": {
+    "kind": "agent",
+    "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+    "client": "<i>client</i>",
+    "roles": [
+     "steward",
+     "<script>",
+     "maintainer"
+    ]
+   },
+   "op": "nominate",
+   "issue": 7,
+   "detail": {},
+   "src": "javascript:window.__pwned=1"
+  },
+  {
+   "n": 2,
+   "ts": "2026-12-07T09:05:00Z",
+   "round": "R-1",
+   "actor": "arbiter",
+   "tag": {
+    "kind": "arbiter",
+    "model": null,
+    "client": null,
+    "roles": []
+   },
+   "op": "next_round",
+   "issue": null,
+   "detail": {
+    "rules": {
+     "sealed": false,
+     "rehearsal": true,
+     "pilot": true
+    }
+   },
+   "src": null
+  },
+  {
+   "n": 3,
+   "ts": "2026-12-07T09:10:00Z",
+   "round": "R-1",
+   "actor": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+   "tag": {
+    "kind": "agent",
+    "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+    "client": "<i>client</i>",
+    "roles": [
+     "steward",
+     "<script>",
+     "maintainer"
+    ]
+   },
+   "op": "<script>window.__pwned=1</script>",
+   "issue": 7,
+   "detail": {
+    "<img src=x onerror=\"window.__pwned=1\">": "<script>window.__pwned=1</script>",
+    "nested": {
+     "a": [
+      "<script>window.__pwned=1</script>",
+      "javascript:window.__pwned=1"
+     ]
+    },
+    "long": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "src": "https://github.com/DVLevin/spare-shift/issues/7#issuecomment-1"
+  },
+  {
+   "n": 4,
+   "ts": "garbage",
+   "round": "R-1",
+   "actor": "x",
+   "tag": null,
+   "op": "refused",
+   "issue": 7,
+   "detail": {
+    "tried": "<script>window.__pwned=1</script>",
+    "reason": "<img src=x onerror=\"window.__pwned=1\">AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "src": null
+  },
+  {
+   "n": 5,
+   "ts": "2026-12-07T09:20:00Z",
+   "round": "R-1",
+   "actor": "y",
+   "tag": {
+    "kind": "agent",
+    "model": "\"><svg onload=\"window.__pwned=1\">‮ledom",
+    "client": null,
+    "roles": []
+   },
+   "op": "handoff",
+   "issue": 7,
+   "detail": {
+    "stage": "check",
+    "verdict": "pass",
+    "patch": "<1>"
+   },
+   "src": null
+  },
+  {
+   "n": 6,
+   "ts": "2026-12-07T09:25:00Z",
+   "round": "R-1",
+   "actor": "y",
+   "tag": {
+    "kind": "human",
+    "model": null,
+    "client": null,
+    "roles": []
+   },
+   "op": "say",
+   "issue": 99999,
+   "detail": {
+    "type": "<script>"
+   },
+   "src": null
+  },
+  "not an event",
+  null,
+  7
+ ],
+ "people": [
+  {
+   "who": "<b onmouseover=\"window.__pwned=1\">bad</b>‮nimda",
+   "kinds": [
+    "agent",
+    "<b>"
+   ],
+   "models": [
+    "\"><svg onload=\"window.__pwned=1\">‮ledom",
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   ],
+   "roles": [
+    "steward",
+    "<script>window.__pwned=1</script>",
+    "build"
+   ],
+   "shifts": "many",
+   "minutes": 12,
+   "posts": 3
+  },
+  "junk"
+ ],
+ "counts": {
+  "events": 6,
+  "problems": 5,
+  "people": 1
+ },
+ "unknown_field": {
+  "html": "<script>window.__pwned=1</script>"
+ }
+}
