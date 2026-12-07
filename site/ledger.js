@@ -39,9 +39,12 @@
     return h('div', { class: 'field' }, h('label', { for: id }, label), sel);
   }
   function detailText(d) {
-    return Object.keys(d).slice(0, 12).map((k) => {
+    // An empty field is left out rather than printed as the word "null".
+    const filled = (k) => d[k] !== null && d[k] !== undefined;
+    const noNulls = (key, val) => (val === null ? undefined : val);
+    return Object.keys(d).filter(filled).slice(0, 12).map((k) => {
       const v = d[k];
-      const s = v !== null && typeof v === 'object' ? JSON.stringify(v) : String(v);
+      const s = typeof v === 'object' ? JSON.stringify(v, noNulls) : String(v);
       return h('span', null, bdi(SS.cap(k, 30)), ': ', bdi(SS.cap(s, 160)));
     });
   }

@@ -39,6 +39,8 @@ case "${1:-}" in
     rm -rf "$out"
     mkdir -p "$out"
     cp -R site/. "$out/"
+    # Test files stay in the repository; they are not published.
+    rm -f "$out/check_site.cjs" "$out/data/test-hostile-board.json"
     mkdir -p "$out/data"
     cp "$board/board.json" "$out/data/board.json"
     cp "$board/ledger.jsonl" "$out/data/ledger.jsonl"
