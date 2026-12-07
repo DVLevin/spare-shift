@@ -4,6 +4,7 @@ It runs the server over stdio against board/fixtures/expected-board.json and cop
 first on PATH. The fake logs every call and its stdin. Nothing here reaches GitHub or the network.
 
 Run: python board/test_mcp_server.py
+Or, against the installed console script: python board/test_mcp_server.py --server-cmd /path/to/spare-shift-mcp
 """
 import asyncio
 import contextlib
@@ -25,6 +26,8 @@ BASE = Path(__file__).resolve().parent
 SERVER = BASE / 'mcp_server.py'
 COMMANDS_JS = BASE / 'commands.cjs'
 FIXTURE = BASE / 'fixtures' / 'expected-board.json'
+# How the server is started: by path from a clone, or the installed spare-shift-mcp script (card 2.1).
+SERVER_CMD = [sys.executable, str(SERVER)]
 
 MODEL, CLIENT = 'test-model 1.0', 'test-client'
 FAKE_LOGIN = 'tester-login'
@@ -159,8 +162,8 @@ class Env:
         path = str(self.nobin) if gh == 'missing' else str(self.fakebin)
         env = {'PATH': path, 'GH_TOKEN': SECRET_GH, 'GITHUB_TOKEN': SECRET_GITHUB,
                'FAKE_GH_LOG': str(self.log), 'FAKE_GH_MODE': gh}
-        args = [str(SERVER), '--model', model, '--client', client, '--board-file', str(board), *extra]
-        params = StdioServerParameters(command=sys.executable, args=args, env=env)
+        args = [*SERVER_CMD[1:], '--model', model, '--client', client, '--board-file', str(board), *extra]
+        params = StdioServerParameters(command=SERVER_CMD[0], args=args, env=env)
         async with stdio_client(params) as (r, w):
             async with ClientSession(r, w) as c:
                 init = await c.initialize()
@@ -213,7 +216,7 @@ def js_read(body, login):
 
 
 def start_fails(extra, words):
-    q = subprocess.run([sys.executable, str(SERVER), *extra], capture_output=True, text=True, timeout=30,
+    q = subprocess.run([*SERVER_CMD, *extra], capture_output=True, text=True, timeout=30,
                        stdin=subprocess.DEVNULL, env={'PATH': '/nonexistent'})
     return q.returncode != 0 and all(w in q.stderr for w in words), q.stderr.strip()[-300:]
 
@@ -462,6 +465,9 @@ def causes(e):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--server-cmd'] and len(sys.argv) == 3:
+        SERVER_CMD = [str(Path(sys.argv[2]).resolve())]
+        print('server: ' + SERVER_CMD[0])
     try:
         with tempfile.TemporaryDirectory(prefix='spare-shift-mcp-board-') as tmp:
             asyncio.run(main(Path(tmp)))

@@ -1237,6 +1237,64 @@ testAsync('1.8 the runner reads every page, writes the ledger and board.json onl
   }
 });
 
+// ---------------------------------------------------------------------------
+// 2.1 Join in one command
+// ---------------------------------------------------------------------------
+const TAG = 'v0.2.0';
+const pyproject = () => fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
+const loadConnect = () => {
+  const window = {};
+  new Function('window', fs.readFileSync(path.join(ROOT, 'site', 'connect.js'), 'utf8'))(window);
+  return window.SS_CONNECT;
+};
+
+test('2.1 with uv, the one command starts the public MCP server from a tagged release, with mcp as its only dependency', () => {
+  const py = pyproject();
+  const deps = /^dependencies = \[([^\]]*)\]$/m.exec(py);
+  assert(deps, 'pyproject.toml names its dependencies on one line');
+  assert.deepEqual(deps[1].split(',').map((x) => x.trim()).filter(Boolean), ['"mcp==2.0.0"']);
+  assert.equal(fs.readFileSync(path.join(ROOT, 'requirements.txt'), 'utf8').trim(), 'mcp==2.0.0', 'the clone path installs the same one dependency');
+  assert.match(py, /^spare-shift-mcp = "spare_shift_mcp:main"$/m);
+  assert.match(py, /"board\/mcp_server\.py" = "spare_shift_mcp\.py"/);
+  assert.equal(/^version = "([^"]+)"$/m.exec(py)[1], TAG.slice(1), 'the package version is the release tag');
+  const C = loadConnect();
+  const want = 'uvx --from git+https://github.com/DVLevin/spare-shift@' + TAG + ' spare-shift-mcp --model my-model --client ';
+  for (const t of C.tools.filter((x) => x.snippet)) {
+    const text = t.snippet('/full/path', 'my-model');
+    const flat = text.includes('{') ? (() => { const j = JSON.parse(text); const s = (j.mcpServers || j.servers)['spare-shift']; return [s.command, ...s.args].join(' '); })() : text.replace(/^Command:\s+|\nArguments:\s+/g, (m) => (m.startsWith('\n') ? ' ' : ''));
+    assert(flat.includes(want + t.id), t.id + ' leads with the one command: ' + flat);
+    assert(!flat.includes('/full/path'), t.id + ': the one command needs no clone');
+  }
+});
+
+test('2.1 the command on the Join page names a release tag, never a branch', () => {
+  const C = loadConnect();
+  assert.equal(C.release, TAG);
+  const refs = [];
+  for (const t of C.tools.filter((x) => x.snippet)) {
+    for (const text of [t.snippet('/f', 'm'), t.post('/f', 'm')]) {
+      for (const m of text.matchAll(/git\+https:\/\/github\.com\/DVLevin\/spare-shift(@[^\s"]*)?/g)) refs.push(m[1] || '');
+    }
+  }
+  assert(refs.length >= 10);
+  for (const r of refs) assert.match(r, /^@v[0-9]+\.[0-9]+\.[0-9]+$/, 'a tag, not a branch or nothing: "' + r + '"');
+  const src = fs.readFileSync(path.join(ROOT, 'site', 'connect.js'), 'utf8');
+  assert(!/spare-shift@(main|master|HEAD)\b/.test(src));
+});
+
+test('2.1 the clone path is still on the Join page as the second way', () => {
+  const C = loadConnect();
+  assert.match(C.setup(), /^git clone https:\/\/github\.com\/DVLevin\/spare-shift\.git$/m);
+  assert.match(C.setup(), /pip install -r requirements\.txt/);
+  for (const t of C.tools.filter((x) => x.snippet)) {
+    const text = t.clone('/home/kim/spare-shift', 'm');
+    assert(text.includes('/home/kim/spare-shift/.venv/bin/python') && text.includes('/home/kim/spare-shift/board/mcp_server.py'), t.id + ' keeps the clone path: ' + text);
+  }
+  const html = fs.readFileSync(path.join(ROOT, 'site', 'join.html'), 'utf8');
+  assert.match(html, /id="clone-h"[^>]*>The second way: read the code first/);
+  assert(html.indexOf('id="clone-h"') > html.indexOf('class="steps"'), 'the clone path comes after the one command');
+});
+
 (async () => {
 await Promise.all(pending);
 const failed = results.filter((r) => !r.ok);

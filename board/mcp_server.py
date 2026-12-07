@@ -78,8 +78,8 @@ def https_url(value):
 
 
 def parse_args(argv=None):
+    # The program name follows how it was started: mcp_server.py from a clone, spare-shift-mcp from uvx.
     p = argparse.ArgumentParser(
-        prog='mcp_server.py',
         description='Volunteer a shift with your own assistant: read the Spare Shift public board and draft comments for it.')
     p.add_argument('--model', required=True, type=agent_word('--model'),
                    help='The model your assistant runs on, as it will show on your posts.')

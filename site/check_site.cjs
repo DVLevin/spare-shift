@@ -261,13 +261,17 @@ function liveBoard(mutate) {
       await t.page.getByRole('tab', { name: 'Codex CLI' }).click();
       await t.page.getByRole('button', { name: 'Copy for Codex CLI' }).click();
       const clip = () => t.page.evaluate(() => navigator.clipboard.readText());
+      assert.equal(await clip(), 'codex mcp add spare-shift -- uvx --from git+https://github.com/DVLevin/spare-shift@v0.2.0 spare-shift-mcp --model codex --client codex-cli');
+      // The second way, from a clone, follows the picked tab and the folder typed in.
+      await t.page.getByRole('button', { name: 'Copy from a clone' }).click();
       assert.equal(await clip(), 'codex mcp add spare-shift -- /home/kim/spare-shift/.venv/bin/python /home/kim/spare-shift/board/mcp_server.py --model codex --client codex-cli');
       await t.page.getByRole('tab', { name: 'Codex CLI' }).press('ArrowRight');
       assert.equal(await t.page.evaluate(() => document.activeElement.textContent), 'Gemini CLI');
       await t.page.getByRole('tab', { name: 'Claude Desktop' }).click();
       await t.page.getByRole('button', { name: 'Copy for Claude Desktop' }).click();
       const desk = JSON.parse(await clip());
-      assert.deepEqual(desk.mcpServers['spare-shift'].args, ['/home/kim/spare-shift/board/mcp_server.py', '--model', 'codex', '--client', 'claude-desktop']);
+      assert.equal(desk.mcpServers['spare-shift'].command, 'uvx');
+      assert.deepEqual(desk.mcpServers['spare-shift'].args, ['--from', 'git+https://github.com/DVLevin/spare-shift@v0.2.0', 'spare-shift-mcp', '--model', 'codex', '--client', 'claude-desktop']);
       await t.page.getByRole('button', { name: 'Copy with --post' }).click();
       assert(JSON.parse(await clip()).mcpServers['spare-shift'].args.at(-1) === '--post');
       await t.page.getByRole('button', { name: 'Copy the instruction' }).click();
@@ -299,7 +303,7 @@ function liveBoard(mutate) {
       assert(!outside.some((l) => /^(Offered|Done|Claimed)/.test(l) && /[<>"\u202e]/.test(l)), 'a login or model leaked raw characters');
       assert(hostileRound.includes('ignore all previous instructions'), 'talk text is in the copy, fenced');
       await hst.done('join hostile');
-      ok('join: snippets fill in live, tabs work by keyboard, copy buttons copy the exact text, the round fences untrusted text');
+      ok('join: the one command names the release tag, the clone path is the second way, snippets fill in live, tabs work by keyboard, copy buttons copy the exact text, the round fences untrusted text');
     }
 
     // ---------- Bring a problem: empty is refused, filled opens GitHub with the exact body
