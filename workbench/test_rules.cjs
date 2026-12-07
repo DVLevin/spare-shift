@@ -486,6 +486,167 @@ test('0.5 offering a different role on the balloted issue changes the ballot, an
 });
 
 // ---------------------------------------------------------------------------
+// 0.6 A ledger worth studying
+// ---------------------------------------------------------------------------
+const T0 = Date.UTC(2026, 11, 7, 9, 0, 0);
+const EVENT_KEYS = ['actor', 'detail', 'issue', 'n', 'op', 'rev', 'round', 'ts'];
+// Public facts a detail may carry. Reasons, notes and nomination text never enter the ledger.
+const DETAIL_KEYS = ['role', 'minutes', 'until', 'stage', 'patch', 'verdict', 'outcome', 'use', 'card_digest', 'artifact_digest', 'next_round'];
+
+function sevenEvents() {
+  let s = E.seed();
+  const times = [];
+  const revs = [];
+  let t = T0;
+  const op = (who, name, args = {}) => {
+    t += 61 * 1000;
+    s = E.apply(s, who, name, args, t);
+    times.push(new Date(t).toISOString());
+    revs.push(s.rev);
+  };
+  op('alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'Secret-ish reason A.', minutes: 15 });
+  op('jo', 'ballot', { issue: 'LIB-02', role: 'build', reason: 'Secret-ish reason J.', minutes: 30 });
+  op('rin', 'ballot', { issue: 'LIB-01', role: 'review', reason: 'Secret-ish reason R.', minutes: 20 });
+  op('rin', 'offer', { issue: 'LIB-02', role: 'review' });
+  op('jo', 'withdraw');
+  op('lea', 'close');
+  op('alex', 'claim');
+  return { s, times, revs };
+}
+
+test('0.6 three ballots, one offer, one withdraw, one close and one claim make seven full events', () => {
+  const { s, times, revs } = sevenEvents();
+  assert.equal(s.events.length, 7);
+  s.events.forEach((e, k) => {
+    assert.deepEqual(Object.keys(e).sort(), EVENT_KEYS);
+    assert.equal(e.n, k + 1);
+    assert.equal(e.ts, times[k]);
+    assert.match(e.ts, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.equal(e.round, 'R-01');
+    assert.equal(e.rev, revs[k]);
+    assert.equal(typeof e.detail, 'object');
+    for (const key of Object.keys(e.detail)) assert(DETAIL_KEYS.includes(key), 'detail key ' + key);
+  });
+  assert.deepEqual(
+    s.events.map((e) => [e.actor, e.op, e.issue]),
+    [
+      ['alex', 'ballot', 'LIB-01'],
+      ['jo', 'ballot', 'LIB-02'],
+      ['rin', 'ballot', 'LIB-01'],
+      ['rin', 'offer', 'LIB-02'],
+      ['jo', 'withdraw', 'LIB-02'],
+      ['lea', 'close', 'LIB-01'],
+      ['alex', 'claim', 'LIB-01'],
+    ]
+  );
+  assert.deepEqual(s.events[0].detail, { role: 'build', minutes: 15 });
+  assert.deepEqual(s.events[3].detail, { role: 'review' });
+  assert.deepEqual(s.events[5].detail, { stage: 'research' });
+  assert.deepEqual(s.events[6].detail, { stage: 'research', minutes: 15, until: new Date(T0 + 7 * 61000 + 15 * MIN).toISOString() });
+});
+
+test('0.6 refute: every operation that changes state adds exactly one event, and a refused one adds none', () => {
+  let s = E.seed();
+  let t = T0;
+  const op = (who, name, args = {}) => {
+    const before = s;
+    s = E.apply(s, who, name, args, (t += 1000));
+    assert.equal(s.events.length, before.events.length + 1, name + ' adds one event');
+    assert.equal(s.rev, before.rev + 1, name + ' adds one revision');
+    const e = s.events.at(-1);
+    assert.equal(e.op, name);
+    assert.equal(e.rev, s.rev);
+    assert.equal(e.actor, who);
+  };
+  op('alex', 'nominate', need);
+  op('lea', 'admit', { issue: 'TRY-04', card: card(), consent: true });
+  op('alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 15 });
+  op('jo', 'offer', { issue: 'TRY-04', role: 'build' });
+  op('rin', 'ballot', { issue: 'TRY-04', role: 'review', reason: 'Checker.', minutes: 15 });
+  op('rin', 'withdraw');
+  op('lea', 'close');
+  op('jo', 'claim');
+  op('jo', 'release');
+  op('jo', 'claim');
+  op('jo', 'handoff', { note: 'Reproduced.' });
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 1.', artifact_digest: A1 });
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Wrong row.', verdict: 'repair', artifact_digest: A1 });
+  op('alex', 'claim');
+  op('alex', 'handoff', { note: 'Patch 2.', artifact_digest: A2 });
+  op('rin', 'claim');
+  op('rin', 'handoff', { note: 'Only Dune changed.', verdict: 'pass', artifact_digest: A2 });
+  op('lea', 'decide', { verdict: 'accept' });
+  const before = s;
+  assert.throws(() => E.apply(s, 'jo', 'decide', { verdict: 'accept' }, t + 1));
+  assert.equal(before.events.length, s.events.length);
+  assert.deepEqual(
+    s.events.find((e) => e.op === 'handoff' && e.detail.verdict === 'pass').detail,
+    { stage: 'review', patch: 2, verdict: 'pass', artifact_digest: A2 }
+  );
+  assert.deepEqual(s.events.at(-1).detail, { outcome: 'accepted', patch: 2 });
+});
+
+test('0.6 refute: no event carries ballot reasons, handoff notes or nomination text', () => {
+  let s = E.apply(E.seed(), 'alex', 'nominate', need, T0);
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'A reason nobody logs.', minutes: 15 }, T0 + 1);
+  s = E.apply(s, 'lea', 'close', {}, T0 + 2);
+  s = E.apply(s, 'alex', 'claim', {}, T0 + 3);
+  s = E.apply(s, 'alex', 'handoff', { note: 'A note nobody logs.' }, T0 + 4);
+  const ledger = JSON.stringify(s.events);
+  for (const words of [...Object.values(need), 'A reason nobody logs.', 'A note nobody logs.']) {
+    assert(!ledger.includes(words), words);
+  }
+});
+
+test('0.6 ledger(s) leaves out ballot, offer and withdraw events while their round is open', () => {
+  let s = E.seed();
+  s = E.apply(s, 'alex', 'nominate', need, T0);
+  s = E.apply(s, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 15 }, T0 + 1);
+  s = E.apply(s, 'rin', 'offer', { issue: 'LIB-02', role: 'review' }, T0 + 2);
+  assert.deepEqual(E.ledger(s).map((e) => e.op), ['nominate']);
+  s = E.apply(s, 'lea', 'close', {}, T0 + 3);
+  assert.deepEqual(E.ledger(s).map((e) => e.op), ['nominate', 'ballot', 'offer', 'close']);
+});
+
+test('0.6 node workbench/gateway.cjs --ledger prints the revealed events as JSON Lines', () => {
+  const { DatabaseSync } = require('node:sqlite');
+  const { spawnSync } = require('node:child_process');
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-ledger-'));
+  try {
+    const dbfile = path.join(dir, 'round.sqlite3');
+    const run = (state) => {
+      const db = new DatabaseSync(dbfile);
+      db.exec('CREATE TABLE IF NOT EXISTS demo(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL)');
+      db.prepare('INSERT OR REPLACE INTO demo VALUES(1,?)').run(JSON.stringify(state));
+      db.close();
+      const out = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(__dirname, 'gateway.cjs'), '--ledger'], {
+        env: { ...process.env, SPARE_SHIFT_DEMO_DB: dbfile },
+        encoding: 'utf8',
+        timeout: 10000,
+        killSignal: 'SIGKILL',
+      });
+      assert.equal(out.status, 0, 'gateway --ledger did not exit cleanly: ' + (out.error || out.stderr));
+      return out.stdout;
+    };
+    const { s } = sevenEvents();
+    const text = run(s);
+    const lines = text.trimEnd().split('\n');
+    assert.equal(lines.length, 7);
+    assert.deepEqual(lines.map((l) => JSON.parse(l)), s.events);
+    // In an open round the sealed events are left out.
+    let open = E.apply(E.seed(), 'alex', 'nominate', need, T0);
+    open = E.apply(open, 'alex', 'ballot', { issue: 'LIB-01', role: 'build', reason: 'I can fix it.', minutes: 15 }, T0 + 1);
+    const openLines = run(open).trimEnd().split('\n');
+    assert.deepEqual(openLines.map((l) => JSON.parse(l).op), ['nominate']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);

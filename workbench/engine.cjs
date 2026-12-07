@@ -375,6 +375,11 @@
   const sealedFrom = (s, e, viewer) =>
     s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op) && e.actor !== viewer;
 
+  // The revealed ledger: every event except ballots, offers and withdrawals of a round that is still open.
+  function ledger(s) {
+    return copy(s.events.filter((e) => !(s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op))));
+  }
+
   function counts(s) {
     const c = {};
     Object.values(s.ballots).forEach((b) => (c[b.issue] = (c[b.issue] || 0) + 1));
@@ -414,11 +419,23 @@
 
   function apply(s, actor, op, args = {}, now = Date.now()) {
     check(Object.hasOwn(team, actor), 'Unknown demo operator.');
+    check(Number.isFinite(now), 'The engine clock must be a number of milliseconds.');
     const v = copy(s);
     const i = v.issues.find((i) => i.id === args.issue);
     const w = v.work;
 
-    const log = (msg) => v.events.push({ n: v.events.length + 1, round: v.round, actor, op, action: msg });
+    // One event per operation that changes the board: public facts only, stamped by the engine clock.
+    const log = (issue, detail = {}) =>
+      v.events.push({
+        n: v.events.length + 1,
+        ts: new Date(now).toISOString(),
+        round: v.round,
+        rev: s.rev + 1,
+        actor,
+        op,
+        issue: issue || null,
+        detail,
+      });
     const open = () => check(v.phase === 'open', 'This round has already closed.');
     const volunteer = () => check(actor !== 'lea', 'Switch to a volunteer to offer a shift.');
     const acceptedIssue = () => check(i && i.status === 'open', 'A maintainer must admit this issue first.');
@@ -456,7 +473,7 @@
         card: null,
         need: words,
       });
-      log('Nominated ' + id + ' to intake.');
+      log(id);
     } else if (op === 'admit') {
       // The steward turns the need into a card. The board checks it and freezes it with a digest.
       open();
@@ -470,7 +487,7 @@
       else if (!i.title) i.title = i.card.claim;
       i.status = 'open';
       i.admitted = Math.max(...v.issues.map((p) => p.admitted || 0)) + 1;
-      log('Admitted ' + i.id + ' with a frozen card.');
+      log(i.id, { card_digest: i.card.digest });
     } else if (op === 'ballot') {
       open();
       volunteer();
@@ -489,7 +506,7 @@
       }
       v.ballots[actor] = { issue: i.id, role: args.role, reason: why, minutes };
       i.roles[actor] = args.role;
-      log('Cast a ballot.');
+      log(i.id, { role: args.role, minutes });
     } else if (op === 'offer') {
       open();
       volunteer();
@@ -499,7 +516,7 @@
       // An offer on the issue of one's own ballot changes the ballot's role too, so the two never disagree.
       const mine = v.ballots[actor];
       if (mine && mine.issue === i.id) mine.role = args.role;
-      log('Offered a role.');
+      log(i.id, { role: args.role });
     } else if (op === 'withdraw') {
       open();
       volunteer();
@@ -508,7 +525,7 @@
       delete v.ballots[actor];
       const old = v.issues.find((q) => q.id === b.issue);
       if (old) delete old.roles[actor];
-      log('Withdrew a ballot.');
+      log(b.issue);
     } else if (op === 'close') {
       open();
       check(actor === 'lea', 'Only the demo maintainer can close this round.');
@@ -532,7 +549,7 @@
         use: 'Unknown',
         evidence: [],
       };
-      log('Closed the round; ' + win.id + ' selected.');
+      log(win.id, { stage: v.work.stage });
     } else if (op === 'claim') {
       volunteer();
       active();
@@ -548,12 +565,12 @@
         check(Number.isInteger(minutes) && minutes >= 5 && minutes <= 60, 'Choose a lease between 5 and 60 minutes.');
       }
       w.claim = { actor, until: now + minutes * 60 * 1000, minutes };
-      log('Claimed ' + titles[w.stage].toLowerCase() + ' for ' + w.issue + '.');
+      log(w.issue, { stage: w.stage, minutes, until: new Date(w.claim.until).toISOString() });
     } else if (op === 'release') {
       active();
       check(w.claim && w.claim.actor === actor, 'Only the current claimant can release this job.');
       w.claim = null;
-      log('Released the claim; evidence stays with the job.');
+      log(w.issue, { stage: w.stage });
     } else if (op === 'handoff') {
       active();
       check(w.claim && w.claim.actor === actor, 'Claim this stage first; expired claims must be renewed.');
@@ -596,7 +613,11 @@
       }
       w.evidence.push({ stage: old, actor, note: evidence, patch: w.patch, artifact_digest: artifact });
       w.claim = null;
-      log('Handed off ' + titles[old].toLowerCase() + '.');
+      const detail = { stage: old };
+      if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
+      if (old === 'review') detail.verdict = args.verdict;
+      if (w.stage === 'parked') detail.outcome = 'parked';
+      log(w.issue, detail);
     } else if (op === 'decide') {
       active();
       check(
@@ -606,12 +627,12 @@
       check(['accept', 'decline'].includes(args.verdict), 'Choose accept or decline.');
       w.stage = args.verdict === 'accept' ? 'accepted' : 'declined';
       w.use = 'Unknown';
-      log(titles[w.stage] + '. Downstream use is unknown.');
+      log(w.issue, { outcome: w.stage, patch: w.patch });
     } else throw new Error('Unsupported operation.');
 
     v.rev++;
     return v;
   }
 
-  return { SCHEMA, team, titles, articles, seed, view, apply, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, team, titles, articles, seed, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });
