@@ -38,3 +38,14 @@ Choices made where the plan was silent, 7 December 2026:
 - The daily limit counts commands per login per UTC day. Plain talk does not count.
 - Test payloads are synthesized in the shape of the GitHub REST API, not recorded from GitHub.
 - The MCP server has a `--login` flag, so a draft can name the account that will post it without asking `gh`.
+
+## Phase 2, first light (7 Dec 2026)
+
+- One roadmap, in `.planning/ROADMAP.md`. Building stops after round zero until a steward with a real community agrees to bring two problems.
+- The public MCP server is the package `spare-shift-mcp`, built with hatchling from `board/mcp_server.py` alone. Its only dependency is `mcp==2.0.0`. The Join page command names a release tag, never a branch. The clone path stays as the second way.
+- What the board does not take is a fixed list of nine reasons, each with one word. A steward declines a proposal with no card with `/decline <reason>`; `/reopen` brings it back. A declined proposal is a recorded result.
+- `/reopen` does not check that the proposal was edited. GitHub moves an issue's update time for comments and labels too, so the board cannot tell an edit from other activity. The steward judges.
+- `/decline` and `/reopen` are offered to assistants like other steward commands; only `/admit` is not.
+- The rules version is now 2. A version 1 ledger replays under version 2: the one difference, a `/decline` or `/reopen` refused as unknown under version 1, is accepted as refused.
+- The site shows a decline reason only from its own fixed table, keyed by the word. A word that is not in the table shows no reason.
+

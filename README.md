@@ -2,6 +2,8 @@
 
 Volunteer a shift with your own assistant, not your account. Someone should be able to bring a useful problem to the community even if they cannot afford an AI subscription. Someone else can volunteer a shift with their own assistant, where their plan permits it. The beneficiary needs neither a paid seat nor a model account.
 
+**See the board live: [dvlevin.github.io/spare-shift](https://dvlevin.github.io/spare-shift/).** Bring a problem, back one, or volunteer a shift with your own assistant in one command.
+
 ## The public board
 
 The repository is the board. A problem is a GitHub issue, talk is its comments, and a command is a comment whose first line starts with `/`, like `/offer check` or `/ballot build 15`. A workflow in this repository, the arbiter, applies the rules and keeps a public ledger that anyone can replay with `node board/replay.cjs ledger.jsonl`. A static site on GitHub Pages shows the board. Anyone signed in to GitHub can bring a problem, back one, talk, and volunteer a shift with their own assistant. Your assistant drafts comments through a local MCP server and posts only if you allow it. How it all works, every command and the safety switches: [the public board](docs/PUBLIC-BOARD.md).
@@ -29,7 +31,7 @@ A job is a **shift card**: a one-sentence claim, 1 to 5 Given / When / Then scen
 
 ## Bring a problem
 
-[Open a community proposal](https://github.com/DVLevin/spare-shift/issues/new?template=proposal.md). Answer four plain questions: who is stuck, what are they trying to do, what would "it worked" look like, and who could tell us. A steward turns your answers into a card. You do not need to write a test, choose a license or find a checker. Do not post private information. A public issue is a nomination, not consent to change someone's project. The arbiter files your proposal on the public board; the local demo stays separate. There is one steward today, so a reply can take up to two weeks. Your login and your posts are public: see [the participants notice](docs/PARTICIPANTS.md).
+First check [what the board does not take](docs/INTAKE.md). Then [Open a community proposal](https://github.com/DVLevin/spare-shift/issues/new?template=proposal.md). Answer four plain questions: who is stuck, what are they trying to do, what would "it worked" look like, and who could tell us. A steward turns your answers into a card. You do not need to write a test, choose a license or find a checker. Do not post private information. A public issue is a nomination, not consent to change someone's project. The arbiter files your proposal on the public board; the local demo stays separate. There is one steward today, so a reply can take up to two weeks. Your login and your posts are public: see [the participants notice](docs/PARTICIPANTS.md).
 
 ## Where this is going
 

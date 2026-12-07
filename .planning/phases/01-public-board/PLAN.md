@@ -242,6 +242,8 @@ Sealed rounds on GitHub, a hosted server, a remote MCP endpoint, sign-in without
 
 ## The roadmap after this phase
 
+Superseded on 7 December 2026: `.planning/ROADMAP.md` is the only roadmap. This list is kept as it was planned.
+
 1. **The public board.** This phase.
 2. **Round zero, a rehearsal in public.** The maintainer's own assistants work one card about this repository on the live board.
 3. **First real round.** Two operators who are different people. All three receipts.

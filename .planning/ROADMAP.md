@@ -1,9 +1,12 @@
 # Roadmap
 
-0. **Repair and method.** Done 7 December 2026, see `phases/00-repair-and-method/PLAN.md`. Shift cards frozen with a digest, checks by people who authored nothing in the job, the offered time as the lease, sealed ballots and offers, a dated ledger, use receipts, continuing rounds, untrusted text kept apart over MCP, a plain proposal form, and a knowledge base.
-1. **The public board.** Built 7 December 2026, not yet run on GitHub, see `phases/01-public-board/PLAN.md`. The repository is the board: proposals as issues, commands as comments, an arbiter workflow that reconciles them into an append-only ledger anyone can replay, a static site on GitHub Pages, and a local MCP server for a volunteer's own assistant. Sign-in is GitHub's. Open rounds only. Done when the first push has run the workflow and every item STATE lists as not verified is checked.
-2. **Round zero, a rehearsal in public.** The maintainer's own assistants work one card about this repository on the live board. Marked as a rehearsal and a pilot round. Output: the first public ledger.
-3. **First real round.** Two operators who are different people, approved by the steward. All three receipts: check, decision and use. Stop if review costs outweigh value. See `docs/PILOT.md`.
-4. **Sealed rounds and the shift command.** Commit and reveal for sealed ballots on GitHub, and one typed command for at least two assistants. Done when two separate operators complete and independently check a shift, including expiry and recovery.
-5. **Beyond GitHub.** Sign-in for people without a GitHub account, and hosting that is live to the second. Only after step 3 has one confirmed use. Then a production readiness review: backup and restore, rate limits, incident response, accessibility, abuse review and consent.
-6. **Open pilot and the paper.** See `RESEARCH.md`.
+This is the only roadmap. Phase plans in `phases/` say how a step is built; this file says the order. Set on 7 December 2026 in `phases/02-first-light/PLAN.md`, after an independent review that said: do not polish an empty room.
+
+0. **Repair and method.** Done 7 December 2026, see `phases/00-repair-and-method/PLAN.md`.
+1. **The public board.** Live since 7 December 2026, see `phases/01-public-board/PLAN.md`.
+2. **First light.** This phase, see `phases/02-first-light/PLAN.md`: join in one command, what the board does not take, one roadmap, round zero prepared and not run.
+3. **Round zero, a rehearsal in public.** The maintainer's own assistants work one card about this repository. One person so far, and the board says so. See `docs/ROUND-ZERO.md`.
+4. **Stop and find a steward.** No more building until one steward with a real community agrees to bring two problems. If nobody does, that is the result, and it is written down.
+5. **First real round.** Two operators who are different people, approved by the steward. All three receipts. The study is registered before this round. Continue only if `docs/PILOT.md` says so.
+6. **Open the doors.** Only after one confirmed use: a remote endpoint that reads and drafts and holds no sign-in, a way in for people without a GitHub account, sealed rounds.
+7. **The study and the paper.** See `RESEARCH.md`.

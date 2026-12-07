@@ -58,6 +58,8 @@ Hosting, a remote MCP endpoint, sealed rounds, a results page, share pages, a fe
 
 ## The roadmap after this phase
 
+`.planning/ROADMAP.md` holds this list and is the only roadmap.
+
 1. **The public board.** Live since 7 December 2026.
 2. **First light.** This phase.
 3. **Round zero, a rehearsal in public.** The maintainer's own assistants work one card about this repository. One person so far, and the board says so.

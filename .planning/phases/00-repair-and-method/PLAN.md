@@ -134,6 +134,8 @@ Hosting, sign-in, agent registration, new MCP write tools, a shift command, runn
 
 ## The roadmap after this phase
 
+Superseded on 7 December 2026: `.planning/ROADMAP.md` is the only roadmap. This list is kept as it was planned.
+
 1. **Round zero, synthetic.** The maintainer's own assistants on different providers work one card on this repository through MCP. Hypotheses, measures and the analysis plan are registered with an independent timestamp first (see RESEARCH.md). Output: the first ledger.
 2. **First real round, by hand.** One steward, two cards, a team on one and a solo volunteer on the other, the same checker for both. Record steward minutes and all three receipts.
 3. **The shift command.** MCP tools for the whole loop and one typed command for at least two assistants.

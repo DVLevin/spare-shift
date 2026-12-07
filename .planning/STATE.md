@@ -1,28 +1,23 @@
 # State
 
-7 December 2026, after Phase 1 (the public board) was built and before its first push to GitHub.
+7 December 2026, after Phase 2 (first light) was built locally and before it is pushed. The tag `v0.2.0` does not exist yet; the maintainer creates it when he pushes.
 
-**Exists:** the local reference board of Phase 0, unchanged for the demo. The public board on top of the same engine: commands read from GitHub comments (`board/commands.cjs`), a pure reconciler (`board/reconcile.cjs`), a thin runner that is the board's only network code (`board/arbiter.cjs`), the shell steps of the workflow (`board/steps.sh`), one workflow with two jobs, arbiter and deploy (`.github/workflows/arbiter.yml`), a replay tool (`board/replay.cjs`), safety switches in `board/config.json` and `board/blocked.json`, and a local MCP server for a volunteer's own assistant (`board/mcp_server.py`). The site (card 1.10) is built by a separate session on its own branch. Docs: `docs/PUBLIC-BOARD.md`, `docs/PARTICIPANTS.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`.
+**Exists:** the local reference board of Phase 0, unchanged for the demo. The public board of Phase 1, live on GitHub since the push of `a34757d`. Phase 2 on top: the public MCP server as the package `spare-shift-mcp` (`pyproject.toml`), started in one `uvx` command from a release tag, with the clone path as the second way; `/decline <reason>` and `/reopen` at intake, with the nine reasons in `docs/INTAKE.md` and on the Bring a problem page; rules version 2; one roadmap in `.planning/ROADMAP.md`; round zero prepared in `docs/ROUND-ZERO.md` and not run.
 
-**Verified on 7 December 2026, on Node 26 and Python 3.14:**
+**Verified on GitHub on 7 December 2026,** by the session that pushed `a34757d`: the `Arbiter` workflow ran on the push and passed; the `board` branch was created; Pages deployed from the workflow; the live site at https://dvlevin.github.io/spare-shift/ opened clean in a headless browser on eight views; the published board is empty, round R-01, open, rehearsal, pilot.
 
-- `npm test` passes: the 37 tests of Phase 0, unchanged, and 47 public board tests, one or more per scenario of cards 1.1 to 1.8 and 1.12 to 1.14.
-- `python board/test_mcp_server.py` passes, 40 tests, and `python workbench/test_mcp.py` passes, both with `mcp==2.0.0`. The MCP test uses a fake `gh` and reaches no network.
-- The arbiter ran on synthesized payloads from an empty board through a whole round and into the next, and `replay.cjs` agreed with it (`1.4 a whole round`).
-- The runner was tested against a fake GitHub API: every page read, writes only on change, replies and labels applied after the ledger, and a copy of the repository refused (`1.8 the runner reads every page`).
-- `steps.sh` created the `board` branch in a local bare repository, added to it on the next run, and assembled the Pages folder (`1.8 when the board branch does not exist`).
-- The workflow file was checked by test: no expression in a run line, `main` only, least permissions per job, one run at a time, only `actions/*` actions.
+**Verified locally for Phase 2, on 7 December 2026:**
 
-**NOT VERIFIED (needs the first push):**
+- `npm test` passes: 37 rule tests of Phase 0, unchanged, and 54 public board tests, one named test per scenario of cards 2.1 and 2.2 among them.
+- `python board/test_mcp_server.py` passes, 40 tests, by path and against the installed `spare-shift-mcp` script (`--server-cmd`). `python workbench/test_mcp.py` passes.
+- `site/check_site.cjs` passes, 14 groups, including the one command, the clone path and a problem declined at intake.
+- `uvx --from . spare-shift-mcp --help` works on an empty uv cache. The wheel holds one module, `spare_shift_mcp.py`; its only declared dependency is `mcp==2.0.0`.
 
-- The workflow running on GitHub at all, and the action versions it names resolving.
-- Pages set to deploy from GitHub Actions, and the `github-pages` environment.
-- The `board` branch created on GitHub by the first run.
-- Labels created, and replies posted, on real issues.
-- The 15 minute schedule firing.
+**Never yet run on GitHub:** a real proposal, a command, a reply, a label other than `proposal`, the 15 minute schedule under load, `--post` with a real `gh`, `/decline` and `/reopen`, and the `uvx` command from the tag `v0.2.0` (the tag does not exist until the push).
+
+**Still not verified after the first push:**
+
 - The arbiter and GitHub's rate limits under load.
-- `board/mcp_server.py --post` against a real `gh`.
-- The site live at the address in `board/config.json`, reading the real `board.json`.
 - Private vulnerability reporting turned on for the address in `SECURITY.md`.
 
 **Not verified or not built:**
@@ -36,4 +31,4 @@
 - The local demo: operators are not authenticated, the reset replaces the board without a ledger event, and a store from the old schema is replaced by a fresh seed.
 - `check_browser.cjs` is not part of `npm test`; it needs an installed Playwright.
 
-Next: the first push, then check every item above. Then roadmap step 2, round zero, a rehearsal in public. See BOARD.md.
+Next: the maintainer reruns every Phase 2 scenario, pushes, and creates the tag `v0.2.0`. Then roadmap step 3, round zero, which he starts himself. Then step 4: stop and find a steward. See BOARD.md and `.planning/ROADMAP.md`.
