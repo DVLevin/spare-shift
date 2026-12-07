@@ -357,6 +357,11 @@
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const listed = (list, login) => Array.isArray(list) && list.some((x) => same(x, login));
 
+  // Who counts as one operator. Card 1.7 changes this for rehearsal rounds.
+  function operator(s, actor, agent) {
+    return actor;
+  }
+
   function publicBoard() {
     return {
       schema: SCHEMA,
@@ -483,7 +488,7 @@
     const w = v.work;
     const at = new Date(now).toISOString();
     // The operator: on the demo board and in an ordinary round, the login itself.
-    const me = actor;
+    const me = operator(s, actor, args.agent);
     if (pub) {
       if (ARBITER_OPS.includes(op)) check(actor === ARBITER, 'Only the arbiter records that.');
       else check(actor !== ARBITER, 'The login arbiter is reserved on this board.');
@@ -514,6 +519,7 @@
     const acceptedIssue = () => {
       if (pub) {
         check(i, NO_PROBLEM);
+        check(!i.shelved, 'This problem was closed as not planned.');
         check(i.status !== 'closed', 'This problem is finished with its outcome; it takes no more ballots or offers.');
         check(i.status === 'open', 'A steward must admit this problem with a card first.');
         return;
@@ -797,6 +803,8 @@
       const detail = { stage: old };
       if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
       if (old === 'review') detail.verdict = args.verdict;
+      // A check counts as independent only outside a rehearsal round. Card 1.7 tightens this.
+      if (pub && old === 'review') detail.independent = !rulesOf(v).rehearsal;
       if (pub && old !== 'review') detail.url = url;
       if (w.stage === 'parked') {
         detail.outcome = 'parked';
@@ -904,6 +912,21 @@
       v.board.stewards = people(args.stewards);
       v.board.maintainers = people(args.maintainers);
       log(null, { stewards: v.board.stewards.slice(), maintainers: v.board.maintainers.slice() });
+    } else if (pub && (op === 'shelve' || op === 'unshelve')) {
+      // An issue closed as not planned leaves the board; reopened, it comes back.
+      // Closing the issue of the current job parks the job: stopping is a valid outcome.
+      check(i, NO_PROBLEM);
+      const shelve = op === 'shelve';
+      check(i.shelved !== shelve, shelve ? 'This problem is already closed as not planned.' : 'This problem is not closed as not planned.');
+      i.shelved = shelve;
+      const detail = {};
+      if (shelve && w && w.issue === i.id && ['research', 'build', 'review', 'decision'].includes(w.stage)) {
+        w.claim = null;
+        w.stage = 'parked';
+        finish('parked');
+        detail.outcome = 'parked';
+      }
+      log(i.id, detail);
     } else if (pub && op === 'open_round') {
       // The first round opens with the rules in board/rules.json.
       check(v.round === null, 'The first round is already open.');
@@ -919,7 +942,7 @@
     return v;
   }
 
-  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });
 </script><script>const ENTRY='articles';const FIXTURE="\u003c!doctype html>\u003chtml lang=\"en\">\u003cmeta charset=\"utf-8\">\u003cmeta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\u003ctitle>Spare Shift: two pretend loans\u003c/title>\n\u003cstyle>body{font:1.15rem/1.5 system-ui;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#26394d;background:#faf9f5}li{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #c5c6c2}.date{margin-left:auto}button{background:#33506b;color:#fff;border:0;border-radius:8px;font-size:1.5rem;min-width:52px;min-height:44px}button:focus-visible{outline:4px solid #ad6d00;outline-offset:3px}ul{padding:0}\u003c/style>\n\u003cmain>\u003ch1>Your loans\u003c/h1>\u003cp>Local illustration with invented books on loan and dates. Nothing is stored or sent.\u003c/p>\u003cul id=\"books\">\u003c/ul>\u003cp aria-live=\"polite\" id=\"receipt\">\u003c/p>\u003c/main>\n\u003cscript>\n'use strict';\nconst q=new URLSearchParams(location.search), modes=['unnamed','label-only','fixed'];\nconst mode=modes.includes(q.get('mode'))?q.get('mode'):'fixed';\n// Titles are real works; the two loan records, dates and reader are fictitious.\nconst rows=[{id:'dune',title:'Dune'},{id:'hobbit',title:'The Hobbit'}];\nif(q.get('order')==='reversed')rows.reverse();\nconst list=document.querySelector('#books');\nfor(const book of rows){\n  const row=document.createElement('li');row.dataset.id=book.id;\n  const title=document.createElement('span');title.textContent=book.title;\n  const due=document.createElement('span');due.className='date';due.textContent='Due 8 Dec';\n  const button=document.createElement('button');button.type='button';\n  const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');icon.textContent='↻';button.append(icon);\n  if(mode!=='unnamed')button.setAttribute('aria-label','Renew '+book.title);\n  button.onclick=()=>{\n    const selected=mode==='fixed'?row:list.firstElementChild;\n    selected.querySelector('.date').textContent='Due 15 Dec';\n    document.querySelector('#receipt').textContent='Renewed '+selected.firstElementChild.textContent;\n  };\n  row.append(title,due,button);list.append(row);\n}\n\u003c/script>\u003c/html>\n";const REPLAY={"scope": "Illustrative local fixture. Chromium accessibility tree and keyboard, not an actual screen-reader or user test.", "cases": [{"mode": "unnamed", "order": "original", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "unnamed", "order": "reversed", "names": ["", ""], "changed": [], "result": "cannot identify the control"}, {"mode": "label-only", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "label-only", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["hobbit"], "result": "wrong book"}, {"mode": "fixed", "order": "original", "names": ["Renew Dune", "Renew The Hobbit"], "changed": ["dune"], "result": "target only"}, {"mode": "fixed", "order": "reversed", "names": ["Renew The Hobbit", "Renew Dune"], "changed": ["dune"], "result": "target only"}]};
 'use strict';const E=globalThis.Shift,$=s=>document.querySelector(s), shared=location.protocol!=='file:'&&location.hostname==='127.0.0.1';let v,token='',raw=null,who='alex',filter='open',busy=false,confirmer=null;const key='spare-shift-demo-r2-20261207';const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const attr=esc;const note=(s='',err=false)=>{const a=$('#note');a.className='notice'+(err?' err':'');a.textContent=s;};const role=x=>({build:'builder',review:'checker',research:'researcher'}[x]||x);const actorName=id=>({alex:'Alex',rin:'Rin',jo:'Jo',lea:'Lea'}[id]||id);const badge=s=>`<span class="pill">${esc(s)}</span>`;const btn=(text,action,cl='')=>`<button class="${cl}" data-action="${action}">${esc(text)}</button>`;const a=(s,h,cl='btn')=>`<a class="${cl}" href="${attr(h)}">${esc(s)}</a>`;const safeURL=x=>/^https:\/\/dimalevin\.com\//.test(x)?x:'#articles';const names={research:'Research',build:'Build',review:'Review',decision:'Maintainer'};const get=()=>location.hash.replace(/^#/,'').split('/');const heading=i=>i.title||'Nomination '+i.id;const clock=ms=>new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const shortHash=x=>x?x.slice(0,12)+'…':'none';const lines=x=>String(x||'').split('\n').map(s=>s.trim()).filter(Boolean);

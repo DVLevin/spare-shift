@@ -93,13 +93,66 @@ function callOf(e) {
 // Fold: rebuild the engine state from the ledger, checking every event as it goes.
 // ---------------------------------------------------------------------------
 function newMeta() {
-  return { cids: new Map(), incomplete: new Set(), refusals: 0 };
+  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map() };
+}
+
+const HUMAN_TAG = Object.freeze({ kind: 'human', model: null, client: null, roles: [] });
+// The operator a ledger event acted as, the same way the engine counts operators.
+const operatorOf = (s, e) => E.operator(s, e.actor, agentOf(e.tag));
+const loginOf = (key) => String(key).split('/')[0];
+
+function problemMeta(meta, n) {
+  if (!meta.p.has(n)) meta.p.set(n, { proposed: null, admitted: null, offers: null, round: null, steps: [], outcome: null });
+  return meta.p.get(n);
+}
+
+// Offers on a problem in the current round: who holds which role, with the tag of the post that offered it.
+function offersOf(s, meta, n) {
+  const i = s.issues.find((x) => x.id === n);
+  if (!i) return [];
+  return Object.entries(i.roles).map(([key, role]) => {
+    const b = s.ballots[key];
+    const ballot = Boolean(b && b.issue === n);
+    return { who: loginOf(key), role: pubName(role), minutes: ballot ? b.minutes : null, ballot, tag: meta.tags.get(key) || HUMAN_TAG };
+  });
+}
+
+function step(stage, e, o) {
+  return { stage, who: e.actor, tag: e.tag, at: e.ts, patch: null, artifact: null, verdict: null, decision: null, use: null, independent: null, ...o };
 }
 
 function absorb(meta, s, e) {
   if (e.cid !== null && e.cid !== undefined) meta.cids.set(e.cid, e);
+  const d = e.detail || {};
   if (e.op === 'incomplete') meta.incomplete.add(e.issue);
-  if (e.op === 'refused') meta.refusals++;
+  else if (e.op === 'refused') meta.refusals++;
+  else if (e.op === 'nominate') problemMeta(meta, e.issue).proposed = { who: e.actor, at: e.ts };
+  else if (e.op === 'admit') problemMeta(meta, e.issue).admitted = e.ts;
+  else if (e.op === 'ballot' || e.op === 'offer') meta.tags.set(operatorOf(s, e), e.tag);
+  else if (e.op === 'close') {
+    const p = problemMeta(meta, e.issue);
+    p.round = e.round;
+    p.offers = offersOf(s, meta, e.issue);
+  } else if (e.op === 'claim') meta.claims.set(e.issue, { tag: e.tag, since: e.ts });
+  else if (e.op === 'handoff') {
+    const p = problemMeta(meta, e.issue);
+    if (d.stage === 'research') p.steps.push(step('research', e, { artifact: { url: d.url, digest: null } }));
+    else if (d.stage === 'build') p.steps.push(step('build', e, { patch: d.patch, artifact: { url: d.url, digest: d.artifact_digest } }));
+    else {
+      const build = p.steps.filter((x) => x.stage === 'build').pop();
+      p.steps.push(step('check', e, { patch: d.patch, artifact: { url: build ? build.artifact.url : null, digest: d.artifact_digest }, verdict: d.verdict, independent: d.independent === true }));
+    }
+    if (d.outcome === 'parked') p.outcome = { decision: 'parked', at: e.ts, use: null };
+  } else if (e.op === 'decide') {
+    const p = problemMeta(meta, e.issue);
+    p.steps.push(step('decision', e, { patch: d.patch, decision: d.outcome }));
+    p.outcome = { decision: d.outcome, at: e.ts, use: null };
+  } else if (e.op === 'record_use') {
+    const p = problemMeta(meta, e.issue);
+    p.steps.push(step('use', e, { use: d.use }));
+    p.outcome.use = { state: d.use, at: e.ts };
+  } else if (e.op === 'shelve' && d.outcome === 'parked') problemMeta(meta, e.issue).outcome = { decision: 'parked', at: e.ts, use: null };
+  else if (e.op === 'next_round') meta.tags.clear();
 }
 
 function fail(e, msg) {
@@ -195,9 +248,288 @@ function receipt(e, s) {
   return text === null ? null : { issue: e.issue, kind: 'receipt', event: e.n, body: arbiterBody('receipt', e.n, text) };
 }
 
+function incompleteReply(e) {
+  const asks = e.detail.missing.map((k) => C.QUESTION_TEXT[k]).join(' ');
+  return {
+    issue: e.issue,
+    kind: 'receipt',
+    event: e.n,
+    body: arbiterBody('receipt', e.n, 'Thank you. This proposal is missing an answer to: ' + asks + ' Edit the issue to add it, and the board reads it again.'),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// board.json. Every field marked untrusted in the plan is plain text from GitHub, never HTML.
+// ---------------------------------------------------------------------------
+const TEXT_MAX = 4000;
+const POSTS_MAX = 200;
+const EVENTS_MAX = 300;
+const FINISHED = ['accepted', 'declined', 'parked'];
+
+const jobOf = (s, n) => (s.work && s.work.issue === n ? s.work : s.history.find((h) => h.issue === n) || null);
+
+function stageOf(i, job) {
+  if (job) {
+    if (['research', 'build', 'review'].includes(job.stage)) return 'in_work';
+    return job.stage;
+  }
+  if (i.status === 'intake') return 'proposed';
+  if (i.status === 'closed' && i.outcome) return i.outcome.decision;
+  return 'carded';
+}
+
+function commandOf(e) {
+  const d = e.detail || {};
+  const dig = (x) => (x ? ' sha256:' + x : '');
+  switch (e.op) {
+    case 'refused':
+      return '/' + d.tried + (d.args && d.args.length ? ' ' + d.args.join(' ') : '');
+    case 'say':
+      return d.type === 'comment' ? null : '/say ' + d.type;
+    case 'ballot':
+      return '/ballot ' + d.role + ' ' + d.minutes;
+    case 'offer':
+      return '/offer ' + d.role;
+    case 'handoff':
+      return d.stage === 'check' ? '/check ' + d.verdict + dig(d.artifact_digest) : '/handoff ' + d.url + dig(d.artifact_digest);
+    case 'decide':
+      return '/decide ' + (d.outcome === 'accepted' ? 'accept' : 'decline');
+    case 'record_use':
+      return '/use ' + d.use;
+    case 'next_round':
+      return '/next open' + (d.rules && d.rules.rehearsal ? ' rehearsal' : '');
+    case 'answer':
+      return '/answer ' + d.answers;
+    case 'registered':
+      return '/registered sha256:' + d.digest + (d.url ? ' ' + d.url : '');
+    default:
+      return '/' + e.op;
+  }
+}
+
+function postType(e, text) {
+  if (e.op === 'say') return e.detail.type;
+  if (e.op === 'ballot' || e.op === 'offer') return text ? 'position' : 'command';
+  if (e.op === 'answer') return 'answer';
+  if (e.op === 'handoff') return 'evidence';
+  return 'command';
+}
+
+function cap(text) {
+  const t = String(text ?? '').trim();
+  return t.length > TEXT_MAX ? { text: t.slice(0, TEXT_MAX), truncated: true } : { text: t, truncated: false };
+}
+
+function arbiterPost(c) {
+  const lines = String(c.body ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const m = /^<!-- spare-shift:arbiter (\{.*\}) -->$/.exec(lines[0]);
+  let kind = 'receipt';
+  if (m) {
+    try {
+      if (JSON.parse(m[1]).kind === 'refusal') kind = 'refusal';
+    } catch {
+      kind = 'receipt';
+    }
+  }
+  const t = cap((m ? lines.slice(1) : lines).join('\n'));
+  return { id: c.id, url: c.html_url, at: c.created_at, who: 'arbiter', tag: ARBITER_TAG, type: kind, command: null, ...t, edited: c.updated_at !== c.created_at, answers: null, open: null, marker_mismatch: false };
+}
+
+function postsOf(s, meta, i, comments, cfg) {
+  const all = [];
+  const mine = comments.filter((c) => issueNumber(c) === i.id).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id);
+  for (const c of mine) {
+    if (c.user && c.user.login === cfg.arbiter) {
+      all.push(arbiterPost(c));
+      continue;
+    }
+    const login = person(c.user);
+    const e = login ? meta.cids.get(c.id) : null;
+    if (!e) continue;
+    const head = C.readHeader(c.body, login);
+    const cl = C.commandLine(head.lines);
+    const talk = e.op === 'say' && e.detail.type === 'comment';
+    const t = cap((talk ? cl.all : cl.after).join('\n'));
+    const o = e.op === 'say' && e.detail.type === 'objection' ? i.objections.find((x) => x.id === c.id) : null;
+    all.push({
+      id: c.id,
+      url: c.html_url,
+      at: c.created_at,
+      who: login,
+      tag: tagFor(s, login, i.id, e.tag),
+      type: e.op === 'refused' ? 'command' : postType(e, t.text),
+      command: commandOf(e),
+      ...t,
+      edited: c.updated_at !== c.created_at,
+      answers: e.op === 'answer' ? e.detail.answers : null,
+      open: o ? o.open : null,
+      marker_mismatch: head.mismatch,
+    });
+  }
+  return { posts: all.slice(-POSTS_MAX), total: all.length };
+}
+
+// The facts of a problem that follow from the ledger alone. replay.cjs compares exactly these.
+function problemCore(s, meta, i, now) {
+  const p = meta.p.get(i.id) || problemMeta(newMeta(), i.id);
+  const job = jobOf(s, i.id);
+  const offers = job ? p.offers || [] : offersOf(s, meta, i.id);
+  const have = new Set(offers.map((o) => o.role));
+  let work = null;
+  if (job) {
+    const c = meta.claims.get(i.id);
+    const live = job === s.work && job.claim && job.claim.until > now;
+    work = {
+      stage: FINISHED.includes(job.stage) ? 'done' : pubName(job.stage),
+      patch: job.patch,
+      claim: live ? { who: loginOf(job.claim.actor), tag: c ? c.tag : HUMAN_TAG, stage: pubName(job.stage), since: c ? c.since : null, until: iso(job.claim.until) } : null,
+      steps: p.steps,
+    };
+  }
+  return {
+    n: i.id,
+    title_by: i.title ? 'steward' : 'proposer',
+    stage: stageOf(i, job),
+    round: p.round,
+    proposed: p.proposed,
+    card: i.card ? { ...i.card, steward: i.steward, admitted: p.admitted } : null,
+    offers,
+    missing: ['research', 'build', 'check'].filter((r) => !have.has(r)),
+    work,
+    outcome: p.outcome,
+  };
+}
+
+const shown = (s, i) => !i.shelved || (s.work && s.work.issue === i.id && !FINISHED.includes(s.work.stage));
+
+function roundOf(s, cfg) {
+  const r = s.rounds[s.rounds.length - 1];
+  if (!r) return { id: 'R-01', phase: 'open', rules: { sealed: false, rehearsal: cfg.rules.first_round.rehearsal === true, pilot: true }, opened: null, job: null };
+  return { id: r.id, phase: s.phase, rules: r.rules, opened: r.opened, job: r.job };
+}
+
+// People, from the ledger. shifts and minutes count only the steps of jobs that have both a check and a
+// decision: work nobody checked and nobody decided on is not counted. Nothing ranks people by volume.
+function countedSteps(ledger) {
+  const claims = new Map();
+  const steps = [];
+  const checked = new Set();
+  const decided = new Set();
+  for (const e of ledger) {
+    if (e.op === 'claim') claims.set(e.issue, { who: e.actor, minutes: e.detail.minutes });
+    else if (e.op === 'handoff') {
+      const c = claims.get(e.issue);
+      steps.push({ issue: e.issue, who: e.actor, minutes: c && c.who === e.actor ? c.minutes : 0 });
+      claims.delete(e.issue);
+      if (e.detail.stage === 'check') checked.add(e.issue);
+    } else if (e.op === 'decide') decided.add(e.issue);
+  }
+  return steps.filter((x) => checked.has(x.issue) && decided.has(x.issue));
+}
+
+function peopleOf(ledger, comments, cfg, props) {
+  const map = new Map();
+  const get = (who) => {
+    if (!map.has(who)) map.set(who, { who, kinds: new Set(), models: new Set(), roles: new Set(), shifts: 0, minutes: 0, posts: 0 });
+    return map.get(who);
+  };
+  for (const e of ledger) {
+    if (e.actor === E.ARBITER || !e.tag) continue;
+    const x = get(e.actor);
+    x.kinds.add(e.tag.kind);
+    if (e.tag.model) x.models.add(e.tag.model);
+    for (const r of e.tag.roles || []) x.roles.add(r);
+    if ((e.op === 'ballot' || e.op === 'offer') && e.detail.role) x.roles.add(e.detail.role);
+    if (e.op === 'handoff') x.roles.add(e.detail.stage);
+  }
+  for (const st of countedSteps(ledger)) {
+    const x = get(st.who);
+    x.shifts++;
+    x.minutes += st.minutes;
+  }
+  for (const c of comments) {
+    const login = person(c.user);
+    if (login && props.has(issueNumber(c)) && c.user.login !== cfg.arbiter) get(login).posts++;
+  }
+  const order = ['steward', 'maintainer', 'proposer', 'research', 'build', 'check'];
+  return [...map.values()]
+    .map((x) => ({
+      who: x.who,
+      kinds: ['human', 'agent'].filter((k) => x.kinds.has(k)),
+      models: [...x.models].sort(),
+      roles: order.filter((r) => x.roles.has(r)),
+      shifts: x.shifts,
+      minutes: x.minutes,
+      posts: x.posts,
+    }))
+    .sort((a, b) => a.who.localeCompare(b.who));
+}
+
+function buildBoard(s, meta, ledger, props, comments, cfg) {
+  const now = Date.parse(cfg.as_of);
+  const problems = [];
+  for (const i of s.issues) {
+    const issue = props.get(i.id);
+    if (!shown(s, i) || !issue) continue;
+    const core = problemCore(s, meta, i, now);
+    const talk = postsOf(s, meta, i, comments, cfg);
+    const answers = C.parseProposal(issue.body).answers;
+    problems.push({
+      n: core.n,
+      url: issue.html_url,
+      title: i.title || String(issue.title ?? '').slice(0, 256),
+      title_by: core.title_by,
+      stage: core.stage,
+      round: core.round,
+      proposed: core.proposed,
+      backing: issue.reactions && Number.isInteger(issue.reactions['+1']) ? issue.reactions['+1'] : 0,
+      need: { who: answers.who, trying: answers.trying, worked: answers.worked, witness: answers.witness },
+      card: core.card,
+      offers: core.offers,
+      missing: core.missing,
+      work: core.work,
+      outcome: core.outcome,
+      posts: talk.posts,
+      posts_total: talk.total,
+    });
+  }
+  const people = peopleOf(ledger, comments, cfg, props);
+  return {
+    schema: 1,
+    sample: false,
+    repo: cfg.repo,
+    as_of: cfg.as_of,
+    built: cfg.built,
+    round: roundOf(s, cfg),
+    roles: { stewards: cfg.roles.stewards.slice(), maintainers: cfg.roles.maintainers.slice() },
+    problems,
+    events: ledger.slice(-EVENTS_MAX),
+    people,
+    counts: { events: ledger.length, problems: problems.length, people: people.length },
+    rounds: s.rounds,
+  };
+}
+
+// Labels follow the stage of each problem on the board.
+const STAGE_LABEL = { proposed: null, carded: 'card', in_work: 'in-work', decision: 'in-work', accepted: 'accepted', declined: 'declined', parked: 'parked' };
+const MANAGED = ['card', 'in-work', 'accepted', 'declined', 'parked'];
+function labelsOf(board, props) {
+  const out = [];
+  for (const p of board.problems) {
+    const issue = props.get(p.n);
+    const have = new Set((issue.labels || []).map((l) => (typeof l === 'string' ? l : l.name)));
+    const want = new Set(['proposal', STAGE_LABEL[p.stage]].filter(Boolean));
+    const add = [...want].filter((x) => !have.has(x));
+    const remove = MANAGED.filter((x) => have.has(x) && !want.has(x));
+    if (add.length || remove.length) out.push({ issue: p.n, add, remove });
+  }
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Reconcile
 // ---------------------------------------------------------------------------
+const NOT_PLANNED = ['not_planned', 'duplicate'];
 function checkConfig(c) {
   const need = (cond, msg) => {
     if (!cond) throw new Error('Board config: ' + msg);
@@ -262,6 +594,9 @@ function reconcile(ledger, issues, comments, config) {
   const items = [];
   for (const [n, i] of props) {
     if (!s.issues.some((x) => x.id === n)) items.push({ at: i.created_at, rank: 0, id: n, kind: 'issue', issue: i });
+    // Closed as not planned: the problem leaves the board. Reopened: it comes back.
+    if (i.state === 'closed' && NOT_PLANNED.includes(i.state_reason)) items.push({ at: i.closed_at || i.updated_at, rank: 2, id: n, kind: 'shelve', issue: i });
+    else items.push({ at: i.updated_at, rank: 2, id: n, kind: 'unshelve', issue: i });
   }
   for (const c of comments) {
     const n = issueNumber(c);
@@ -311,9 +646,21 @@ function reconcile(ledger, issues, comments, config) {
       const login = person(it.issue.user);
       if (!login) continue;
       const p = C.parseProposal(it.issue.body);
-      if (p.missing.length) continue;
+      if (p.missing.length) {
+        // Said once. The board reads the issue again on every run, so an edit that adds the answers files it.
+        if (meta.incomplete.has(it.id)) continue;
+        begin(clock);
+        const e = push({ n: 0, ts: iso(clock), round: s.round, actor: E.ARBITER, tag: ARBITER_TAG, op: 'incomplete', issue: it.id, detail: { missing: p.missing }, src: it.issue.html_url, cid: null });
+        replies.push(incompleteReply(e));
+        continue;
+      }
       begin(clock);
       act(login, 'nominate', { issue: it.id }, clock, { src: it.issue.html_url, head: { kind: 'human', model: null, client: null }, n: it.id });
+    } else if (it.kind === 'shelve' || it.kind === 'unshelve') {
+      const i = s.issues.find((x) => x.id === it.id);
+      if (!i || i.shelved === (it.kind === 'shelve')) continue;
+      begin(clock);
+      act(E.ARBITER, it.kind, { issue: it.id }, clock, { src: it.issue.html_url });
     } else if (it.kind === 'comment') {
       // A comment on a proposal that is not on the board yet waits until the proposal is filed.
       if (!s.issues.some((x) => x.id === it.n)) continue;
@@ -324,7 +671,24 @@ function reconcile(ledger, issues, comments, config) {
 
   // The new ledger must replay. If it does not, the run stops before anything is written or posted.
   fold(out);
-  return { ledger: out, board: null, replies: replies.slice(0, cfg.max_replies), dropped: Math.max(0, replies.length - cfg.max_replies), labels: [] };
+  const board = buildBoard(s, meta, out, props, comments, cfg);
+  return { ledger: out, board, replies: replies.slice(0, cfg.max_replies), dropped: Math.max(0, replies.length - cfg.max_replies), labels: labelsOf(board, props) };
 }
 
-module.exports = { reconcile, fold, callOf, pubDetail, pubName, engName, issueNumber, ARBITER_TAG };
+// What replay.cjs rebuilds from the ledger alone, for the problems a board.json lists.
+function replayCore(ledger, board) {
+  const { s, meta } = fold(ledger);
+  const now = Date.parse(board.as_of);
+  const listed = new Set(board.problems.map((p) => p.n));
+  const problems = s.issues.filter((i) => shown(s, i) && listed.has(i.id)).map((i) => problemCore(s, meta, i, now));
+  const rules = board.round && board.round.rules ? board.round.rules : { rehearsal: false };
+  return { s, meta, problems, round: roundOf(s, { rules: { first_round: rules } }), hidden: s.issues.filter((i) => shown(s, i) && !listed.has(i.id)).map((i) => i.id) };
+}
+
+function coreOf(p) {
+  const out = {};
+  for (const k of ['n', 'title_by', 'stage', 'round', 'proposed', 'card', 'offers', 'missing', 'work', 'outcome']) out[k] = p[k];
+  return out;
+}
+
+module.exports = { reconcile, fold, callOf, pubDetail, pubName, engName, issueNumber, replayCore, coreOf, ARBITER_TAG };

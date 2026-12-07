@@ -1,0 +1,1399 @@
+{
+  "schema": 1,
+  "sample": false,
+  "repo": "DVLevin/spare-shift",
+  "as_of": "2026-12-08T09:40:00Z",
+  "built": "2026-12-08T09:40:00Z",
+  "round": {
+    "id": "R-02",
+    "phase": "open",
+    "rules": {
+      "sealed": false,
+      "rehearsal": false,
+      "pilot": true
+    },
+    "opened": "2026-12-08T09:31:00.000Z",
+    "job": null
+  },
+  "roles": {
+    "stewards": [
+      "DVLevin"
+    ],
+    "maintainers": [
+      "DVLevin"
+    ]
+  },
+  "problems": [
+    {
+      "n": 1,
+      "url": "https://github.com/DVLevin/spare-shift/issues/1",
+      "title": "A readable hold slip",
+      "title_by": "steward",
+      "stage": "accepted",
+      "round": "R-01",
+      "proposed": {
+        "who": "ana-example",
+        "at": "2026-12-08T09:00:00.000Z"
+      },
+      "backing": 4,
+      "need": {
+        "who": "Volunteers at a reserve desk.",
+        "trying": "Read the pickup date on a printed hold slip.",
+        "worked": "They read the date aloud without help.",
+        "witness": "The volunteer on the Thursday shift."
+      },
+      "card": {
+        "claim": "A volunteer can read the pickup date on a printed hold slip.",
+        "scenarios": [
+          {
+            "given": "a hold slip printed in grayscale",
+            "when": "a volunteer looks for the date",
+            "then": "they read it correctly"
+          }
+        ],
+        "refute": "A patch that only changes the colours still fails in grayscale.",
+        "inputs": [
+          "A made-up hold slip"
+        ],
+        "scope_not": [
+          "Real patron data"
+        ],
+        "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
+        "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "steward": "DVLevin",
+        "admitted": "2026-12-08T09:04:00.000Z"
+      },
+      "offers": [
+        {
+          "who": "ben-example",
+          "role": "build",
+          "minutes": 15,
+          "ballot": true,
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          }
+        },
+        {
+          "who": "kim-example",
+          "role": "check",
+          "minutes": null,
+          "ballot": false,
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          }
+        }
+      ],
+      "missing": [
+        "research"
+      ],
+      "work": {
+        "stage": "done",
+        "patch": 1,
+        "claim": null,
+        "steps": [
+          {
+            "stage": "research",
+            "who": "ben-example",
+            "tag": {
+              "kind": "human",
+              "model": null,
+              "client": null,
+              "roles": []
+            },
+            "at": "2026-12-08T09:14:00.000Z",
+            "patch": null,
+            "artifact": {
+              "url": "https://example.org/notes/1",
+              "digest": null
+            },
+            "verdict": null,
+            "decision": null,
+            "use": null,
+            "independent": null
+          },
+          {
+            "stage": "build",
+            "who": "ben-example",
+            "tag": {
+              "kind": "human",
+              "model": null,
+              "client": null,
+              "roles": []
+            },
+            "at": "2026-12-08T09:17:00.000Z",
+            "patch": 1,
+            "artifact": {
+              "url": "https://example.org/patches/1",
+              "digest": "5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e"
+            },
+            "verdict": null,
+            "decision": null,
+            "use": null,
+            "independent": null
+          },
+          {
+            "stage": "check",
+            "who": "kim-example",
+            "tag": {
+              "kind": "human",
+              "model": null,
+              "client": null,
+              "roles": []
+            },
+            "at": "2026-12-08T09:19:00.000Z",
+            "patch": 1,
+            "artifact": {
+              "url": "https://example.org/patches/1",
+              "digest": "5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e"
+            },
+            "verdict": "pass",
+            "decision": null,
+            "use": null,
+            "independent": true
+          },
+          {
+            "stage": "decision",
+            "who": "DVLevin",
+            "tag": {
+              "kind": "human",
+              "model": null,
+              "client": null,
+              "roles": [
+                "steward",
+                "maintainer"
+              ]
+            },
+            "at": "2026-12-08T09:20:00.000Z",
+            "patch": 1,
+            "artifact": null,
+            "verdict": null,
+            "decision": "accepted",
+            "use": null,
+            "independent": null
+          },
+          {
+            "stage": "use",
+            "who": "DVLevin",
+            "tag": {
+              "kind": "human",
+              "model": null,
+              "client": null,
+              "roles": [
+                "steward",
+                "maintainer"
+              ]
+            },
+            "at": "2026-12-08T09:30:00.000Z",
+            "patch": null,
+            "artifact": null,
+            "verdict": null,
+            "decision": null,
+            "use": "confirmed",
+            "independent": null
+          }
+        ]
+      },
+      "outcome": {
+        "decision": "accepted",
+        "at": "2026-12-08T09:20:00.000Z",
+        "use": {
+          "state": "confirmed",
+          "at": "2026-12-08T09:30:00.000Z"
+        }
+      },
+      "posts": [
+        {
+          "id": 4000400001,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000400001",
+          "at": "2026-12-08T09:04:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/admit",
+          "text": "```json\n{\n  \"title\": \"A readable hold slip\",\n  \"card\": {\n    \"claim\": \"A volunteer can read the pickup date on a printed hold slip.\",\n    \"scenarios\": [\n      {\n        \"given\": \"a hold slip printed in grayscale\",\n        \"when\": \"a volunteer looks for the date\",\n        \"then\": \"they read it correctly\"\n      }\n    ],\n    \"refute\": \"A patch that only changes the colours still fails in grayscale.\",\n    \"inputs\": [\n      \"A made-up hold slip\"\n    ],\n    \"scope_not\": [\n      \"Real patron data\"\n    ],\n    \"accept_if\": \"The steward uses the new slip and later records whether the desk could read it.\"\n  }\n}\n```",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000500002,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000500002",
+          "at": "2026-12-08T09:05:00Z",
+          "who": "ben-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "position",
+          "command": "/ballot build 15",
+          "text": "I can rework the slip layout.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000600003,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000600003",
+          "at": "2026-12-08T09:06:00Z",
+          "who": "kim-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "command",
+          "command": "/offer check",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000601020,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000601020",
+          "at": "2026-12-08T09:06:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Card frozen with digest `e7d5545bc8b7`. It has 1 scenario. Volunteers can now offer roles and cast ballots.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000700004,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000700004",
+          "at": "2026-12-08T09:07:00Z",
+          "who": "mallory-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "command",
+          "command": "/close",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000900006,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000900006",
+          "at": "2026-12-08T09:09:00Z",
+          "who": "ana-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "proposer"
+            ]
+          },
+          "type": "comment",
+          "command": null,
+          "text": "Thank you. The desk prints these every morning.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4000901021,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000901021",
+          "at": "2026-12-08T09:09:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "refusal",
+          "command": null,
+          "text": "The board refused [this command](https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000700004): Only a maintainer can close the round. Maintainers are listed in board/roles.json.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001200009,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001200009",
+          "at": "2026-12-08T09:12:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/close",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001300010,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300010",
+          "at": "2026-12-08T09:13:00Z",
+          "who": "ben-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "command",
+          "command": "/claim",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001301023,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001301023",
+          "at": "2026-12-08T09:13:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Round R-01 closed. This problem is the job, with 1 ballot. The first stage is research: claim it with /claim.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001400011,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400011",
+          "at": "2026-12-08T09:14:00Z",
+          "who": "ben-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "evidence",
+          "command": "/handoff https://example.org/notes/1",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001500012,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500012",
+          "at": "2026-12-08T09:15:00Z",
+          "who": "ana-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "proposer"
+            ]
+          },
+          "type": "evidence",
+          "command": "/say evidence",
+          "text": "The desk keeps a photo of last week's slips.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001600013,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600013",
+          "at": "2026-12-08T09:16:00Z",
+          "who": "ben-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "command",
+          "command": "/claim",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001700014,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700014",
+          "at": "2026-12-08T09:17:00Z",
+          "who": "ben-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "evidence",
+          "command": "/handoff https://example.org/patches/1 sha256:5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001800015,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800015",
+          "at": "2026-12-08T09:18:00Z",
+          "who": "kim-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "command",
+          "command": "/claim",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001900016,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900016",
+          "at": "2026-12-08T09:19:00Z",
+          "who": "kim-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "evidence",
+          "command": "/check pass sha256:5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e",
+          "text": "Read it against the three scenarios; all hold.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001901024,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001901024",
+          "at": "2026-12-08T09:19:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Verdict recorded: pass on patch 1. The job waits for a maintainer decision.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4002000017,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000017",
+          "at": "2026-12-08T09:20:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/decide accept",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4002501025,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002501025",
+          "at": "2026-12-08T09:25:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Decision recorded: accepted. The steward records later whether it was used, with /use.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4003000018,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000018",
+          "at": "2026-12-08T09:30:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/use confirmed",
+          "text": "The desk printed the new slip on Monday.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4003100019,
+          "url": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100019",
+          "at": "2026-12-08T09:31:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/next open",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        }
+      ],
+      "posts_total": 21
+    },
+    {
+      "n": 2,
+      "url": "https://github.com/DVLevin/spare-shift/issues/2",
+      "title": "The opening hours are a picture",
+      "title_by": "proposer",
+      "stage": "carded",
+      "round": null,
+      "proposed": {
+        "who": "omar-example",
+        "at": "2026-12-08T09:01:00.000Z"
+      },
+      "backing": 0,
+      "need": {
+        "who": "Volunteers at a reserve desk.",
+        "trying": "Read the pickup date on a printed hold slip.",
+        "worked": "They read the date aloud without help.",
+        "witness": "The volunteer on the Thursday shift."
+      },
+      "card": {
+        "claim": "A volunteer can read the pickup date on a printed hold slip.",
+        "scenarios": [
+          {
+            "given": "a hold slip printed in grayscale",
+            "when": "a volunteer looks for the date",
+            "then": "they read it correctly"
+          }
+        ],
+        "refute": "A patch that only changes the colours still fails in grayscale.",
+        "inputs": [
+          "A made-up hold slip"
+        ],
+        "scope_not": [
+          "Real patron data"
+        ],
+        "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
+        "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "steward": "DVLevin",
+        "admitted": "2026-12-08T09:10:00.000Z"
+      },
+      "offers": [],
+      "missing": [
+        "research",
+        "build",
+        "check"
+      ],
+      "work": null,
+      "outcome": null,
+      "posts": [
+        {
+          "id": 4001000007,
+          "url": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001000007",
+          "at": "2026-12-08T09:10:00Z",
+          "who": "DVLevin",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/admit",
+          "text": "```json\n{\n  \"claim\": \"A volunteer can read the pickup date on a printed hold slip.\",\n  \"scenarios\": [\n    {\n      \"given\": \"a hold slip printed in grayscale\",\n      \"when\": \"a volunteer looks for the date\",\n      \"then\": \"they read it correctly\"\n    }\n  ],\n  \"refute\": \"A patch that only changes the colours still fails in grayscale.\",\n  \"inputs\": [\n    \"A made-up hold slip\"\n  ],\n  \"scope_not\": [\n    \"Real patron data\"\n  ],\n  \"accept_if\": \"The steward uses the new slip and later records whether the desk could read it.\"\n}\n```",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001100008,
+          "url": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001100008",
+          "at": "2026-12-08T09:11:00Z",
+          "who": "omar-example",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "proposer"
+            ]
+          },
+          "type": "command",
+          "command": "/ballot research 10",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4001301022,
+          "url": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001301022",
+          "at": "2026-12-08T09:13:00.600Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Card frozen with digest `e7d5545bc8b7`. It has 1 scenario. Volunteers can now offer roles and cast ballots.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        }
+      ],
+      "posts_total": 3
+    }
+  ],
+  "events": [
+    {
+      "n": 1,
+      "ts": "2026-12-08T09:00:00.000Z",
+      "round": null,
+      "actor": "arbiter",
+      "tag": {
+        "kind": "arbiter",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "roles",
+      "issue": null,
+      "detail": {
+        "stewards": [
+          "DVLevin"
+        ],
+        "maintainers": [
+          "DVLevin"
+        ]
+      },
+      "src": null,
+      "cid": null
+    },
+    {
+      "n": 2,
+      "ts": "2026-12-08T09:00:00.000Z",
+      "round": "R-01",
+      "actor": "arbiter",
+      "tag": {
+        "kind": "arbiter",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "open_round",
+      "issue": null,
+      "detail": {
+        "rules": {
+          "sealed": false,
+          "rehearsal": false,
+          "pilot": true
+        }
+      },
+      "src": null,
+      "cid": null
+    },
+    {
+      "n": 3,
+      "ts": "2026-12-08T09:00:00.000Z",
+      "round": "R-01",
+      "actor": "ana-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "nominate",
+      "issue": 1,
+      "detail": {},
+      "src": "https://github.com/DVLevin/spare-shift/issues/1",
+      "cid": null
+    },
+    {
+      "n": 4,
+      "ts": "2026-12-08T09:01:00.000Z",
+      "round": "R-01",
+      "actor": "omar-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "nominate",
+      "issue": 2,
+      "detail": {},
+      "src": "https://github.com/DVLevin/spare-shift/issues/2",
+      "cid": null
+    },
+    {
+      "n": 5,
+      "ts": "2026-12-08T09:04:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "admit",
+      "issue": 1,
+      "detail": {
+        "card_digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "card": {
+          "claim": "A volunteer can read the pickup date on a printed hold slip.",
+          "scenarios": [
+            {
+              "given": "a hold slip printed in grayscale",
+              "when": "a volunteer looks for the date",
+              "then": "they read it correctly"
+            }
+          ],
+          "refute": "A patch that only changes the colours still fails in grayscale.",
+          "inputs": [
+            "A made-up hold slip"
+          ],
+          "scope_not": [
+            "Real patron data"
+          ],
+          "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
+          "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223"
+        },
+        "title": "A readable hold slip"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000400001",
+      "cid": 4000400001
+    },
+    {
+      "n": 6,
+      "ts": "2026-12-08T09:05:00.000Z",
+      "round": "R-01",
+      "actor": "ben-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "ballot",
+      "issue": 1,
+      "detail": {
+        "role": "build",
+        "minutes": 15
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000500002",
+      "cid": 4000500002
+    },
+    {
+      "n": 7,
+      "ts": "2026-12-08T09:06:00.000Z",
+      "round": "R-01",
+      "actor": "kim-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "offer",
+      "issue": 1,
+      "detail": {
+        "role": "check"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000600003",
+      "cid": 4000600003
+    },
+    {
+      "n": 8,
+      "ts": "2026-12-08T09:07:00.000Z",
+      "round": "R-01",
+      "actor": "mallory-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "refused",
+      "issue": 1,
+      "detail": {
+        "tried": "close",
+        "args": [],
+        "reason": "Only a maintainer can close the round. Maintainers are listed in board/roles.json."
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000700004",
+      "cid": 4000700004
+    },
+    {
+      "n": 9,
+      "ts": "2026-12-08T09:09:00.000Z",
+      "round": "R-01",
+      "actor": "ana-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "say",
+      "issue": 1,
+      "detail": {
+        "type": "comment"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000900006",
+      "cid": 4000900006
+    },
+    {
+      "n": 10,
+      "ts": "2026-12-08T09:10:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "admit",
+      "issue": 2,
+      "detail": {
+        "card_digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223",
+        "card": {
+          "claim": "A volunteer can read the pickup date on a printed hold slip.",
+          "scenarios": [
+            {
+              "given": "a hold slip printed in grayscale",
+              "when": "a volunteer looks for the date",
+              "then": "they read it correctly"
+            }
+          ],
+          "refute": "A patch that only changes the colours still fails in grayscale.",
+          "inputs": [
+            "A made-up hold slip"
+          ],
+          "scope_not": [
+            "Real patron data"
+          ],
+          "accept_if": "The steward uses the new slip and later records whether the desk could read it.",
+          "digest": "e7d5545bc8b7dfe9d279a4f7fc846104d4d832ffc71545e0a6979de200434223"
+        },
+        "title": null
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001000007",
+      "cid": 4001000007
+    },
+    {
+      "n": 11,
+      "ts": "2026-12-08T09:11:00.000Z",
+      "round": "R-01",
+      "actor": "omar-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "ballot",
+      "issue": 2,
+      "detail": {
+        "role": "research",
+        "minutes": 10
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001100008",
+      "cid": 4001100008
+    },
+    {
+      "n": 12,
+      "ts": "2026-12-08T09:12:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "close",
+      "issue": 1,
+      "detail": {
+        "stage": "research",
+        "ballots": 1
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001200009",
+      "cid": 4001200009
+    },
+    {
+      "n": 13,
+      "ts": "2026-12-08T09:13:00.000Z",
+      "round": "R-01",
+      "actor": "ben-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "claim",
+      "issue": 1,
+      "detail": {
+        "stage": "research",
+        "minutes": 15,
+        "until": "2026-12-08T09:28:00.000Z"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300010",
+      "cid": 4001300010
+    },
+    {
+      "n": 14,
+      "ts": "2026-12-08T09:14:00.000Z",
+      "round": "R-01",
+      "actor": "ben-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "handoff",
+      "issue": 1,
+      "detail": {
+        "stage": "research",
+        "url": "https://example.org/notes/1"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400011",
+      "cid": 4001400011
+    },
+    {
+      "n": 15,
+      "ts": "2026-12-08T09:15:00.000Z",
+      "round": "R-01",
+      "actor": "ana-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "say",
+      "issue": 1,
+      "detail": {
+        "type": "evidence"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500012",
+      "cid": 4001500012
+    },
+    {
+      "n": 16,
+      "ts": "2026-12-08T09:16:00.000Z",
+      "round": "R-01",
+      "actor": "ben-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "claim",
+      "issue": 1,
+      "detail": {
+        "stage": "build",
+        "minutes": 15,
+        "until": "2026-12-08T09:31:00.000Z"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600013",
+      "cid": 4001600013
+    },
+    {
+      "n": 17,
+      "ts": "2026-12-08T09:17:00.000Z",
+      "round": "R-01",
+      "actor": "ben-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "handoff",
+      "issue": 1,
+      "detail": {
+        "stage": "build",
+        "patch": 1,
+        "artifact_digest": "5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e",
+        "url": "https://example.org/patches/1"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700014",
+      "cid": 4001700014
+    },
+    {
+      "n": 18,
+      "ts": "2026-12-08T09:18:00.000Z",
+      "round": "R-01",
+      "actor": "kim-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "claim",
+      "issue": 1,
+      "detail": {
+        "stage": "check",
+        "minutes": 15,
+        "until": "2026-12-08T09:33:00.000Z"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800015",
+      "cid": 4001800015
+    },
+    {
+      "n": 19,
+      "ts": "2026-12-08T09:19:00.000Z",
+      "round": "R-01",
+      "actor": "kim-example",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "handoff",
+      "issue": 1,
+      "detail": {
+        "stage": "check",
+        "patch": 1,
+        "artifact_digest": "5da3889b34525a0b01340507a691e293618f811c696fdbf2ecc19cfd13a2151e",
+        "verdict": "pass",
+        "independent": true
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900016",
+      "cid": 4001900016
+    },
+    {
+      "n": 20,
+      "ts": "2026-12-08T09:20:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "decide",
+      "issue": 1,
+      "detail": {
+        "outcome": "accepted",
+        "patch": 1
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000017",
+      "cid": 4002000017
+    },
+    {
+      "n": 21,
+      "ts": "2026-12-08T09:30:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "record_use",
+      "issue": 1,
+      "detail": {
+        "use": "confirmed"
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000018",
+      "cid": 4003000018
+    },
+    {
+      "n": 22,
+      "ts": "2026-12-08T09:31:00.000Z",
+      "round": "R-01",
+      "actor": "DVLevin",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "next_round",
+      "issue": 1,
+      "detail": {
+        "next_round": "R-02",
+        "outcome": "accepted",
+        "rules": {
+          "sealed": false,
+          "rehearsal": false,
+          "pilot": true
+        }
+      },
+      "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100019",
+      "cid": 4003100019
+    }
+  ],
+  "people": [
+    {
+      "who": "ana-example",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "proposer"
+      ],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 2
+    },
+    {
+      "who": "ben-example",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "research",
+        "build"
+      ],
+      "shifts": 2,
+      "minutes": 30,
+      "posts": 5
+    },
+    {
+      "who": "DVLevin",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "steward",
+        "maintainer"
+      ],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 6
+    },
+    {
+      "who": "kim-example",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "check"
+      ],
+      "shifts": 1,
+      "minutes": 15,
+      "posts": 3
+    },
+    {
+      "who": "mallory-example",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 1
+    },
+    {
+      "who": "omar-example",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "proposer",
+        "research"
+      ],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 1
+    }
+  ],
+  "counts": {
+    "events": 22,
+    "problems": 2,
+    "people": 6
+  },
+  "rounds": [
+    {
+      "id": "R-01",
+      "rules": {
+        "sealed": false,
+        "rehearsal": false,
+        "pilot": true
+      },
+      "opened": "2026-12-08T09:00:00.000Z",
+      "closed": "2026-12-08T09:12:00.000Z",
+      "job": 1
+    },
+    {
+      "id": "R-02",
+      "rules": {
+        "sealed": false,
+        "rehearsal": false,
+        "pilot": true
+      },
+      "opened": "2026-12-08T09:31:00.000Z",
+      "closed": null,
+      "job": null
+    }
+  ]
+}

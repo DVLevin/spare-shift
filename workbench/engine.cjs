@@ -352,6 +352,11 @@
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const listed = (list, login) => Array.isArray(list) && list.some((x) => same(x, login));
 
+  // Who counts as one operator. Card 1.7 changes this for rehearsal rounds.
+  function operator(s, actor, agent) {
+    return actor;
+  }
+
   function publicBoard() {
     return {
       schema: SCHEMA,
@@ -478,7 +483,7 @@
     const w = v.work;
     const at = new Date(now).toISOString();
     // The operator: on the demo board and in an ordinary round, the login itself.
-    const me = actor;
+    const me = operator(s, actor, args.agent);
     if (pub) {
       if (ARBITER_OPS.includes(op)) check(actor === ARBITER, 'Only the arbiter records that.');
       else check(actor !== ARBITER, 'The login arbiter is reserved on this board.');
@@ -509,6 +514,7 @@
     const acceptedIssue = () => {
       if (pub) {
         check(i, NO_PROBLEM);
+        check(!i.shelved, 'This problem was closed as not planned.');
         check(i.status !== 'closed', 'This problem is finished with its outcome; it takes no more ballots or offers.');
         check(i.status === 'open', 'A steward must admit this problem with a card first.');
         return;
@@ -792,6 +798,8 @@
       const detail = { stage: old };
       if (old !== 'research') Object.assign(detail, { patch: w.patch, artifact_digest: artifact });
       if (old === 'review') detail.verdict = args.verdict;
+      // A check counts as independent only outside a rehearsal round. Card 1.7 tightens this.
+      if (pub && old === 'review') detail.independent = !rulesOf(v).rehearsal;
       if (pub && old !== 'review') detail.url = url;
       if (w.stage === 'parked') {
         detail.outcome = 'parked';
@@ -899,6 +907,21 @@
       v.board.stewards = people(args.stewards);
       v.board.maintainers = people(args.maintainers);
       log(null, { stewards: v.board.stewards.slice(), maintainers: v.board.maintainers.slice() });
+    } else if (pub && (op === 'shelve' || op === 'unshelve')) {
+      // An issue closed as not planned leaves the board; reopened, it comes back.
+      // Closing the issue of the current job parks the job: stopping is a valid outcome.
+      check(i, NO_PROBLEM);
+      const shelve = op === 'shelve';
+      check(i.shelved !== shelve, shelve ? 'This problem is already closed as not planned.' : 'This problem is not closed as not planned.');
+      i.shelved = shelve;
+      const detail = {};
+      if (shelve && w && w.issue === i.id && ['research', 'build', 'review', 'decision'].includes(w.stage)) {
+        w.claim = null;
+        w.stage = 'parked';
+        finish('parked');
+        detail.outcome = 'parked';
+      }
+      log(i.id, detail);
     } else if (pub && op === 'open_round') {
       // The first round opens with the rules in board/rules.json.
       check(v.round === null, 'The first round is already open.');
@@ -914,5 +937,5 @@
     return v;
   }
 
-  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });

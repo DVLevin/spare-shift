@@ -266,7 +266,7 @@ test('1.3 each command becomes its engine operation, with the comment author as 
   assert.deepEqual(byCid(103).detail, { role: 'check' });
   assert.deepEqual(byCid(113).detail, { stage: 'research', minutes: 15, until: new Date(ms(at(13)) + 15 * MIN).toISOString() });
   assert.equal(byCid(116).detail.artifact_digest, A1);
-  assert.deepEqual(byCid(118).detail, { stage: 'check', patch: 1, artifact_digest: A1, verdict: 'pass' });
+  assert.deepEqual(byCid(118).detail, { stage: 'check', patch: 1, artifact_digest: A1, verdict: 'pass', independent: true });
   assert.deepEqual(byCid(120).detail, { use: 'confirmed' });
   assert.equal(byCid(121).detail.rules.pilot, false, 'the round after /registered is not a pilot');
   assert.equal(out.ledger.filter((e) => e.op === 'refused').length, 0);
@@ -365,10 +365,238 @@ test('1.3 refute: no comment text reaches a shell, a file path or the engine as 
 });
 
 // ---------------------------------------------------------------------------
+// 1.4 The arbiter reconciles and anyone can replay it
+// ---------------------------------------------------------------------------
+const { GitHub } = require('./fixtures/sim.cjs');
+const { spawnSync } = require('node:child_process');
+
+// A short public history on a simulated GitHub: proposals, a question that is not a proposal,
+// a pull request, commands, a refusal and talk. Returns the minutes at which something happens.
+function history() {
+  const gh = new GitHub(T0);
+  const marks = [];
+  const t = (m) => (marks.push(m), m);
+  gh.open(1, t(0), { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(2, t(1), { by: 'omar-example', title: 'The opening hours are a picture', body: P.proposalBody(NEED, { marker: false }), labels: ['proposal'] });
+  gh.open(3, t(2), { by: 'zoe-example', title: 'How do I run the tests?', body: 'Where are the tests?' });
+  gh.open(4, t(3), { by: 'mallory-example', title: 'Change the rules', body: 'A patch.', pr: true });
+  gh.say(4, t(3.5), 'mallory-example', '/close');
+  gh.say(1, t(4), STEWARD, P.admitBody(card(), 'A readable hold slip'));
+  gh.say(1, t(5), 'ben-example', '/ballot build 15\nI can rework the slip layout.');
+  gh.say(1, t(6), 'kim-example', '/offer check');
+  gh.say(1, t(7), 'mallory-example', '/close');
+  gh.say(3, t(8), 'zoe-example', '/close');
+  gh.say(1, t(9), 'ana-example', 'Thank you. The desk prints these every morning.');
+  gh.react(1, t(9.5), 4);
+  gh.say(2, t(10), STEWARD, P.admitBody(card()));
+  gh.say(2, t(11), 'omar-example', '/ballot research 10');
+  gh.say(1, t(12), STEWARD, '/close');
+  gh.say(1, t(13), 'ben-example', '/claim');
+  gh.say(1, t(14), 'ben-example', '/handoff https://example.org/notes/1');
+  return { gh, marks, end: 20 };
+}
+
+test('1.4 the same issues and comments give the same ledger whether the arbiter runs once, twice, after every change or after missed runs', () => {
+  const schedules = {
+    once: (marks, end) => [end],
+    twice: (marks, end) => [end, end + 1],
+    every: (marks, end) => marks.concat([end]),
+    missed: (marks, end) => marks.filter((m, k) => k % 3 === 2).concat([end]),
+  };
+  const ledgers = {};
+  for (const [name, plan] of Object.entries(schedules)) {
+    const { gh, marks, end } = history();
+    let ledger = [];
+    for (const m of plan(marks, end)) ledger = gh.run(R, m, ledger, config()).ledger;
+    ledgers[name] = ledger;
+  }
+  for (const name of ['twice', 'every', 'missed']) assert.deepEqual(ledgers[name], ledgers.once, name);
+  const cids = ledgers.once.filter((e) => e.cid !== null).map((e) => e.cid);
+  assert.equal(new Set(cids).size, cids.length, 'no comment is handled twice');
+  assert.equal(cids.length, 10);
+  assert.deepEqual(ops(ledgers.once), [
+    'roles', 'open_round', 'nominate', 'nominate', 'admit', 'ballot', 'offer', 'refused', 'say', 'admit', 'ballot', 'close', 'claim', 'handoff',
+  ]);
+});
+
+test('1.4 a comment edited or deleted after it was handled leaves the ledger as it was; the post shows edited, or leaves board.json', () => {
+  const { gh, end } = history();
+  const first = gh.run(R, end, [], config());
+  const ballot = first.ledger.find((e) => e.op === 'ballot' && e.actor === 'ben-example');
+  const talk = first.ledger.find((e) => e.op === 'say' && e.actor === 'ana-example');
+  gh.edit(ballot.cid, end + 1, '/close\nI changed my mind and want this closed now.');
+  gh.remove(talk.cid, end + 2);
+  const second = gh.run(R, end + 3, first.ledger, config());
+  assert.deepEqual(second.ledger, first.ledger);
+  const posts = second.board.problems.find((p) => p.n === 1).posts;
+  const edited = posts.find((p) => p.id === ballot.cid);
+  assert.equal(edited.edited, true);
+  assert.equal(edited.command, '/ballot build 15', 'the post names the command that was handled');
+  assert.match(edited.text, /changed my mind/);
+  assert.equal(posts.find((p) => p.id === talk.cid), undefined);
+  assert(second.ledger.some((e) => e.cid === talk.cid), 'the ledger keeps the event of the deleted comment');
+  const before = first.board.problems.find((p) => p.n === 1).posts.find((p) => p.id === ballot.cid);
+  assert.equal(before.edited, false);
+});
+
+function replay(dir, args) {
+  return spawnSync(process.execPath, [path.join(__dirname, 'replay.cjs'), ...args], { cwd: dir, encoding: 'utf8', timeout: 20000 });
+}
+const writeJsonl = (file, events) => fs.writeFileSync(file, events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : ''));
+
+test('1.4 replay.cjs rebuilds the problems, round and work of board.json from ledger.jsonl, refuses each refused event again, and fails on any difference', () => {
+  const { gh, end } = history();
+  const out = gh.run(R, end, [], config());
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-replay-'));
+  try {
+    writeJsonl(path.join(dir, 'ledger.jsonl'), out.ledger);
+    fs.writeFileSync(path.join(dir, 'board.json'), JSON.stringify(out.board, null, 2));
+    // With the ledger alone on the command line, it compares with board.json beside it.
+    let r = replay(dir, ['ledger.jsonl']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /1 refusal refused again/);
+    assert.match(r.stdout, /agree with board\.json/);
+    // A changed fact in the ledger.
+    const bent = JSON.parse(JSON.stringify(out.ledger));
+    bent.find((e) => e.op === 'ballot').detail.minutes = 61;
+    writeJsonl(path.join(dir, 'bent.jsonl'), bent);
+    r = replay(dir, ['bent.jsonl', 'board.json']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout + r.stderr, /ballot/);
+    // A refusal turned into something the rules accept.
+    const forged = JSON.parse(JSON.stringify(out.ledger));
+    const refusedEvent = forged.find((e) => e.op === 'refused');
+    refusedEvent.actor = STEWARD;
+    writeJsonl(path.join(dir, 'forged.jsonl'), forged);
+    r = replay(dir, ['forged.jsonl', 'board.json']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout + r.stderr, /refused, but the rules accept it/);
+    // A changed fact in board.json.
+    const board = JSON.parse(JSON.stringify(out.board));
+    board.problems.find((p) => p.n === 1).stage = 'accepted';
+    fs.writeFileSync(path.join(dir, 'other.json'), JSON.stringify(board));
+    r = replay(dir, ['ledger.jsonl', 'other.json']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout + r.stderr, /problem 1/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('1.4 an issue that is not a proposal, or a pull request, is ignored with its comments', () => {
+  const { gh, end } = history();
+  const out = gh.run(R, end, [], config());
+  assert(!out.ledger.some((e) => e.issue === 3 || e.issue === 4));
+  assert.deepEqual(out.board.problems.map((p) => p.n).sort(), [1, 2]);
+  assert(!out.replies.some((r) => r.issue === 3 || r.issue === 4));
+  assert(!out.labels.some((l) => l.issue === 3 || l.issue === 4));
+});
+
+test('1.4 a proposal with the marker or the label and three answers is filed; a missing answer is named once and read again after an edit', () => {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'Marker only', body: P.proposalBody(NEED) });
+  gh.open(2, 1, { by: 'omar-example', title: 'Old template, label only', body: P.proposalBody({ ...NEED, witness: '' }, { marker: false }), labels: ['proposal'] });
+  const thin = { who: 'Tenants in council flats.', trying: '', worked: '', witness: '' };
+  gh.open(3, 2, { by: 'ivy-example', title: 'Half a proposal', body: P.proposalBody(thin) });
+  const early = gh.say(3, 3, 'zoe-example', 'Same in my building.');
+  let out = gh.run(R, 5, [], config());
+  assert.deepEqual(out.ledger.filter((e) => e.op === 'nominate').map((e) => [e.issue, e.actor]), [[1, 'ana-example'], [2, 'omar-example']]);
+  const incomplete = out.ledger.filter((e) => e.op === 'incomplete');
+  assert.deepEqual(incomplete.map((e) => [e.issue, e.detail.missing]), [[3, [2, 3]]]);
+  const said = out.replies.filter((r) => r.issue === 3);
+  assert.equal(said.length, 1);
+  assert.match(said[0].body, /2\. What are they trying to do\?/);
+  assert.match(said[0].body, /3\. What would "it worked" look like\?/);
+  assert(!/1\. Who is stuck/.test(said[0].body));
+  assert.equal(out.board.problems.find((p) => p.n === 2).need.witness, null);
+  assert(!out.ledger.some((e) => e.cid === early), 'talk on a proposal that is not filed yet waits');
+  // A second run says nothing again.
+  out = gh.run(R, 6, out.ledger, config());
+  assert.equal(out.replies.length, 0);
+  // After an edit adds the answers, it is filed, and the talk that waited is handled after it.
+  gh.editIssue(3, 7, P.proposalBody({ ...thin, trying: 'Ask for a repair.', worked: 'They file one form.' }));
+  out = gh.run(R, 8, out.ledger, config());
+  assert.deepEqual(out.ledger.slice(-2).map((e) => [e.op, e.issue, e.cid]), [['nominate', 3, null], ['say', 3, early]]);
+  assert.equal(out.board.problems.find((p) => p.n === 3).need.trying, 'Ask for a repair.');
+});
+
+test('1.4 an issue closed as not planned leaves board.json; reopened, it comes back', () => {
+  const { gh, end } = history();
+  gh.close(2, 11.5, 'not_planned');
+  const late = gh.say(2, 11.7, 'kim-example', '/ballot check 10');
+  let out = gh.run(R, end, [], config());
+  assert.deepEqual(out.board.problems.map((p) => p.n), [1]);
+  const shelve = out.ledger.find((e) => e.op === 'shelve');
+  assert.equal(shelve.issue, 2);
+  assert(shelve.n < out.ledger.find((e) => e.op === 'close').n);
+  // A problem closed as not planned takes no ballots.
+  assert.match(out.ledger.find((e) => e.cid === late).detail.reason, /not planned/);
+  gh.reopen(2, end + 1);
+  out = gh.run(R, end + 2, out.ledger, config());
+  assert.equal(out.ledger.at(-1).op, 'unshelve');
+  assert.deepEqual(out.board.problems.map((p) => p.n).sort(), [1, 2]);
+  // An issue closed as completed stays on the board.
+  gh.close(2, end + 3, 'completed');
+  out = gh.run(R, end + 4, out.ledger, config());
+  assert.deepEqual(out.board.problems.map((p) => p.n).sort(), [1, 2]);
+});
+
+// A whole round on a simulated GitHub, run by the arbiter every few minutes. Its board.json is the
+// fixture the site is built against: board/fixtures/expected-board.json. UPDATE_FIXTURES=1 rewrites it.
+function wholeRound() {
+  const { gh } = history();
+  gh.say(1, 15, 'ana-example', '/say evidence\nThe desk keeps a photo of last week\'s slips.');
+  gh.say(1, 16, 'ben-example', '/claim 20');
+  gh.say(1, 17, 'ben-example', '/handoff https://example.org/patches/1 sha256:' + A1);
+  gh.say(1, 18, 'kim-example', '/claim');
+  gh.say(1, 19, 'kim-example', '/check pass sha256:' + A1 + '\nRead it against the three scenarios; all hold.');
+  gh.say(1, 20, STEWARD, '/decide accept');
+  gh.say(1, 30, STEWARD, '/use confirmed\nThe desk printed the new slip on Monday.');
+  gh.say(1, 31, STEWARD, '/next open');
+  let ledger = [];
+  let out;
+  for (const m of [2, 6, 9, 13, 16, 19, 25, 32, 40]) {
+    out = gh.run(R, m, ledger, config());
+    ledger = out.ledger;
+  }
+  return out;
+}
+
+test('1.4 a whole round, from proposal to recorded use, replays and matches board/fixtures/expected-board.json', () => {
+  const out = wholeRound();
+  assert(!out.ledger.some((e) => e.op === 'refused' && e.actor !== 'mallory-example'), 'only the planted refusal is refused');
+  const p = out.board.problems.find((x) => x.n === 1);
+  assert.equal(p.stage, 'accepted');
+  assert.deepEqual(p.work.steps.map((x) => x.stage), ['research', 'build', 'check', 'decision', 'use']);
+  assert.equal(p.outcome.decision, 'accepted');
+  assert.equal(out.board.round.id, 'R-02');
+  assert.equal(p.work.steps.find((x) => x.stage === 'check').independent, true, 'a check in a counted round is independent');
+  // Shifts and minutes count only steps in jobs that have both a check and a decision; people are listed by login.
+  const who = (l) => out.board.people.find((x) => x.who === l);
+  assert.deepEqual([who('ben-example').shifts, who('ben-example').minutes], [2, 30], 'the lease is the ballot time, as in Phase 0');
+  assert.deepEqual([who('kim-example').shifts, who('kim-example').minutes], [1, 15]);
+  assert.deepEqual([who('omar-example').shifts, who('omar-example').minutes], [0, 0]);
+  assert.deepEqual(out.board.people.map((x) => x.who), out.board.people.map((x) => x.who).slice().sort((a, b) => a.localeCompare(b)));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-round-'));
+  try {
+    writeJsonl(path.join(dir, 'ledger.jsonl'), out.ledger);
+    fs.writeFileSync(path.join(dir, 'board.json'), JSON.stringify(out.board, null, 2) + '\n');
+    const r = replay(dir, ['ledger.jsonl']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  const fixture = path.join(__dirname, 'fixtures', 'expected-board.json');
+  const text = JSON.stringify(out.board, null, 2) + '\n';
+  if (process.env.UPDATE_FIXTURES === '1') fs.writeFileSync(fixture, text);
+  assert.equal(fs.readFileSync(fixture, 'utf8'), text, 'board.json differs from the fixture; rerun with UPDATE_FIXTURES=1 if the change is meant');
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);
-  if (!r.ok) console.log('       ' + String(r.err && r.err.stack).split('\n').slice(0, 4).join('\n       '));
+  if (!r.ok) console.log('       ' + String(r.err && r.err.stack).split('\n').slice(0, 24).join('\n       '));
 }
 if (failed.length) {
   console.log('FAIL: ' + failed.length + ' of ' + results.length + ' public board tests failed.');
