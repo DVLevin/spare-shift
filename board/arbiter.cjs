@@ -27,6 +27,7 @@ function loadConfig(dir, now) {
     ...base,
     roles: readJson(path.join(dir, 'roles.json')),
     rules: readJson(path.join(dir, 'rules.json')),
+    blocked: fs.existsSync(path.join(dir, 'blocked.json')) ? readJson(path.join(dir, 'blocked.json')).logins : [],
     as_of: new Date(now).toISOString(),
     built: new Date(now).toISOString(),
   };

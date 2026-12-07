@@ -36,7 +36,7 @@ function main(argv) {
   try {
     core = R.replayCore(ledger, board);
   } catch (err) {
-    console.log('The ledger does not replay. ' + err.message);
+    console.log(err.code === 'RULES_VERSION' ? err.message : 'The ledger does not replay. ' + err.message);
     return 1;
   }
   const same = (a, b) => E.canonical(a) === E.canonical(b);

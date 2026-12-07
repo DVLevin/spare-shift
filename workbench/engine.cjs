@@ -363,6 +363,8 @@
   // The demo board above keeps its four fictional operators and its sealed ballots.
   // ---------------------------------------------------------------------------
   const ARBITER = 'arbiter';
+  // The version of the public board's rules. Every ledger event names it, so a replay can tell which rules made it.
+  const RULES = '1';
   const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
   const TALK = ['comment', 'position', 'question', 'objection', 'evidence'];
   const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -1014,5 +1016,5 @@
     return v;
   }
 
-  return { SCHEMA, ARBITER, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, RULES, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });

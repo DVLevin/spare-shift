@@ -96,7 +96,15 @@ function callOf(e) {
 // Fold: rebuild the engine state from the ledger, checking every event as it goes.
 // ---------------------------------------------------------------------------
 function newMeta() {
-  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map() };
+  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map(), daily: new Map(), replied: new Map() };
+}
+
+const dayKey = (login, ts) => String(login).toLowerCase() + '|' + String(ts).slice(0, 10);
+const replyKey = (login, n) => String(login).toLowerCase() + '|' + n;
+// One refusal reply per login per problem per hour.
+function replyDue(meta, key, ts) {
+  const last = meta.replied.get(key);
+  return last === undefined || Date.parse(ts) - last >= HOUR;
 }
 
 const HUMAN_TAG = Object.freeze({ kind: 'human', model: null, client: null, roles: [] });
@@ -127,8 +135,17 @@ function step(stage, e, o) {
 function absorb(meta, s, e) {
   if (e.cid !== null && e.cid !== undefined) meta.cids.set(e.cid, e);
   const d = e.detail || {};
+  // Commands count toward the daily limit of their login; plain talk does not.
+  if (e.cid !== null && e.cid !== undefined && !(e.op === 'say' && d.type === 'comment')) {
+    const k = dayKey(e.actor, e.ts);
+    meta.daily.set(k, (meta.daily.get(k) || 0) + 1);
+  }
   if (e.op === 'incomplete') meta.incomplete.add(e.issue);
-  else if (e.op === 'refused') meta.refusals++;
+  else if (e.op === 'refused') {
+    meta.refusals++;
+    const k = replyKey(e.actor, e.issue);
+    if (!d.limit && replyDue(meta, k, e.ts)) meta.replied.set(k, Date.parse(e.ts));
+  }
   else if (e.op === 'nominate') problemMeta(meta, e.issue).proposed = { who: e.actor, at: e.ts };
   else if (e.op === 'admit') problemMeta(meta, e.issue).admitted = e.ts;
   else if (e.op === 'ballot' || e.op === 'offer') meta.tags.set(operatorOf(s, e), e.tag);
@@ -164,8 +181,12 @@ function fail(e, msg) {
 }
 
 // A refused event must be refused again by the same rules, from the same state.
-function refusedAgain(s, e) {
+function refusedAgain(s, e, meta) {
   const d = e.detail || {};
+  if (d.limit === 'daily') {
+    if ((meta.daily.get(dayKey(e.actor, e.ts)) || 0) < DAILY) fail(e, 'a refusal by the daily limit, but the limit was not reached');
+    return;
+  }
   if (d.args === null) {
     if (!C.LINE_REASONS.includes(d.reason)) fail(e, 'a refusal of the command line with an unknown reason');
     return;
@@ -189,12 +210,17 @@ function fold(ledger) {
   let last = -Infinity;
   ledger.forEach((e, k) => {
     if (!e || e.n !== k + 1) throw new Error('Ledger line ' + (k + 1) + ' does not carry n = ' + (k + 1) + '.');
+    if (e.engine !== E.RULES) {
+      const err = new Error('Event ' + e.n + ' was written by rules version ' + e.engine + '. This copy knows version ' + E.RULES + '. Replay it with the engine of that version.');
+      err.code = 'RULES_VERSION';
+      throw err;
+    }
     const ts = Date.parse(e.ts);
     if (!Number.isFinite(ts) || ts < last) fail(e, 'its time is missing or earlier than the event before it');
     last = ts;
     if (e.op === 'incomplete') return absorb(meta, s, e);
     if (e.op === 'refused') {
-      refusedAgain(s, e);
+      refusedAgain(s, e, meta);
       return absorb(meta, s, e);
     }
     const call = callOf(e);
@@ -266,6 +292,9 @@ function incompleteReply(e) {
 // board.json. Every field marked untrusted in the plan is plain text from GitHub, never HTML.
 // ---------------------------------------------------------------------------
 const TEXT_MAX = 4000;
+const DAILY = 30;
+const HOUR = 60 * 60 * 1000;
+const LIMIT_REASON = 'The board handles at most 30 commands a day from one login. This one was not handled; send it again tomorrow (UTC).';
 const POSTS_MAX = 200;
 const EVENTS_MAX = 300;
 const FINISHED = ['accepted', 'declined', 'parked'];
@@ -351,6 +380,7 @@ function postsOf(s, meta, i, comments, cfg) {
       continue;
     }
     const login = person(c.user);
+    if (login && listed(cfg.blocked, login)) continue;
     const e = login ? meta.cids.get(c.id) : null;
     if (!e) continue;
     const head = C.readHeader(c.body, login);
@@ -456,7 +486,7 @@ function peopleOf(ledger, comments, cfg, props) {
   }
   for (const c of comments) {
     const login = person(c.user);
-    if (login && props.has(issueNumber(c)) && c.user.login !== cfg.arbiter) get(login).posts++;
+    if (login && !listed(cfg.blocked, login) && props.has(issueNumber(c)) && c.user.login !== cfg.arbiter) get(login).posts++;
   }
   const order = ['steward', 'maintainer', 'proposer', 'research', 'build', 'check'];
   return [...map.values()]
@@ -514,6 +544,7 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     repo: cfg.repo,
     as_of: cfg.as_of,
     built: cfg.built,
+    paused: cfg.paused === true,
     round: roundOf(s, cfg),
     roles: { stewards: cfg.roles.stewards.slice(), maintainers: cfg.roles.maintainers.slice(), approved: s.board.approved.slice() },
     problems,
@@ -553,7 +584,8 @@ function checkConfig(c) {
   need(c.roles && Array.isArray(c.roles.stewards) && Array.isArray(c.roles.maintainers), 'roles name stewards and maintainers.');
   need(c.rules && c.rules.first_round && c.rules.first_round.sealed === false, 'the first round is open; a sealed round is not built yet.');
   need(Number.isFinite(Date.parse(c.as_of)) && Number.isFinite(Date.parse(c.built)), 'as_of and built are times.');
-  return { ...c, max_replies: Number.isInteger(c.max_replies) && c.max_replies >= 0 ? c.max_replies : 20 };
+  need(c.blocked === undefined || Array.isArray(c.blocked), 'blocked is a list of logins.');
+  return { ...c, max_replies: Number.isInteger(c.max_replies) && c.max_replies >= 0 ? c.max_replies : 20, blocked: c.blocked || [], paused: c.paused === true };
 }
 
 const sameList = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
@@ -567,6 +599,7 @@ function reconcile(ledger, issues, comments, config) {
 
   const push = (e) => {
     e.n = out.length + 1;
+    e.engine = E.RULES;
     out.push(e);
     absorb(meta, s, e);
     last = Date.parse(e.ts);
@@ -603,6 +636,13 @@ function reconcile(ledger, issues, comments, config) {
 
   const props = new Map();
   for (const i of issues) if (C.isProposal(i)) props.set(i.number, i);
+  // Paused: nothing new is handled and nothing is said. The board shows what the ledger holds.
+  if (cfg.paused) return { ledger: out, board: buildBoard(s, meta, out, props, comments, cfg), replies: [], dropped: 0, labels: [] };
+  // A login in board/blocked.json is neither handled nor mirrored.
+  const allowed = (u) => {
+    const login = person(u);
+    return login && !listed(cfg.blocked, login) ? login : null;
+  };
 
   // What has not been handled yet, in the order GitHub created it.
   const items = [];
@@ -614,7 +654,7 @@ function reconcile(ledger, issues, comments, config) {
   }
   for (const c of comments) {
     const n = issueNumber(c);
-    if (!props.has(n) || meta.cids.has(c.id) || !person(c.user)) continue;
+    if (!props.has(n) || meta.cids.has(c.id) || !allowed(c.user)) continue;
     items.push({ at: c.created_at, rank: 1, id: c.id, kind: 'comment', comment: c, n });
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.rank - b.rank || a.id - b.id);
@@ -626,6 +666,11 @@ function reconcile(ledger, issues, comments, config) {
     const cl = C.commandLine(head.lines);
     const parsed = C.parseLine(cl.line);
     const extra = { src: c.html_url, cid: c.id, head, n };
+    // At most 30 commands a day from one login. The rest are recorded as refused, with no reply.
+    if (parsed && (meta.daily.get(dayKey(login, iso(clock))) || 0) >= DAILY) {
+      push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail: { tried: parsed.tried, args: parsed.tokens, reason: LIMIT_REASON, limit: 'daily' }, src: c.html_url, cid: c.id });
+      return;
+    }
     if (!parsed) {
       const args = { issue: n, type: 'comment', ref: c.id, url: c.html_url };
       if (agent) args.agent = agent;
@@ -650,15 +695,16 @@ function reconcile(ledger, issues, comments, config) {
         detail.card = req.card;
         if (req.title !== undefined) detail.title = req.title;
       }
+      const due = replyDue(meta, replyKey(login, n), iso(clock));
       const e = push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail, src: c.html_url, cid: c.id });
-      replies.push(refusalReply(e));
+      if (due) replies.push(refusalReply(e));
     }
   };
 
   for (const it of items) {
     const clock = Math.max(Date.parse(it.at), last);
     if (it.kind === 'issue') {
-      const login = person(it.issue.user);
+      const login = allowed(it.issue.user);
       if (!login) continue;
       const p = C.parseProposal(it.issue.body);
       if (p.missing.length) {

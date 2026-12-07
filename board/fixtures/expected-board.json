@@ -4,6 +4,7 @@
   "repo": "DVLevin/spare-shift",
   "as_of": "2026-12-08T09:40:00Z",
   "built": "2026-12-08T09:40:00Z",
+  "paused": false,
   "round": {
     "id": "R-02",
     "phase": "open",
@@ -846,7 +847,8 @@
         ]
       },
       "src": null,
-      "cid": null
+      "cid": null,
+      "engine": "1"
     },
     {
       "n": 2,
@@ -869,7 +871,8 @@
         }
       },
       "src": null,
-      "cid": null
+      "cid": null,
+      "engine": "1"
     },
     {
       "n": 3,
@@ -888,7 +891,8 @@
       "issue": 1,
       "detail": {},
       "src": "https://github.com/DVLevin/spare-shift/issues/1",
-      "cid": null
+      "cid": null,
+      "engine": "1"
     },
     {
       "n": 4,
@@ -907,7 +911,8 @@
       "issue": 2,
       "detail": {},
       "src": "https://github.com/DVLevin/spare-shift/issues/2",
-      "cid": null
+      "cid": null,
+      "engine": "1"
     },
     {
       "n": 5,
@@ -949,7 +954,8 @@
         "title": "A readable hold slip"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000400001",
-      "cid": 4000400001
+      "cid": 4000400001,
+      "engine": "1"
     },
     {
       "n": 6,
@@ -969,7 +975,8 @@
         "minutes": 15
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000500002",
-      "cid": 4000500002
+      "cid": 4000500002,
+      "engine": "1"
     },
     {
       "n": 7,
@@ -988,7 +995,8 @@
         "role": "check"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000600003",
-      "cid": 4000600003
+      "cid": 4000600003,
+      "engine": "1"
     },
     {
       "n": 8,
@@ -1009,7 +1017,8 @@
         "reason": "Only a maintainer can close the round. Maintainers are listed in board/roles.json."
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000700004",
-      "cid": 4000700004
+      "cid": 4000700004,
+      "engine": "1"
     },
     {
       "n": 9,
@@ -1030,7 +1039,8 @@
         "type": "comment"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4000900006",
-      "cid": 4000900006
+      "cid": 4000900006,
+      "engine": "1"
     },
     {
       "n": 10,
@@ -1072,7 +1082,8 @@
         "title": null
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001000007",
-      "cid": 4001000007
+      "cid": 4001000007,
+      "engine": "1"
     },
     {
       "n": 11,
@@ -1094,7 +1105,8 @@
         "minutes": 10
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/2#issuecomment-4001100008",
-      "cid": 4001100008
+      "cid": 4001100008,
+      "engine": "1"
     },
     {
       "n": 12,
@@ -1117,7 +1129,8 @@
         "ballots": 1
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001200009",
-      "cid": 4001200009
+      "cid": 4001200009,
+      "engine": "1"
     },
     {
       "n": 13,
@@ -1139,7 +1152,8 @@
         "login": "ben-example"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001250010",
-      "cid": 4001250010
+      "cid": 4001250010,
+      "engine": "1"
     },
     {
       "n": 14,
@@ -1160,7 +1174,8 @@
         "until": "2026-12-08T09:28:00.000Z"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001300011",
-      "cid": 4001300011
+      "cid": 4001300011,
+      "engine": "1"
     },
     {
       "n": 15,
@@ -1180,7 +1195,8 @@
         "url": "https://example.org/notes/1"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001400012",
-      "cid": 4001400012
+      "cid": 4001400012,
+      "engine": "1"
     },
     {
       "n": 16,
@@ -1201,7 +1217,8 @@
         "type": "evidence"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001500013",
-      "cid": 4001500013
+      "cid": 4001500013,
+      "engine": "1"
     },
     {
       "n": 17,
@@ -1222,7 +1239,8 @@
         "until": "2026-12-08T09:31:00.000Z"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001600014",
-      "cid": 4001600014
+      "cid": 4001600014,
+      "engine": "1"
     },
     {
       "n": 18,
@@ -1244,7 +1262,8 @@
         "url": "https://example.org/patches/1"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001700015",
-      "cid": 4001700015
+      "cid": 4001700015,
+      "engine": "1"
     },
     {
       "n": 19,
@@ -1266,7 +1285,8 @@
         "login": "kim-example"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001750016",
-      "cid": 4001750016
+      "cid": 4001750016,
+      "engine": "1"
     },
     {
       "n": 20,
@@ -1287,7 +1307,8 @@
         "until": "2026-12-08T09:33:00.000Z"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001800017",
-      "cid": 4001800017
+      "cid": 4001800017,
+      "engine": "1"
     },
     {
       "n": 21,
@@ -1310,7 +1331,8 @@
         "independent": true
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4001900018",
-      "cid": 4001900018
+      "cid": 4001900018,
+      "engine": "1"
     },
     {
       "n": 22,
@@ -1333,7 +1355,8 @@
         "patch": 1
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4002000019",
-      "cid": 4002000019
+      "cid": 4002000019,
+      "engine": "1"
     },
     {
       "n": 23,
@@ -1355,7 +1378,8 @@
         "use": "confirmed"
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003000020",
-      "cid": 4003000020
+      "cid": 4003000020,
+      "engine": "1"
     },
     {
       "n": 24,
@@ -1383,7 +1407,8 @@
         }
       },
       "src": "https://github.com/DVLevin/spare-shift/issues/1#issuecomment-4003100021",
-      "cid": 4003100021
+      "cid": 4003100021,
+      "engine": "1"
     }
   ],
   "people": [

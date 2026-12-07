@@ -973,6 +973,85 @@ test('1.13 /decide accept on a card that changes another project needs a link to
 });
 
 // ---------------------------------------------------------------------------
+// 1.14 Safety switches
+// ---------------------------------------------------------------------------
+test('1.14 with paused set, the arbiter handles nothing new, replies to nothing, and board.json says paused', () => {
+  const { gh, end } = history();
+  const before = gh.run(R, 5, [], config());
+  assert.equal(before.board.paused, false);
+  const paused = gh.run(R, end, before.ledger, config({ paused: true }));
+  assert.deepEqual(paused.ledger, before.ledger);
+  assert.deepEqual([paused.replies, paused.labels], [[], []]);
+  assert.equal(paused.board.paused, true);
+  const resumed = gh.run(R, end + 1, before.ledger, config());
+  assert(resumed.ledger.length > before.ledger.length);
+});
+
+test('1.14 one login gets at most 30 commands handled a day, the rest refused without a reply; one refusal reply per login per problem per hour', () => {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(2, 0.5, { by: 'ana-example', title: 'Another', body: P.proposalBody(NEED), labels: ['proposal'] });
+  const spam = [];
+  for (let k = 0; k < 32; k++) spam.push(gh.say(1, 1 + k / 10, 'zoe-example', '/say question\nQuestion ' + k + '.'));
+  const talk = gh.say(1, 5, 'zoe-example', 'Plain talk is not a command.');
+  const tomorrow = gh.say(1, 24 * 60, 'zoe-example', '/say question\nA new day.');
+  const r = [10, 11, 12, 75].map((m) => gh.say(1, m, 'mallory-example', '/close'));
+  const other = gh.say(2, 13, 'mallory-example', '/close');
+  const out = gh.run(R, 24 * 60 + 5, [], config());
+  const at = (id) => out.ledger.find((e) => e.cid === id);
+  assert.deepEqual(spam.slice(0, 30).map((id) => at(id).op), Array(30).fill('say'));
+  for (const id of spam.slice(30)) {
+    assert.deepEqual([at(id).op, at(id).detail.limit], ['refused', 'daily']);
+    assert.match(at(id).detail.reason, /at most 30 commands a day/);
+    assert(!out.replies.some((x) => x.event === at(id).n));
+  }
+  assert.equal(at(talk).op, 'say');
+  assert.equal(at(tomorrow).op, 'say');
+  const replied = r.map((id) => out.replies.some((x) => x.event === at(id).n));
+  assert.deepEqual(replied, [true, false, false, true]);
+  assert(out.replies.some((x) => x.event === at(other).n), 'another problem gets its own reply');
+  // Replay agrees: a daily-limit refusal is refused again only when the limit was reached.
+  assert.doesNotThrow(() => R.fold(out.ledger));
+  const forged = JSON.parse(JSON.stringify(out.ledger));
+  const first = forged.find((e) => e.cid === spam[0]);
+  Object.assign(first, { op: 'refused', detail: { tried: 'say', args: ['question'], reason: at(spam[30]).detail.reason, limit: 'daily' } });
+  assert.throws(() => R.fold(forged), /limit/);
+});
+
+test('1.14 posts by a login in board/blocked.json are neither mirrored nor handled', () => {
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(2, 1, { by: 'spam-example', title: 'Spam', body: P.proposalBody(NEED), labels: ['proposal'] });
+  const c = gh.say(1, 2, 'spam-example', 'Buy things.');
+  const cmd = gh.say(1, 3, 'Spam-Example', '/ballot build 15');
+  const out = gh.run(R, 10, [], config({ blocked: ['spam-example'] }));
+  assert(!out.ledger.some((e) => e.actor.toLowerCase() === 'spam-example' || e.issue === 2));
+  assert(!out.board.problems.some((p) => p.n === 2));
+  assert(!out.board.problems[0].posts.some((p) => p.id === c || p.id === cmd));
+  assert(!out.board.people.some((x) => x.who.toLowerCase() === 'spam-example'));
+});
+
+test('1.14 every ledger event names the rules version that made it; replay says so plainly about a version it does not know', () => {
+  const { gh, end } = history();
+  const out = gh.run(R, end, [], config());
+  assert(out.ledger.every((e) => e.engine === E.RULES));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-version-'));
+  try {
+    const later = JSON.parse(JSON.stringify(out.ledger));
+    later[later.length - 1].engine = '99';
+    writeJsonl(path.join(dir, 'ledger.jsonl'), later);
+    fs.writeFileSync(path.join(dir, 'board.json'), JSON.stringify(out.board));
+    const r = replay(dir, ['ledger.jsonl']);
+    assert.notEqual(r.status, 0);
+    assert.match(r.stdout, /written by rules version 99/);
+    assert.match(r.stdout, new RegExp('knows version ' + E.RULES));
+    assert(!/DIFFERENT|does not replay/.test(r.stdout));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // 1.8 Workflows
 // ---------------------------------------------------------------------------
 const ROOT = path.join(__dirname, '..');
