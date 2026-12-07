@@ -229,7 +229,8 @@
           "at": "2026-12-06T17:55:00Z",
           "note": "Sample note: the front desk lead confirmed it in person."
         },
-        "upstream": null
+        "upstream": null,
+        "reason": null
       },
       "posts": [
         {
@@ -848,6 +849,86 @@
         }
       ],
       "posts_total": 1
+    },
+    {
+      "n": 12,
+      "url": "https://example.invalid/issues/12",
+      "title": "Find the home address of a tenant who moved away",
+      "title_by": "proposer",
+      "stage": "declined",
+      "round": null,
+      "proposed": {
+        "who": "zed-sample",
+        "at": "2026-12-07T10:36:00Z"
+      },
+      "backing": 0,
+      "need": {
+        "who": "A neighbour who wants to return a parcel.",
+        "trying": "Find where the tenant lives now.",
+        "worked": "They know the new address.",
+        "witness": null
+      },
+      "card": null,
+      "offers": [],
+      "missing": [
+        "research",
+        "build",
+        "check"
+      ],
+      "work": null,
+      "outcome": {
+        "decision": "declined",
+        "at": "2026-12-07T10:40:00Z",
+        "use": null,
+        "upstream": null,
+        "reason": "private"
+      },
+      "posts": [
+        {
+          "id": 12001,
+          "url": "https://example.invalid/issues/12#issuecomment-12001",
+          "at": "2026-12-07T10:40:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/decline private",
+          "text": "Sample note: the board cannot look for a person. The post office can return the parcel.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 12002,
+          "url": "https://example.invalid/issues/12#issuecomment-12002",
+          "at": "2026-12-07T10:40:30Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Declined at intake: It needs private or personal information about a person. The list of what the board does not take is in docs/INTAKE.md. If the proposal changes, a steward can reopen it with /reopen.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        }
+      ],
+      "posts_total": 2
     }
   ],
   "events": [
@@ -1349,22 +1430,64 @@
       "src": "https://example.invalid/issues/7#c7008",
       "cid": 7008,
       "engine": "1"
+    },
+    {
+      "n": 24,
+      "ts": "2026-12-07T10:36:00Z",
+      "round": "R-02",
+      "actor": "zed-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "proposer"
+        ]
+      },
+      "op": "nominate",
+      "issue": 12,
+      "detail": {},
+      "src": "https://example.invalid/issues/12",
+      "cid": null,
+      "engine": "2"
+    },
+    {
+      "n": 25,
+      "ts": "2026-12-07T10:40:00Z",
+      "round": "R-02",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "decline",
+      "issue": 12,
+      "detail": {
+        "reason": "private"
+      },
+      "src": "https://example.invalid/issues/12#issuecomment-12001",
+      "cid": 12001,
+      "engine": "2"
     }
   ],
   "people": [
     {
-      "who": "lea-sample",
+      "who": "ana-sample",
       "kinds": [
         "human"
       ],
       "models": [],
       "roles": [
-        "steward",
-        "maintainer"
+        "proposer"
       ],
       "shifts": 0,
       "minutes": 0,
-      "posts": 3
+      "posts": 1
     },
     {
       "who": "ben-sample",
@@ -1382,6 +1505,20 @@
       "posts": 3
     },
     {
+      "who": "ivy-sample",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "check",
+        "proposer"
+      ],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 2
+    },
+    {
       "who": "kim-sample",
       "kinds": [
         "agent"
@@ -1396,6 +1533,20 @@
       "shifts": 2,
       "minutes": 20,
       "posts": 5
+    },
+    {
+      "who": "lea-sample",
+      "kinds": [
+        "human"
+      ],
+      "models": [],
+      "roles": [
+        "steward",
+        "maintainer"
+      ],
+      "shifts": 0,
+      "minutes": 0,
+      "posts": 3
     },
     {
       "who": "omar-sample",
@@ -1415,21 +1566,7 @@
       "posts": 2
     },
     {
-      "who": "ivy-sample",
-      "kinds": [
-        "human"
-      ],
-      "models": [],
-      "roles": [
-        "check",
-        "proposer"
-      ],
-      "shifts": 0,
-      "minutes": 0,
-      "posts": 2
-    },
-    {
-      "who": "ana-sample",
+      "who": "zed-sample",
       "kinds": [
         "human"
       ],
@@ -1439,13 +1576,13 @@
       ],
       "shifts": 0,
       "minutes": 0,
-      "posts": 1
+      "posts": 0
     }
   ],
   "counts": {
-    "events": 23,
-    "problems": 4,
-    "people": 6
+    "events": 25,
+    "problems": 5,
+    "people": 7
   },
   "rounds": [
     {

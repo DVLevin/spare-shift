@@ -26,7 +26,7 @@ DEFAULT_BOARD_URL = 'https://dvlevin.github.io/spare-shift/data/board.json'
 
 # The same rules as board/commands.cjs. test_mcp_server.py checks that the lists match.
 COMMANDS = ('admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide',
-            'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke')
+            'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke', 'decline', 'reopen')
 NOT_FOR_ASSISTANTS = ('admit',)
 ASSISTANT_COMMANDS = tuple(c for c in COMMANDS if c not in NOT_FOR_ASSISTANTS)
 AGENT_WORD = re.compile(r'[A-Za-z0-9 ._-]{1,60}')
@@ -221,7 +221,8 @@ def work_view(w):
 def outcome_view(o):
     if not isinstance(o, dict):
         return None
-    v = pick(o, ('decision', 'at', 'upstream'))
+    # reason is one of the nine words of docs/INTAKE.md, checked by the board's rules, or null.
+    v = pick(o, ('decision', 'at', 'upstream', 'reason'))
     use = o.get('use')
     if isinstance(use, dict):
         v['use'] = pick(use, ('state', 'at'))

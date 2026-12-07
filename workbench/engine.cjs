@@ -364,7 +364,11 @@
   // ---------------------------------------------------------------------------
   const ARBITER = 'arbiter';
   // The version of the public board's rules. Every ledger event names it, so a replay can tell which rules made it.
-  const RULES = '1';
+  // Version 2 added /decline and /reopen at intake. A version 1 ledger replays under version 2 unchanged.
+  const RULES = '2';
+  const RULES_KNOWN = ['1', '2'];
+  // What the board does not take. A steward declines a proposal at intake with one of these words (docs/INTAKE.md).
+  const INTAKE = ['private', 'access', 'advice', 'no-witness', 'no-consent', 'private-gain', 'harm', 'not-a-card', 'duplicate'];
   const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
   const TALK = ['comment', 'position', 'question', 'objection', 'evidence'];
   const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -545,6 +549,7 @@
         check(i, NO_PROBLEM);
         check(!i.shelved, 'This problem was closed as not planned.');
         check(i.status !== 'closed', 'This problem is finished with its outcome; it takes no more ballots or offers.');
+        check(i.status !== 'declined', 'This proposal was declined at intake. A steward can reopen it with /reopen.');
         check(i.status === 'open', 'A steward must admit this problem with a card first.');
         return;
       }
@@ -652,6 +657,7 @@
         check(steward(), 'Only a steward can admit a card. Stewards are listed in board/roles.json.');
         check(i, NO_PROBLEM);
         check(!i.shelved, 'This problem was closed as not planned.');
+        check(i.status !== 'declined', 'This proposal was declined at intake. A steward reopens it with /reopen before it can get a card.');
         check(i.status === 'intake', 'This problem already has a card. A frozen card never changes.');
       } else {
         open();
@@ -942,6 +948,22 @@
         i.objections.push({ id: args.ref, by: me, url: link(args.url), open: true, answer: null });
       }
       log(i.id, { type: args.type });
+    } else if (pub && op === 'decline') {
+      // A steward declines a proposal that has no card, with one reason word from docs/INTAKE.md. A recorded result.
+      check(steward(), 'Only a steward can decline a proposal. Stewards are listed in board/roles.json.');
+      check(i, NO_PROBLEM);
+      check(!i.shelved, 'This problem was closed as not planned.');
+      check(i.status === 'intake', 'Only a proposal without a card can be declined at intake.');
+      check(INTAKE.includes(args.reason), 'A reason is ' + INTAKE.slice(0, -1).join(', ') + ' or ' + INTAKE.at(-1) + '. See docs/INTAKE.md.');
+      i.status = 'declined';
+      log(i.id, { reason: args.reason });
+    } else if (pub && op === 'reopen') {
+      // A declined proposal returns to the stewards, for example after its proposer edited it.
+      check(steward(), 'Only a steward can reopen a proposal. Stewards are listed in board/roles.json.');
+      check(i, NO_PROBLEM);
+      check(i.status === 'declined', 'Only a proposal declined at intake can be reopened.');
+      i.status = 'intake';
+      log(i.id);
     } else if (pub && op === 'answer') {
       // The steward of the card answers an objection. Before there is a card, any steward may.
       check(i, NO_PROBLEM);
@@ -1016,5 +1038,5 @@
     return v;
   }
 
-  return { SCHEMA, ARBITER, RULES, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, RULES, RULES_KNOWN, INTAKE, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
 });

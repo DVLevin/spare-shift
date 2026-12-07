@@ -1295,6 +1295,113 @@ test('2.1 the clone path is still on the Join page as the second way', () => {
   assert(html.indexOf('id="clone-h"') > html.indexOf('class="steps"'), 'the clone path comes after the one command');
 });
 
+// ---------------------------------------------------------------------------
+// 2.2 What the board does not take
+// ---------------------------------------------------------------------------
+const C = require('./commands.cjs');
+const WORDS = ['private', 'access', 'advice', 'no-witness', 'no-consent', 'private-gain', 'harm', 'not-a-card', 'duplicate'];
+function intakeBoard(gh) {
+  gh.open(1, 0, { by: 'ana-example', title: 'Find out who lives at this address', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.open(2, 0.5, { by: 'omar-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+}
+function replays(out) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spare-shift-intake-'));
+  try {
+    writeJsonl(path.join(dir, 'ledger.jsonl'), out.ledger);
+    fs.writeFileSync(path.join(dir, 'board.json'), JSON.stringify(out.board));
+    const r = replay(dir, ['ledger.jsonl']);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('2.2 docs/INTAKE.md and the Bring a problem page list what the board does not take, in the same words', () => {
+  const doc = [...fs.readFileSync(path.join(ROOT, 'docs', 'INTAKE.md'), 'utf8').matchAll(/^([0-9])\. `([a-z-]+)`: (.+)$/gm)];
+  assert.deepEqual(doc.map((m) => m[2]), WORDS, 'the nine reason words, in order');
+  const sentences = doc.map((m) => m[3]);
+  const html = fs.readFileSync(path.join(ROOT, 'site', 'bring.html'), 'utf8');
+  const list = /<ol id="not-taken"[^>]*>([\s\S]*?)<\/ol>/.exec(html);
+  assert(list, 'the Bring a problem page has the list');
+  assert.deepEqual([...list[1].matchAll(/<li>([^<]*)<\/li>/g)].map((m) => m[1]), sentences);
+  assert.deepEqual(WORDS.map((w) => C.INTAKE[w]), sentences, 'the arbiter replies with the same sentences');
+  const site = JSON.parse(/const DECLINE_REASON = (\{[^}]*\});/.exec(fs.readFileSync(path.join(ROOT, 'site', 'common.js'), 'utf8'))[1]);
+  assert.deepEqual(WORDS.map((w) => site[w]), sentences, 'the site shows a reason from its own fixed table');
+  assert.match(html, /href="https:\/\/github\.com\/DVLevin\/spare-shift\/blob\/main\/docs\/INTAKE\.md"/);
+});
+
+test('2.2 a steward\'s /decline <reason> on a proposal with no card is recorded, replied with its sentence, finished as declined at intake, and labelled declined', () => {
+  const gh = new GitHub(T0);
+  intakeBoard(gh);
+  const decline = gh.say(1, 2, STEWARD, '/decline private\nIt asks us to find a person.');
+  const out = gh.run(R, 5, [], config());
+  const e = out.ledger.find((x) => x.cid === decline);
+  assert.deepEqual([e.op, e.actor, e.issue, e.detail], ['decline', STEWARD, 1, { reason: 'private' }]);
+  const reply = out.replies.find((r) => r.event === e.n);
+  assert(reply && reply.body.includes(C.INTAKE.private), 'the reply gives the sentence of the reason');
+  assert.match(reply.body, /declined at intake/i);
+  const p = out.board.problems.find((x) => x.n === 1);
+  assert.deepEqual([p.stage, p.card, p.work], ['declined', null, null]);
+  assert.deepEqual(p.outcome, { decision: 'declined', at: e.ts, use: null, upstream: null, reason: 'private' });
+  assert.equal(out.board.problems.find((x) => x.n === 2).outcome, null);
+  assert.deepEqual(out.labels.find((l) => l.issue === 1), { issue: 1, add: ['declined'], remove: [] });
+  assert(!JSON.stringify(out.ledger).includes('find a person'), 'the note stays on GitHub');
+  replays(out);
+});
+
+test('2.2 /decline with a reason that is not on the list, or from anyone but a steward, is refused', () => {
+  const gh = new GitHub(T0);
+  intakeBoard(gh);
+  const ids = {
+    other: gh.say(1, 1, 'mallory-example', '/decline private'),
+    proposer: gh.say(1, 2, 'ana-example', '/decline duplicate'),
+    unknown: gh.say(1, 3, STEWARD, '/decline boring'),
+    none: gh.say(1, 4, STEWARD, '/decline'),
+    two: gh.say(1, 5, STEWARD, '/decline private harm'),
+  };
+  gh.say(2, 6, STEWARD, P.admitBody(card()));
+  ids.carded = gh.say(2, 7, STEWARD, '/decline duplicate');
+  const out = gh.run(R, 10, [], config());
+  const why = (k) => out.ledger.find((x) => x.cid === ids[k]);
+  for (const k of Object.keys(ids)) assert.equal(why(k).op, 'refused', k);
+  for (const k of ['other', 'proposer']) assert.match(why(k).detail.reason, /Only a steward can decline/);
+  assert.match(why('unknown').detail.reason, /private, access, advice, no-witness, no-consent, private-gain, harm, not-a-card or duplicate/);
+  for (const k of ['none', 'two']) assert.match(why(k).detail.reason, /\/decline <reason>/);
+  assert.match(why('carded').detail.reason, /only a proposal without a card/i);
+  assert(!out.ledger.some((x) => x.op === 'decline'));
+  assert.deepEqual(out.board.problems.map((x) => x.stage), ['proposed', 'carded']);
+  replays(out);
+});
+
+test('2.2 a declined proposal that is edited returns to proposed when a steward sends /reopen, and the ledger records it', () => {
+  const gh = new GitHub(T0);
+  intakeBoard(gh);
+  gh.say(1, 1, STEWARD, '/decline not-a-card');
+  let out = gh.run(R, 2, [], config());
+  assert.equal(out.board.problems[0].stage, 'declined');
+  gh.editIssue(1, 3, P.proposalBody({ ...NEED, worked: 'The tenant gets an answer from the council within a week.' }));
+  const early = gh.say(1, 4, 'ana-example', '/reopen');
+  const again = gh.say(2, 4.5, STEWARD, '/reopen');
+  const reopen = gh.say(1, 5, STEWARD, '/reopen\nThe proposal now says what "it worked" looks like.');
+  const admit = gh.say(1, 6, STEWARD, P.admitBody(card()));
+  out = gh.run(R, 10, out.ledger, config());
+  assert.match(out.ledger.find((x) => x.cid === early).detail.reason, /Only a steward can reopen/);
+  assert.match(out.ledger.find((x) => x.cid === again).detail.reason, /Only a proposal declined at intake can be reopened/);
+  const e = out.ledger.find((x) => x.cid === reopen);
+  assert.deepEqual([e.op, e.actor, e.issue, e.detail], ['reopen', STEWARD, 1, {}]);
+  assert(out.replies.some((r) => r.event === e.n && /reopened/i.test(r.body)));
+  assert.equal(out.ledger.find((x) => x.cid === admit).op, 'admit', 'a reopened proposal can get a card');
+  const p = out.board.problems[0];
+  assert.deepEqual([p.stage, p.outcome], ['carded', null]);
+  replays(out);
+  // Between the reopen and the card: proposed again, and the label declined comes off.
+  gh.at(2.5, (w) => (w.issues.get(1).labels = [{ name: 'proposal' }, { name: 'declined' }]));
+  const mid = gh.run(R, 5.5, [], config());
+  assert.deepEqual([mid.board.problems[0].stage, mid.board.problems[0].outcome], ['proposed', null]);
+  assert.deepEqual(mid.labels.find((l) => l.issue === 1), { issue: 1, add: [], remove: ['declined'] });
+  replays(mid);
+});
+
 (async () => {
 await Promise.all(pending);
 const failed = results.filter((r) => !r.ok);

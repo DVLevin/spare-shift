@@ -21,6 +21,12 @@
   const STATIONS = ['research', 'build', 'check', 'decision', 'use'];
   const POST_TYPES = ['comment', 'position', 'question', 'objection', 'answer', 'evidence', 'command', 'receipt', 'refusal'];
   const TAG_ROLES = ['steward', 'maintainer', 'proposer'];
+  // Why a proposal was declined at intake, by its reason word (docs/INTAKE.md). The page shows only these
+  // sentences, never words from the board file. A word not in this table shows no reason.
+  const DECLINE_REASON = {"private": "It needs private or personal information about a person.", "access": "It needs a login, a key or paid access to do the work.", "advice": "It asks for medical, legal or financial advice for a particular person.", "no-witness": "Nobody could try the result and say whether it worked.", "no-consent": "It changes someone else's project and that project has not agreed.", "private-gain": "The main result is one company's private gain.", "harm": "It is illegal, harmful or meant to deceive.", "not-a-card": "Nobody can say what \"it worked\" would look like.", "duplicate": "The board already has it."};
+  const reasonOf = (word) => (typeof word === 'string' && Object.hasOwn(DECLINE_REASON, word) ? DECLINE_REASON[word] : null);
+  // A proposal declined at intake: declined, with no card.
+  const declinedAtIntake = (p) => p.stage === 'declined' && !p.card;
 
   // ---------- Which data this page reads
   const params = new URLSearchParams(location.search);
@@ -185,6 +191,7 @@
         decision: oneOf(outcome.decision, ['accepted', 'declined', 'parked']), at: iso(outcome.at),
         use: isObj(outcome.use) ? { state: oneOf(outcome.use.state, ['confirmed', 'failed', 'unknown']), at: iso(outcome.use.at), note: text(outcome.use.note, 2000) || null } : null,
         upstream: cap(str(outcome.upstream), 600) || null,
+        reason: reasonOf(outcome.reason) ? outcome.reason : null,
       },
       posts: arr(o.posts).slice(-200).map(normPost),
       posts_total: nonneg(o.posts_total),
@@ -530,6 +537,8 @@
         const out = oneOf(d.outcome, ['accepted', 'declined']);
         return [A, out ? ' ' + out + ' ' : ' decided on ', R || 'a problem'];
       }
+      case 'decline': return [A, ' declined ', R || 'a proposal', ' at intake', reasonOf(d.reason) ? ': ' + reasonOf(d.reason) : ''];
+      case 'reopen': return [A, ' reopened ', R || 'a proposal'];
       case 'record_use': return [A, ' recorded use of ', R || 'a problem', oneOf(d.use, ['confirmed', 'failed', 'unknown']) ? ': ' + d.use : ''];
       case 'next_round': {
         const r = obj(d.rules);
@@ -648,6 +657,6 @@
     initials, tagEl, miniTag, describe, badge, logo, thumb, stationMark,
     stations, trackEl, leaseEl, claimLive, isRehearsal,
     sentence, feedItem, banner, paused, copy, copyButton, boardMissing, boardError,
-    anyRehearsal, hasUse, awaitingUse,
+    anyRehearsal, hasUse, awaitingUse, reasonOf, declinedAtIntake,
   };
 })();

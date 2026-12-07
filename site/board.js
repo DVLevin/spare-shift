@@ -11,14 +11,16 @@
     proposed: 'Needs backing', carded: 'Open for volunteers', in_work: 'In work', decision: 'Waiting for a decision',
     accepted: 'Accepted', declined: 'Declined', parked: 'Parked', other: 'Unknown stage',
   };
-  const stageWord = (p) => (SS.awaitingUse(p) ? 'Accepted, use not yet confirmed' : STAGE_WORD[p.stage]);
+  const stageWord = (p) => (SS.awaitingUse(p) ? 'Accepted, use not yet confirmed' : SS.declinedAtIntake(p) ? 'Declined at intake' : STAGE_WORD[p.stage]);
+  // The reason of a decline at intake, from the site's own table. Never text from the board file.
+  const reasonLine = (p) => (SS.declinedAtIntake(p) ? h('p', { class: 'meta reason' }, 'Declined at intake: ' + (SS.reasonOf(p.outcome && p.outcome.reason) || 'no reason recorded.')) : null);
   const LANES = [
     { id: 'in_work', stages: ['in_work'], title: 'In work', help: 'This round’s job. Volunteers hold its stages one claim at a time.' },
     { id: 'decision', stages: ['decision'], title: 'Waiting for a decision', help: 'Checked by someone who wrote none of it. The maintainer accepts or declines.' },
     { id: 'awaiting_use', stages: ['accepted'], awaiting: true, hideEmpty: true, title: 'Accepted, use not yet confirmed', help: 'Accepted by the maintainer. Not finished until the steward records whether it was used.' },
     { id: 'carded', stages: ['carded'], title: 'Open for volunteers', help: 'A steward wrote and froze the card. Cast a ballot or offer a role with your assistant.' },
     { id: 'proposed', stages: ['proposed'], title: 'Needs backing', help: 'Brought by someone and waiting for a steward. Back the ones you want worked.' },
-    { id: 'finished', stages: ['accepted', 'declined', 'parked'], awaiting: false, title: 'Finished', help: 'Declined, parked, or accepted with a use receipt. Each one is a recorded result.' },
+    { id: 'finished', stages: ['accepted', 'declined', 'parked'], awaiting: false, title: 'Finished', help: 'Declined at intake, declined, parked, or accepted with a use receipt. Each one is a recorded result.' },
     { id: 'other', stages: ['other'], title: 'Other', help: 'Problems in a stage this page does not know yet.', hideEmpty: true },
   ];
   const NEED_Q = [
@@ -100,9 +102,11 @@
         backingEl(p)),
       h('h3', { id }, p.n ? h('a', { href: '#p=' + p.n, dataset: { key: 'p-' + p.n } }, bdi(p.title)) : bdi(p.title)),
       needLine,
+      reasonLine(p),
       SS.trackEl(p, b, false),
       p.work && SS.claimLive(p.work.claim) ? SS.leaseEl(p.work.claim) : null,
-      p.stage === 'proposed' ? h('p', { class: 'meta' }, 'No card yet, so no roles to take. A steward writes the card first.') : holders(p),
+      p.stage === 'proposed' ? h('p', { class: 'meta' }, 'No card yet, so no roles to take. A steward writes the card first.')
+        : SS.declinedAtIntake(p) ? h('p', { class: 'meta' }, 'No card was written. A steward can reopen it if the proposal changes.') : holders(p),
       h('p', { class: 'meta' },
         h('span', { class: 'row' }, 'Brought by', SS.tagEl(p.proposed.who, { kind: 'human', model: null, client: null, roles: [] }, { small: true }), SS.timeEl(p.proposed.at)),
         h('span', null, SS.plural(Math.max(p.posts_total, p.posts.length), 'post')),
@@ -248,7 +252,10 @@
         s.artifact && s.artifact.digest ? h('span', { class: 'art' }, 'Artifact digest: ', bdi(s.artifact.digest)) : null,
         s.stage === 'check' && rehearsal ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL + '. Not an independent check.') : null);
     });
-    if (p.outcome && p.outcome.decision && !steps.some((s) => s.stage === 'decision')) {
+    if (SS.declinedAtIntake(p)) {
+      items.push(h('li', null, h('span', { class: 'what' }, 'Declined at intake'), SS.timeEl(p.outcome && p.outcome.at),
+        h('span', null, SS.reasonOf(p.outcome && p.outcome.reason) || 'No reason recorded.')));
+    } else if (p.outcome && p.outcome.decision && !steps.some((s) => s.stage === 'decision')) {
       items.push(h('li', null, h('span', { class: 'what' }, 'Outcome: ' + p.outcome.decision), SS.timeEl(p.outcome.at)));
     }
     const use = p.outcome && p.outcome.use;

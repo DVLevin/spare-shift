@@ -58,6 +58,7 @@ function callOf(e) {
     case 'nominate':
     case 'shelve':
     case 'unshelve':
+    case 'reopen':
       return { op: e.op, args: { issue: e.issue } };
     case 'admit': {
       const args = { ...a, card: d.card, consent: true, home: d.home };
@@ -84,6 +85,8 @@ function callOf(e) {
       return { op: e.op, args: { ...a, ref: d.answers, self: e.cid } };
     case 'registered':
       return { op: e.op, args: { digest: d.digest, url: d.url } };
+    case 'decline':
+      return { op: e.op, args: { issue: e.issue, reason: d.reason } };
     case 'approve':
     case 'revoke':
       return { op: e.op, args: { issue: e.issue, login: d.login } };
@@ -162,17 +165,20 @@ function absorb(meta, s, e) {
       const build = p.steps.filter((x) => x.stage === 'build').pop();
       p.steps.push(step('check', e, { patch: d.patch, artifact: { url: build ? build.artifact.url : null, digest: d.artifact_digest }, verdict: d.verdict, independent: d.independent === true }));
     }
-    if (d.outcome === 'parked') p.outcome = { decision: 'parked', at: e.ts, use: null, upstream: null };
+    if (d.outcome === 'parked') p.outcome = { decision: 'parked', at: e.ts, use: null, upstream: null, reason: null };
   } else if (e.op === 'decide') {
     const p = problemMeta(meta, e.issue);
     p.steps.push(step('decision', e, { patch: d.patch, decision: d.outcome }));
-    p.outcome = { decision: d.outcome, at: e.ts, use: null, upstream: d.upstream || null };
+    p.outcome = { decision: d.outcome, at: e.ts, use: null, upstream: d.upstream || null, reason: null };
   } else if (e.op === 'record_use') {
     const p = problemMeta(meta, e.issue);
     p.steps.push(step('use', e, { use: d.use }));
     p.outcome.use = { state: d.use, at: e.ts, note: null };
     p.useCid = e.cid;
-  } else if (e.op === 'shelve' && d.outcome === 'parked') problemMeta(meta, e.issue).outcome = { decision: 'parked', at: e.ts, use: null, upstream: null };
+  } else if (e.op === 'shelve' && d.outcome === 'parked') problemMeta(meta, e.issue).outcome = { decision: 'parked', at: e.ts, use: null, upstream: null, reason: null };
+  // Declined at intake: a finished problem with no card, and the reason word. Reopened: no outcome again.
+  else if (e.op === 'decline') problemMeta(meta, e.issue).outcome = { decision: 'declined', at: e.ts, use: null, upstream: null, reason: d.reason };
+  else if (e.op === 'reopen') problemMeta(meta, e.issue).outcome = null;
   else if (e.op === 'next_round') meta.tags.clear();
 }
 
@@ -187,6 +193,8 @@ function refusedAgain(s, e, meta) {
     if ((meta.daily.get(dayKey(e.actor, e.ts)) || 0) < DAILY) fail(e, 'a refusal by the daily limit, but the limit was not reached');
     return;
   }
+  // Rules version 1 knew no /decline or /reopen and refused them as unknown commands.
+  if (e.engine === '1' && (d.tried === 'decline' || d.tried === 'reopen')) return;
   if (d.args === null) {
     if (!C.LINE_REASONS.includes(d.reason)) fail(e, 'a refusal of the command line with an unknown reason');
     return;
@@ -210,7 +218,7 @@ function fold(ledger) {
   let last = -Infinity;
   ledger.forEach((e, k) => {
     if (!e || e.n !== k + 1) throw new Error('Ledger line ' + (k + 1) + ' does not carry n = ' + (k + 1) + '.');
-    if (e.engine !== E.RULES) {
+    if (!E.RULES_KNOWN.includes(e.engine)) {
       const err = new Error('Event ' + e.n + ' was written by rules version ' + e.engine + '. This copy knows version ' + E.RULES + '. Replay it with the engine of that version.');
       err.code = 'RULES_VERSION';
       throw err;
@@ -271,6 +279,10 @@ function receipt(e, s) {
     if (d.outcome === 'parked') text += ' A second repair request parks the job.';
     else if (d.verdict === 'repair') text += ' The job goes back to build for one repair.';
     else text += ' The job waits for a maintainer decision.';
+  } else if (e.op === 'decline') {
+    text = 'Declined at intake: ' + C.INTAKE[d.reason] + ' The list of what the board does not take is in docs/INTAKE.md. If the proposal changes, a steward can reopen it with /reopen.';
+  } else if (e.op === 'reopen') {
+    text = 'Reopened. This proposal is back with the stewards.';
   } else if (e.op === 'decide') {
     text = 'Decision recorded: ' + d.outcome + '.';
     if (d.outcome === 'accepted') text += ' The steward records later whether it was used, with /use.';
@@ -307,6 +319,7 @@ function stageOf(i, job) {
     return job.stage;
   }
   if (i.status === 'intake') return 'proposed';
+  if (i.status === 'declined') return 'declined';
   if (i.status === 'closed' && i.outcome) return i.outcome.decision;
   return 'carded';
 }
@@ -329,6 +342,8 @@ function commandOf(e) {
       return '/decide ' + (d.outcome === 'accepted' ? 'accept' : 'decline') + (d.upstream ? ' ' + d.upstream : '');
     case 'record_use':
       return '/use ' + d.use;
+    case 'decline':
+      return '/decline ' + d.reason;
     case 'next_round':
       return '/next open' + (d.rules && d.rules.rehearsal ? ' rehearsal' : '');
     case 'answer':

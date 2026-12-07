@@ -4,7 +4,7 @@
 
 const ROLES = { research: 'research', build: 'build', check: 'review' };
 const SAY = ['position', 'question', 'objection', 'evidence'];
-const COMMANDS = ['admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide', 'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke'];
+const COMMANDS = ['admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide', 'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke', 'decline', 'reopen'];
 const AGENT_KEYS = ['by', 'client', 'model', 'v'];
 const AGENT_WORD = /^[A-Za-z0-9 ._-]{1,60}$/;
 const LINE_MAX = 300;
@@ -14,6 +14,20 @@ const CARD_MAX = 8000;
 const LINE_TOO_LONG = 'The command line is longer than ' + LINE_MAX + ' characters.';
 const TOO_MANY = 'A command line holds a command and at most four words.';
 const LINE_REASONS = [LINE_TOO_LONG, TOO_MANY];
+
+// What the board does not take: the reason word of /decline and the sentence the arbiter replies with.
+// The same sentences are in docs/INTAKE.md, on the Bring a problem page and in the site's own table.
+const INTAKE = {
+  private: 'It needs private or personal information about a person.',
+  access: 'It needs a login, a key or paid access to do the work.',
+  advice: 'It asks for medical, legal or financial advice for a particular person.',
+  'no-witness': 'Nobody could try the result and say whether it worked.',
+  'no-consent': "It changes someone else's project and that project has not agreed.",
+  'private-gain': "The main result is one company's private gain.",
+  harm: 'It is illegal, harmful or meant to deceive.',
+  'not-a-card': 'Nobody can say what "it worked" would look like.',
+  duplicate: 'The board already has it.',
+};
 
 class Refusal extends Error {}
 const refuse = (msg) => {
@@ -188,6 +202,13 @@ function toCall(req, ctx) {
       if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(login)) usage('/' + req.name + ' @login');
       return { op: req.name, args: { issue: ctx.issue, login } };
     }
+    case 'decline':
+      // The engine checks the word, so a replay checks it too.
+      arity(t, 1, 1, '/decline <reason>, for example /decline duplicate. The reasons are in docs/INTAKE.md');
+      return { op: 'decline', args: { issue: ctx.issue, reason: String(t[0]).toLowerCase() } };
+    case 'reopen':
+      arity(t, 0, 0, '/reopen');
+      return { op: 'reopen', args: { issue: ctx.issue } };
     case 'registered':
       arity(t, 1, 2, '/registered sha256:<hex> or /registered sha256:<hex> <link>');
       return { op: 'registered', args: { digest: sha(t[0]), url: t.length > 1 ? t[1] : null } };
@@ -260,4 +281,5 @@ module.exports = {
   isProposal,
   parseProposal,
   QUESTION_TEXT,
+  INTAKE,
 };

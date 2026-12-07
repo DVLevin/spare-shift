@@ -244,6 +244,31 @@ function liveBoard(mutate) {
       ok('paused board says so; accepted without use is not finished; outside URLs are text; people by name');
     }
 
+    // ---------- Declined at intake: under finished, with the reason from the site's own table, never the file's text
+    {
+      const SENTENCE = 'It needs private or personal information about a person.';
+      const s = await open('board.html?sample=1');
+      const finished = await s.page.locator('#lane-finished').innerText();
+      assert.match(finished, /Declined at intake/);
+      assert(finished.includes(SENTENCE), 'the finished lane shows the reason');
+      await s.page.evaluate(() => { location.hash = 'p=12'; });
+      await s.page.waitForFunction(() => /home address/.test(document.querySelector('main h1').innerText));
+      assert(/Declined at intake/.test(await text(s.page)) && (await text(s.page)).includes(SENTENCE));
+      await shot(s.page, 'declined-at-intake-1280');
+      await s.done('declined at intake');
+      const routes = [['**/spare-shift/data/board.json', (r) => r.fulfill({ json: liveBoard((b) => {
+        const p12 = b.problems.find((p) => p.n === 12);
+        p12.outcome.reason = 'PLANTED-REASON <b>not a word</b>';
+        b.events.find((e) => e.op === 'decline').detail.reason = 'PLANTED-REASON';
+      }) })], ['https://api.github.com/**', (r) => r.fulfill({ json: [] })]];
+      const t = await open('board.html', { routes });
+      const body = await text(t.page);
+      assert(!body.includes('PLANTED-REASON'), 'a reason word that is not in the table is never shown');
+      assert.match(await t.page.locator('#lane-finished').innerText(), /Declined at intake: no reason recorded/);
+      await t.done('declined with an unknown reason');
+      ok('declined at intake shows under finished with the reason from the site table, and never text from the file');
+    }
+
     // ---------- No board yet
     for (const pg of ['board.html', 'index.html', 'ledger.html', 'join.html']) {
       const t = await open(pg, { allow: (u) => /\/data\/(board\.json|ledger\.jsonl)$/.test(u) || u.startsWith('https://api.github.com/') });

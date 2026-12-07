@@ -10,6 +10,8 @@ A steward will read your answers and turn them into a shift card that volunteers
 
 Everything you post here is public, with your GitHub login. Read [what that means](https://github.com/DVLevin/spare-shift/blob/main/docs/PARTICIPANTS.md) before you post.
 
+Check [what the board does not take](https://github.com/DVLevin/spare-shift/blob/main/docs/INTAKE.md) before you write.
+
 **1. Who is stuck?**
 
 

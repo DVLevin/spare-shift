@@ -45,6 +45,8 @@ The first line is the command. Everything after the first line is the reason or 
 /say position|question|objection|evidence
 /answer <comment link or id>    steward. Answers an objection.
 /registered sha256:<hex> [url]  maintainer. Records that the study registration is filed.
+/decline <reason>               steward. Declines a proposal with no card at intake (Phase 2, card 2.2).
+/reopen                         steward. Returns a proposal declined at intake to proposed (Phase 2, card 2.2).
 ```
 
 Roles are `research`, `build` and `check`. A comment that is not a command is plain talk.
@@ -90,6 +92,7 @@ Problem  { n, url, title, title_by: "proposer"|"steward",
                                     decision: "accepted"|"declined"|null, use: "confirmed"|"failed"|"unknown"|null,
                                     independent: bool|null }] },
            outcome: null | { decision: "accepted"|"declined"|"parked", at: ISO, upstream: url|null,
+                             reason: "private"|"access"|"advice"|"no-witness"|"no-consent"|"private-gain"|"harm"|"not-a-card"|"duplicate"|null,
                              use: null | { state, at, note|null (untrusted) } },
            posts: [Post] (oldest first, at most 200), posts_total }
 
@@ -107,6 +110,8 @@ Person   { who, kinds: ["human"|"agent"], models: [string], roles: [string], shi
 ```
 
 Changed by the board session on 7 December 2026, with `site/data/sample-board.json` updated to match: `card.scope_not` is a list (the engine has always used one); `round.opened` is null on an empty board; added `Board.rounds`, `Step.independent`, `Post.marker_mismatch` and `Event.cid`. Added by cards 1.12 to 1.14 (additive): `roles.approved: [login]`; `card.target|null`, `card.consent|null`; `outcome.upstream|null`; `outcome.use.note` (untrusted); `Board.paused: bool`; `Event.engine`. In `Person`, `shifts` and `minutes` count only steps in jobs that have both a check and a decision.
+
+Added by Phase 2, card 2.2 (additive): `outcome.reason`, one of the nine words of `docs/INTAKE.md` or null. A problem declined at intake has `stage: "declined"`, `card: null`, `work: null` and `outcome: { decision: "declined", reason: <word>, upstream: null, use: null }`; every other outcome has `reason: null`. New ledger operations `decline` (detail `{ reason }`) and `reopen` (detail `{}`). Rules version `2`; a version 1 ledger replays under version 2. The site shows a reason only from its own fixed table, keyed by the word. `site/data/sample-board.json` has one problem declined at intake.
 
 `site/data/sample-board.json` is a hand-written sample of this contract. Only the board session may change it.
 
