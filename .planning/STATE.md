@@ -8,7 +8,7 @@
 
 **Verified locally for Phase 2, on 7 December 2026:**
 
-- `npm test` passes: 37 rule tests of Phase 0, unchanged, and 54 public board tests, one named test per scenario of cards 2.1 and 2.2 among them.
+- `npm test` passes: 37 rule tests of Phase 0, unchanged, and 55 public board tests, one named test per scenario of cards 2.1 and 2.2 among them, and one that admits the first card of round zero as written.
 - `python board/test_mcp_server.py` passes, 40 tests, by path and against the installed `spare-shift-mcp` script (`--server-cmd`). `python workbench/test_mcp.py` passes.
 - `site/check_site.cjs` passes, 14 groups, including the one command, the clone path and a problem declined at intake.
 - `uvx --from . spare-shift-mcp --help` works on an empty uv cache. The wheel holds one module, `spare_shift_mcp.py`; its only declared dependency is `mcp==2.0.0`.

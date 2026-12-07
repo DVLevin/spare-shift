@@ -67,3 +67,16 @@ Hosting, a remote MCP endpoint, sealed rounds, a results page, share pages, a fe
 5. **First real round.** Two operators who are different people, approved by the steward. All three receipts. The study is registered before this round. Continue only if `docs/PILOT.md` says so.
 6. **Open the doors.** Only after one confirmed use: a remote endpoint that reads and drafts and holds no sign-in, a way in for people without a GitHub account, sealed rounds.
 7. **The study and the paper.** See `RESEARCH.md`.
+
+## Deviations
+
+Recorded by the build session on 7 December 2026.
+
+- **A clean cache, not a cleared one.** `uv cache clean spare-shift-mcp` waited on a lock held by another uv process. The `uvx --from . spare-shift-mcp --help` run used a new, empty `UV_CACHE_DIR` instead, which is at least as clean.
+- **The installed script was tested from a local install.** `board/test_mcp_server.py --server-cmd` ran against `spare-shift-mcp` installed from this folder into a fresh venv. The command from the tag `v0.2.0` cannot run until the tag exists.
+- **`/reopen` does not check for an edit.** GitHub moves an issue's update time for comments and labels too, so the board cannot tell an edit from other activity. The scenario's edit is the steward's reason, and the steward judges.
+- **Rules version 2.** `/decline` and `/reopen` changed the rules, so events now carry `engine: "2"`. A version 1 ledger replays under version 2; a `/decline` or `/reopen` refused as unknown under version 1 is accepted as refused. `board/fixtures/expected-board.json` changed only by the version and `outcome.reason: null`.
+- **Assistants may draft `/decline` and `/reopen`,** like the other steward commands. Only `/admit` is not offered.
+- **The release tag is checked out on the clone path too.** The setup clones and then runs `git checkout v0.2.0`, so both ways run the same code.
+- **One more test.** `2.4 the first card of round zero is admitted as written` runs the card in `docs/ROUND-ZERO.md` through the arbiter.
+

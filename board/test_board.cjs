@@ -1402,6 +1402,23 @@ test('2.2 a declined proposal that is edited returns to proposed when a steward 
   replays(mid);
 });
 
+// ---------------------------------------------------------------------------
+// 2.4 Round zero, prepared and not run
+// ---------------------------------------------------------------------------
+test('2.4 the first card of round zero in docs/ROUND-ZERO.md is admitted as written', () => {
+  const doc = fs.readFileSync(path.join(ROOT, 'docs', 'ROUND-ZERO.md'), 'utf8');
+  const block = /^````\n(\/admit\n[\s\S]*?)\n````$/m.exec(doc);
+  assert(block, 'the /admit comment is in the document');
+  const gh = new GitHub(T0);
+  gh.open(1, 0, { by: STEWARD, title: 'The Join page commands', body: P.proposalBody(NEED), labels: ['proposal'] });
+  const id = gh.say(1, 1, STEWARD, block[1]);
+  const out = gh.run(R, 5, [], rehearsal());
+  const e = out.ledger.find((x) => x.cid === id);
+  assert.equal(e.op, 'admit', e.detail.reason);
+  assert.deepEqual(out.board.problems[0].card.scenarios.map((s) => s.given), ['the Codex CLI tab on the Join page', 'the Gemini CLI tab on the Join page', 'the VS Code tab on the Join page']);
+  assert.equal(out.board.problems[0].card.consent, null, 'a card about this repository needs no consent');
+});
+
 (async () => {
 await Promise.all(pending);
 const failed = results.filter((r) => !r.ok);

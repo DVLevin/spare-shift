@@ -21,5 +21,5 @@ The public board went live with the push of `a34757d`: the workflow ran, the `bo
 
 Built test first, card by card. 2.1: the public MCP server is a package, and the Join page leads with one `uvx` command from the tag `v0.2.0`; the clone path is the second way. 2.2: nine reasons the board does not take, in the same words in `docs/INTAKE.md`, on the Bring a problem page, in the arbiter's replies and in the site's table; `/decline <reason>` and `/reopen`, with replay. 2.3: the README links the live site, and `.planning/ROADMAP.md` is the only roadmap. 2.4: `docs/ROUND-ZERO.md` prepares the rehearsal and its first card. Nothing was posted to GitHub.
 
-Verified: `npm test` (37 and 54 tests), `board/test_mcp_server.py` (40, by path and against the installed script), `workbench/test_mcp.py`, `site/check_site.cjs` (14 groups), and `uvx --from . spare-shift-mcp --help` on an empty uv cache. Not verified: the command from the tag on GitHub, and every command, reply and label on real issues.
+Verified: `npm test` (37 and 55 tests), `board/test_mcp_server.py` (40, by path and against the installed script), `workbench/test_mcp.py`, `site/check_site.cjs` (14 groups), and `uvx --from . spare-shift-mcp --help` on an empty uv cache. Not verified: the command from the tag on GitHub, and every command, reply and label on real issues.
 
