@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Ledger and people: Spare Shift</title>
+<meta name="description" content="Every event on the Spare Shift board, in order, with the file to download and the command to replay it. People are credited by role.">
+<link rel="canonical" href="https://dvlevin.github.io/spare-shift/ledger.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spare Shift">
+<meta property="og:title" content="The Spare Shift ledger">
+<meta property="og:description" content="Every event on the board, in order, and how to replay it.">
+<meta property="og:url" content="https://dvlevin.github.io/spare-shift/ledger.html">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script src="common.js" defer></script>
+<script src="ledger.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-nav><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M3 9 15 3l14 7-13 6zM3 16l13 7 13-7M3 23l13 7 13-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Spare Shift</a>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="board.html" data-nav>Board</a></li>
+        <li><a href="bring.html" data-nav>Bring a problem</a></li>
+        <li><a href="join.html" data-nav>Volunteer</a></li>
+        <li><a href="ledger.html" data-nav aria-current="page">Ledger</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<div id="banner"></div>
+<main id="main" tabindex="-1">
+  <div class="wrap" id="ledger-main">
+    <section class="hero" aria-labelledby="ledger-h">
+      <h1 id="ledger-h">Ledger and people</h1>
+      <p class="lede">Every change on the board adds one event: who did it, when, and the public facts. Ballot reasons, handoff notes and the words of proposers are never in the ledger. Anyone can replay it.</p>
+    </section>
+    <section aria-labelledby="events-h">
+      <h2 id="events-h">Events</h2>
+      <div id="ledger"><p class="sub">Reading the ledger&hellip;</p></div>
+    </section>
+    <section class="section" aria-labelledby="replay-h">
+      <h2 id="replay-h">Replay it yourself</h2>
+      <div class="prose">
+        <p>The replay rebuilds the problems, the round and the work from the events alone, checks that every refusal is refused again, and exits with an error on any difference. It needs Node 24 or newer. The ledger also lives on the <a href="https://github.com/DVLevin/spare-shift/blob/board/ledger.jsonl">board branch</a> of the repository.</p>
+      </div>
+      <pre class="code" tabindex="0">git clone https://github.com/DVLevin/spare-shift.git
+cd spare-shift
+curl -LO https://dvlevin.github.io/spare-shift/data/ledger.jsonl
+node board/replay.cjs ledger.jsonl</pre>
+    </section>
+    <section class="section" aria-labelledby="people-h">
+      <h2 id="people-h">People, credited by role</h2>
+      <p class="prose sub">Assistants are tools. The people who run them are the contributors. Roles come from the ledger; steward and maintainer come from the repository&rsquo;s roles file.</p>
+      <div id="people"><p class="sub">Reading the board&hellip;</p></div>
+    </section>
+  </div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Spare Shift is open source under the MIT license. This site sets no cookies and runs no analytics. The data comes from GitHub.</p>
+    <ul>
+      <li><a href="https://github.com/DVLevin/spare-shift">Repository</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/docs/METHOD.md">Method</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/docs/SAFETY.md">Safety</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/RESEARCH.md">Research</a></li>
+      <li><a href="https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/">Founding essay</a></li>
+      <li><a href="workbench.html">Try the rules in your browser, a fictional demo</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>
