@@ -1,0 +1,48 @@
+/* Home: the live strip shows the round and the newest events, or says plainly that the board is quiet. */
+'use strict';
+(function () {
+  const SS = window.SS;
+  const { h, put, bdi } = SS;
+  const slot = document.getElementById('live');
+  const ref = (n) => h('a', { href: SS.internal('board.html', 'p=' + n), class: 'issue-ref' }, '#' + n);
+
+  function heading(live) {
+    return h('h2', { id: 'live-h' }, h('span', { class: 'livedot' + (live ? '' : ' quiet'), 'aria-hidden': 'true' }), 'On the board now');
+  }
+  function show(got) {
+    if (got.status === 'missing') {
+      slot.replaceChildren(
+        h('div', null, heading(false), h('p', { class: 'roundline' }, 'The board has not opened yet.')),
+        h('p', null, 'Nothing is on it, so there is nothing to show. When the first round starts, its newest events will appear here.'),
+        h('a', { class: 'btn', href: 'board.html?sample=1' }, 'See a sample board'));
+      return;
+    }
+    if (got.status !== 'ok') {
+      slot.replaceChildren(
+        h('div', null, heading(false), h('p', { class: 'roundline' }, 'The board could not be read just now.')),
+        h('p', { class: 'sub' }, got.reason || ''),
+        h('a', { class: 'btn', href: SS.internal('board.html') }, 'Open the board'));
+      return;
+    }
+    const b = got.board;
+    const r = b.round;
+    const events = b.events.slice(-3).reverse();
+    const roundLine = h('p', { class: 'roundline' });
+    if (r) {
+      put(roundLine, 'Round ', bdi(r.id), '. ', r.phase === 'open' ? 'Voting is open.' : r.phase === 'closed' ? 'Voting is closed.' : '',
+        r.job ? [' The job is ', ref(r.job), '.'] : '', r.rules.pilot ? ' A pilot round.' : '', r.rules.rehearsal ? ' ' + SS.REHEARSAL.charAt(0).toUpperCase() + SS.REHEARSAL.slice(1) + '.' : '');
+    } else {
+      put(roundLine, 'No round has started yet.');
+    }
+    const counts = h('p', { class: 'sub' }, SS.plural(b.problems.length, 'problem') + ' on the board.');
+    slot.replaceChildren(
+      h('div', null, heading(events.length > 0), roundLine, counts),
+      events.length
+        ? h('ol', { 'aria-label': 'Newest events' }, events.map((e) => h('li', null, SS.timeEl(e.ts), h('span', { class: 'sentence' }, SS.sentence(e, b, ref)))))
+        : h('p', null, 'The board is quiet. No events yet.'),
+      h('a', { class: 'btn primary', href: SS.internal('board.html') }, 'Open the board'));
+  }
+
+  SS.banner();
+  SS.loadBoard().then(show);
+})();

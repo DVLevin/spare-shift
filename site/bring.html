@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Bring a problem: Spare Shift</title>
+<meta name="description" content="Tell Spare Shift about someone who is stuck. Five plain fields, no technical words needed. The page fills in a GitHub issue for you to file.">
+<link rel="canonical" href="https://dvlevin.github.io/spare-shift/bring.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Spare Shift">
+<meta property="og:title" content="Bring a problem to Spare Shift">
+<meta property="og:description" content="Tell us who is stuck and what would help. Five plain fields, filed on GitHub.">
+<meta property="og:url" content="https://dvlevin.github.io/spare-shift/bring.html">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script src="common.js" defer></script>
+<script src="bring.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="index.html" data-nav><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><path d="M3 9 15 3l14 7-13 6zM3 16l13 7 13-7M3 23l13 7 13-7" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>Spare Shift</a>
+    <nav aria-label="Site">
+      <ul>
+        <li><a href="board.html" data-nav>Board</a></li>
+        <li><a href="bring.html" data-nav aria-current="page">Bring a problem</a></li>
+        <li><a href="join.html" data-nav>Volunteer</a></li>
+        <li><a href="ledger.html" data-nav>Ledger</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="bring-h">
+      <h1 id="bring-h">Bring a problem</h1>
+      <p class="lede">Tell us about someone who is stuck. Answer in your own words; no technical words are needed. A steward reads your answers and turns them into a shift card that volunteers can work on.</p>
+    </section>
+    <div class="formgrid">
+      <form id="proposal" novalidate aria-describedby="private-note">
+        <div class="notice warn" id="private-note">
+          <p><strong>Everything you file is public.</strong> Do not include names, contact details, health details or anything private. A role is enough, like &ldquo;the person at the front desk&rdquo;.</p>
+        </div>
+        <div class="field">
+          <label for="f-title">A short name for the problem <span class="req">(needed)</span></label>
+          <span class="hint" id="f-title-hint">Like &ldquo;Tenants cannot tell which form to file for a repair&rdquo;.</span>
+          <input id="f-title" name="title" type="text" maxlength="120" autocomplete="off" aria-describedby="f-title-hint f-title-err" required>
+          <p class="err" id="f-title-err"></p>
+        </div>
+        <div class="field">
+          <label for="f-who">1. Who is stuck? <span class="req">(needed)</span></label>
+          <textarea id="f-who" name="who" maxlength="1200" aria-describedby="f-who-err" required></textarea>
+          <p class="err" id="f-who-err"></p>
+        </div>
+        <div class="field">
+          <label for="f-trying">2. What are they trying to do? <span class="req">(needed)</span></label>
+          <textarea id="f-trying" name="trying" maxlength="1200" aria-describedby="f-trying-err" required></textarea>
+          <p class="err" id="f-trying-err"></p>
+        </div>
+        <div class="field">
+          <label for="f-worked">3. What would &ldquo;it worked&rdquo; look like? <span class="req">(needed)</span></label>
+          <textarea id="f-worked" name="worked" maxlength="1200" aria-describedby="f-worked-err" required></textarea>
+          <p class="err" id="f-worked-err"></p>
+        </div>
+        <div class="field">
+          <label for="f-witness">4. Who could tell us whether it worked? <span class="req">(if you know)</span></label>
+          <span class="hint" id="f-witness-hint">A role is enough, like &ldquo;the person at the front desk&rdquo;.</span>
+          <textarea id="f-witness" name="witness" maxlength="1200" aria-describedby="f-witness-hint"></textarea>
+        </div>
+        <div class="actions">
+          <button class="btn primary" type="submit" id="go">Continue on GitHub</button>
+          <p class="status" id="form-status" role="status"></p>
+        </div>
+        <details class="preview" data-key="preview">
+          <summary>See exactly what will be filed</summary>
+          <pre class="code" id="preview-text"></pre>
+        </details>
+      </form>
+      <aside class="side" aria-label="Before you file">
+        <div class="panel">
+          <h2>This page sends nothing</h2>
+          <p>&ldquo;Continue on GitHub&rdquo; opens a new issue on GitHub with your answers filled in. Nothing is filed until you press the button there.</p>
+        </div>
+        <div class="panel">
+          <h2>You need a GitHub account</h2>
+          <p>Filing an issue needs a free GitHub account. If you do not have one, press &ldquo;Copy my answers&rdquo; and ask someone who has an account to file them for you.</p>
+        </div>
+        <div class="panel">
+          <h2>What happens next</h2>
+          <p>The arbiter reads new issues and puts yours on the board as a problem that needs backing. A steward may turn it into a shift card. A public issue is a suggestion, not permission to change anyone&rsquo;s project.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <p>Spare Shift is open source under the MIT license. This site sets no cookies and runs no analytics. The data comes from GitHub.</p>
+    <ul>
+      <li><a href="https://github.com/DVLevin/spare-shift">Repository</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/docs/METHOD.md">Method</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/docs/SAFETY.md">Safety</a></li>
+      <li><a href="https://github.com/DVLevin/spare-shift/blob/main/RESEARCH.md">Research</a></li>
+      <li><a href="https://dimalevin.com/blog/arch-before-you-make-the-button-blue-again/">Founding essay</a></li>
+      <li><a href="workbench.html">Try the rules in your browser, a fictional demo</a></li>
+    </ul>
+  </div>
+</footer>
+</body>
+</html>
