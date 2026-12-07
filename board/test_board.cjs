@@ -664,6 +664,66 @@ test('1.5 the workflow\'s own comments are tagged arbiter and never read as comm
 });
 
 // ---------------------------------------------------------------------------
+// 1.6 An objection is answered before the round closes
+// ---------------------------------------------------------------------------
+function objectionRound(gh) {
+  gh.open(1, 0, { by: 'ana-example', title: 'A hold slip nobody can read', body: P.proposalBody(NEED), labels: ['proposal'] });
+  gh.say(1, 1, STEWARD, P.admitBody(card()));
+  gh.say(1, 2, 'ben-example', '/ballot build 15');
+  gh.say(1, 3, 'kim-example', '/offer check');
+}
+
+test('1.6 closing a round that would select a card with an unanswered objection is refused, with a link to the objection', () => {
+  const gh = new GitHub(T0);
+  objectionRound(gh);
+  const objection = gh.say(1, 4, 'zoe-example', '/say objection\nThe slip is printed by the vendor, not the library.');
+  const close = gh.say(1, 5, STEWARD, '/close');
+  const out = gh.run(R, 10, [], config());
+  const refused = out.ledger.find((e) => e.cid === close);
+  assert.equal(refused.op, 'refused');
+  assert.match(refused.detail.reason, new RegExp('issuecomment-' + objection));
+  assert.match(refused.detail.reason, /\/answer/);
+  assert.equal(out.board.round.phase, 'open');
+  const post = postOf(out, objection);
+  assert.deepEqual([post.type, post.open], ['objection', true]);
+  assert(out.replies.some((r) => r.body.includes('issuecomment-' + objection)));
+});
+
+test('1.6 when the card\'s steward answers with /answer, the objection closes, both are in the ledger, and the round can close', () => {
+  const gh = new GitHub(T0);
+  objectionRound(gh);
+  const objection = gh.say(1, 4, 'zoe-example', '/say objection\nThe slip is printed by the vendor.');
+  // Only the steward of the card can answer it.
+  const notSteward = gh.say(1, 5, 'ana-example', '/answer ' + objection);
+  const answer = gh.say(1, 6, STEWARD, '/answer ' + P.WEB + '/issues/1#issuecomment-' + objection + '\nThe library sets the template; the vendor prints it.');
+  const close = gh.say(1, 7, STEWARD, '/close');
+  const out = gh.run(R, 10, [], config());
+  assert.match(out.ledger.find((e) => e.cid === notSteward).detail.reason, /Only the steward of this card/);
+  const said = out.ledger.find((e) => e.cid === objection);
+  const answered = out.ledger.find((e) => e.cid === answer);
+  assert.deepEqual([said.op, said.detail.type], ['say', 'objection']);
+  assert.deepEqual([answered.op, answered.detail.answers], ['answer', objection]);
+  assert.equal(out.ledger.find((e) => e.cid === close).op, 'close');
+  assert.equal(postOf(out, objection).open, false);
+  assert.deepEqual([postOf(out, answer).type, postOf(out, answer).answers], ['answer', objection]);
+});
+
+test('1.6 one operator holds at most one open objection per card', () => {
+  const gh = new GitHub(T0);
+  objectionRound(gh);
+  const first = gh.say(1, 4, 'zoe-example', '/say objection\nFirst.');
+  const second = gh.say(1, 5, 'zoe-example', '/say objection\nSecond.');
+  const other = gh.say(1, 6, 'ivy-example', '/say objection\nAnother person.');
+  gh.say(1, 7, STEWARD, '/answer ' + first);
+  const third = gh.say(1, 8, 'zoe-example', '/say objection\nAfter the answer.');
+  const out = gh.run(R, 10, [], config());
+  assert.equal(out.ledger.find((e) => e.cid === first).op, 'say');
+  assert.match(out.ledger.find((e) => e.cid === second).detail.reason, /already have an open objection/);
+  assert.equal(out.ledger.find((e) => e.cid === other).op, 'say');
+  assert.equal(out.ledger.find((e) => e.cid === third).op, 'say');
+});
+
+// ---------------------------------------------------------------------------
 const failed = results.filter((r) => !r.ok);
 for (const r of results) {
   console.log((r.ok ? 'ok     ' : 'FAILED ') + r.name);

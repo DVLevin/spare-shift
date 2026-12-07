@@ -698,6 +698,11 @@
           : 'No eligible issue: at least one ballot, a builder and a different checker are needed.'
       );
       const win = ranks[0];
+      if (pub) {
+        // An objection on the card that would be chosen is answered before the round closes.
+        const waiting = win.objections.find((o) => o.open);
+        check(!waiting, 'Problem ' + win.id + ' would be chosen, but it has an objection nobody has answered: ' + (waiting && waiting.url) + ' The steward of the card answers it with /answer.');
+      }
       v.phase = 'closed';
       v.work = {
         issue: win.id,
@@ -877,6 +882,7 @@
       check(TALK.includes(args.type), 'Talk is a comment, a position, a question, an objection or evidence.');
       if (args.type === 'objection') {
         check(Number.isInteger(args.ref) && args.ref > 0, 'An objection is a comment with an id.');
+        check(!i.objections.some((o) => o.open && o.by === me), 'You already have an open objection on this problem. Add to it in a comment, or wait for the answer.');
         i.objections.push({ id: args.ref, by: me, url: link(args.url), open: true, answer: null });
       }
       log(i.id, { type: args.type });
