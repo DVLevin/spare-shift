@@ -102,6 +102,8 @@ Event    { n, ts: ISO, round, actor: login|"arbiter", tag: Tag, op, issue: numbe
 Person   { who, kinds: ["human"|"agent"], models: [string], roles: [string], shifts, minutes, posts }
 ```
 
+Added by cards 1.12 to 1.14 (additive): `roles.approved: [login]`; `card.target|null`, `card.consent|null`; `outcome.upstream|null`; `outcome.use.note` (untrusted); `Board.paused: bool`; `Event.engine`. In `Person`, `shifts` and `minutes` count only steps in jobs that have both a check and a decision.
+
 `site/data/sample-board.json` is a hand-written sample of this contract. Only the board session may change it.
 
 ## Work, as cards
@@ -191,6 +193,30 @@ New `docs/PUBLIC-BOARD.md` (commands, tags, roles, rounds, how to replay). Updat
 - `RESEARCH.md`: the data is the public ledger, cards, posts and outcomes of the public board. Rounds before the registration are pilot rounds: public, marked, exploratory, and not used for confirmatory claims. Controlled synthetic experiments stay out until the paper.
 
 Wording everywhere: "volunteer a shift with your own assistant". Never "donate" or "share" a subscription, credits or an account. No impact numbers. No em dashes.
+
+### 1.12 Working needs a steward's yes
+Added 7 December 2026 after an independent review.
+- Given a round that is not a rehearsal, When a login the steward has not approved sends `/claim`, `/handoff` or `/check`, Then the board refuses and says how to ask.
+- Given the steward sends `/approve @login` or `/revoke @login`, Then the ledger records it and the change holds from then on.
+- Proposing, backing, talk, ballots and offers stay open to everyone. In a rehearsal round the approval is not needed.
+- Contract: `roles.approved: [login]`.
+
+Refute: two fresh accounts build and check a job in a counted round without the steward approving either.
+
+### 1.13 Receipts name their evidence
+- Given `/use confirmed` or `/use failed` with no note, Then the board refuses and asks who confirmed it and how. The note is kept as untrusted text in `outcome.use.note`.
+- Given a card with an optional `target` (a URL of a project the result would change) that is not this repository, Then `lint` requires `consent` (a URL where that project's maintainer agreed), and `/decide accept` requires a link to that project's own decision as its first argument, kept in `outcome.upstream`.
+- Contract: `card.target|null`, `card.consent|null`, `outcome.upstream|null`, `outcome.use.note`.
+
+### 1.14 Safety switches
+- Given `"paused": true` in `board/config.json`, Then the arbiter handles nothing new, replies to nothing, and `board.json` carries `paused: true`.
+- Given one login, Then at most 30 commands a day are handled (the rest are recorded as refused, with no reply), and at most one refusal reply per login per problem per hour.
+- Given a login in `board/blocked.json`, Then its posts are neither mirrored nor handled.
+- Given any ledger event, Then it carries `engine`, the version of the rules that produced it. `replay.cjs` says so plainly when a ledger was written by a version it does not know, instead of reporting a false difference.
+- New files, short and in the project's own words: `SECURITY.md`, `CODE_OF_CONDUCT.md`, and `docs/PARTICIPANTS.md` (a notice: your GitHub login, your posts and the ledger events about you are public; text you write is contributed under CC BY 4.0; how to ask a steward to remove your posts from the board file; GitHub keeps its own copy under its own terms; the ledger keeps event pointers without your text). Link the notice from the proposal template, README and `docs/PUBLIC-BOARD.md`.
+- In README and `docs/PUBLIC-BOARD.md`, say truthfully: there is one steward today, so a reply to a proposal can take up to two weeks.
+
+**Change of meaning (no schema change):** in `Person`, `shifts` and `minutes` count only steps in jobs that have both a check and a decision. Nothing ranks people by volume.
 
 ## Out of scope
 
