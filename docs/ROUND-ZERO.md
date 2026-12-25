@@ -159,6 +159,8 @@ It downloads the patch, compares its SHA-256, and compares every command with th
 ````
 /check pass sha256:<SHA-256 of the patch>
 All three scenarios hold. Each command matches the page it links to.
+Opened: <the pages and files it really opened>
+Not checked: <what it did not open or could not check>
 ````
 
 The board: replies with the verdict, says that a rehearsal check does not count as independent, and that the job waits for a decision.
