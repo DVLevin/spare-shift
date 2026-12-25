@@ -15,7 +15,7 @@
   // The reason of a decline at intake, from the site's own table. Never text from the board file.
   const reasonLine = (p) => (SS.declinedAtIntake(p) ? h('p', { class: 'meta reason' }, 'Declined at intake: ' + (SS.reasonOf(p.outcome && p.outcome.reason) || 'no reason recorded.')) : null);
   const LANES = [
-    { id: 'in_work', stages: ['in_work'], title: 'In work', help: 'This round’s job. Volunteers hold its stages one claim at a time.' },
+    { id: 'in_work', stages: ['in_work'], title: 'In work', help: 'This round’s job. It moves one stage at a time, and one volunteer does each stage.' },
     { id: 'decision', stages: ['decision'], title: 'Waiting for a decision', help: 'Checked by someone who wrote none of it. The maintainer accepts or declines.' },
     { id: 'awaiting_use', stages: ['accepted'], awaiting: true, hideEmpty: true, title: 'Accepted, use not yet confirmed', help: 'Accepted by the maintainer. Not finished until the steward records whether it was used.' },
     { id: 'carded', stages: ['carded'], title: 'Open for volunteers', help: 'A steward wrote and froze the card. Cast a ballot or offer a role with your assistant.' },
@@ -56,16 +56,13 @@
   // Issue links are built from the validated number, never taken from the data.
   const issueLink = (p) => SS.issueUrl(p.n);
 
+  // Two facts about the data, then what this page itself does.
   function dataTime(b) {
-    const line = h('p', { class: 'datatime' });
-    const asOf = Date.parse(b.as_of);
-    put(line, SS.mode.kind === 'live' ? 'Data from GitHub as of ' : 'Data as of ',
-      h('strong', null, isFinite(asOf) ? SS.fmtClock.format(asOf) : 'an unknown time'), isFinite(asOf) ? ', ' + SS.rel(b.as_of) + '. ' : '. ',
-      'Checked at ' + SS.fmtClock.format(state.fetchedAt) + '. The page checks again every minute.');
+    const line = h('p', null, 'This page looks for a newer copy every minute.');
     const bk = SS.getBacking();
-    if (bk) put(line, ' Backing counts read from GitHub at ' + SS.fmtClock.format(bk.at) + '.');
-    if (state.failedAt) put(line, h('br'), h('strong', null, 'The check at ' + SS.fmtClock.format(state.failedAt) + ' failed. '), state.failReason + ' Showing the last data the page read.');
-    return line;
+    if (bk) put(line, ' Backing counts were read from GitHub at ' + SS.fmtClock.format(bk.at) + '.');
+    if (state.failedAt) put(line, h('br'), h('strong', null, 'The page could not read the board at ' + SS.fmtClock.format(state.failedAt) + '. '), state.failReason + ' It shows the last copy it read.');
+    return h('div', { class: 'datatime' }, SS.freshness(b), line);
   }
 
   // Who holds which role on this problem: who did it, who claims it, who offered, and what is missing.
@@ -81,7 +78,7 @@
       else if (claim) put(dd, SS.tagEl(claim.who, claim.tag, { small: true, noRoles: true }), h('span', { class: 'mins' }, 'holds the claim'));
       else for (const o of offers) put(dd, h('span', { class: 'row' }, SS.tagEl(o.who, o.tag, { small: true, noRoles: true }), h('span', { class: 'mins' }, (o.ballot ? 'ballot' : 'offer') + (o.minutes ? ', ' + o.minutes + ' min' : ''))));
       if (p.missing.includes(role)) put(dd, h('span', { class: 'missing' }, 'missing'));
-      if (role === 'check' && did.length && SS.isRehearsal(state.data, p.round)) put(dd, h('span', { class: 'rehearsal-note' }, SS.REHEARSAL));
+      if (role === 'check' && did.length && SS.rehearsalCheck(state.data, p.round, did[did.length - 1])) put(dd, h('span', { class: 'rehearsal-note' }, SS.REHEARSAL));
       if (!dd.childNodes.length) put(dd, h('span', { class: 'mins' }, 'nobody yet'));
       put(dl, h('dt', null, role), dd);
     }
@@ -99,6 +96,7 @@
         h('span', { class: 'stamp' }, p.n ? '#' + p.n : 'no number'),
         h('span', { class: 'stamp stage' + (SS.awaitingUse(p) ? ' awaiting' : '') }, stageWord(p)),
         isJob ? h('span', { class: 'stamp jobstamp' }, 'This round’s job') : null,
+        p.closed ? h('span', { class: 'stamp stage' }, 'Issue closed') : null,
         backingEl(p)),
       h('h3', { id }, p.n ? h('a', { href: '#p=' + p.n, dataset: { key: 'p-' + p.n } }, bdi(p.title)) : bdi(p.title)),
       needLine,
@@ -165,7 +163,8 @@
         h('div', { class: 'lane-head' }, h('h2', null, 'No problems yet')),
         h('div', { class: 'lane-cards' },
           h('p', null, 'The board is open and nobody has brought a problem yet.'),
-          h('div', { class: 'row' }, h('a', { class: 'btn primary', href: SS.internal('bring.html') }, 'Bring the first problem')))));
+          h('div', { class: 'row' }, h('a', { class: 'btn primary', href: SS.internal('bring.html') }, 'Bring the first problem'), SS.sampleButton()),
+          h('p', { class: 'sub' }, SS.INVENTED))));
     } else {
       LANES.forEach((lane) => {
         const items = sortLane(b.problems.filter((p) => lane.stages.includes(p.stage) && (lane.awaiting === undefined || lane.awaiting === SS.awaitingUse(p))), b);
@@ -212,7 +211,7 @@
         : h('p', { class: 'sub' }, 'No scenarios.'),
       h('h3', null, 'The wrong fix that must fail'), h('p', { class: 'refute', dir: 'auto' }, c.refute || 'Not written.'),
       h('h3', null, 'Inputs volunteers may use'), c.inputs.length ? h('ul', null, c.inputs.map((x) => h('li', { dir: 'auto' }, x))) : h('p', { class: 'sub' }, 'None listed.'),
-      h('h3', null, 'Stays out'), h('p', { dir: 'auto' }, c.scope_not || 'Not written.'),
+      h('h3', null, 'Stays out'), c.scope_not.length ? h('ul', { class: 'stays-out' }, c.scope_not.map((x) => h('li', { dir: 'auto' }, x))) : h('p', { class: 'sub' }, 'Nothing listed.'),
       h('h3', null, 'If it passes, the steward will'), h('p', { dir: 'auto' }, c.accept_if || 'Not written.'),
       c.target ? [h('h3', null, 'Where the change would go'), h('p', { class: 'outside' }, SS.urlText(c.target))] : null,
       c.consent ? [h('h3', null, 'Consent from that project'), h('p', { class: 'outside' }, SS.urlText(c.consent))] : null,
@@ -237,7 +236,6 @@
   }
   function receiptsPanel(p, b) {
     const steps = p.work ? p.work.steps : [];
-    const rehearsal = SS.isRehearsal(b, p.round);
     const items = steps.map((s) => {
       let what;
       if (s.stage === 'research') what = 'Research handed off';
@@ -250,7 +248,7 @@
         h('span', { class: 'row' }, 'by', SS.tagEl(s.who, s.tag, { small: true }), SS.timeEl(s.at)),
         s.artifact && s.artifact.url ? h('span', { class: 'art' }, 'Artifact: ', SS.urlText(s.artifact.url)) : null,
         s.artifact && s.artifact.digest ? h('span', { class: 'art' }, 'Artifact digest: ', bdi(s.artifact.digest)) : null,
-        s.stage === 'check' && rehearsal ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL + '. Not an independent check.') : null);
+        s.stage === 'check' && SS.rehearsalCheck(b, p.round, s) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL + '. Not an independent check.') : null);
     });
     if (SS.declinedAtIntake(p)) {
       items.push(h('li', null, h('span', { class: 'what' }, 'Declined at intake'), SS.timeEl(p.outcome && p.outcome.at),
@@ -270,6 +268,8 @@
       h('p', { class: 'hint' }, 'Check, decision and use are three separate receipts. None of them implies the next.'),
       items.length ? h('ol', { class: 'receipts' }, items) : h('p', { class: 'sub' }, 'No receipts yet. They appear as volunteers hand off work.'));
   }
+  // The arbiter writes for GitHub: a link to the command, and backticks. Here its words are plain text, without them.
+  const wordsOf = (post) => (post.tag.kind === 'arbiter' ? post.text.replace(/\[([^\]\n]{1,80})\]\(https:\/\/[^\s)]{1,300}\)/g, '$1').replace(/`/g, '') : post.text);
   function postEl(post, p, b, answeredBy) {
     let label = TYPE_LABEL[post.type];
     let cls = 'post t-' + post.type;
@@ -278,7 +278,9 @@
       cls += open ? ' open' : ' closed';
       label = open ? 'Open objection' : 'Objection, answered';
     }
-    const rehearsal = SS.isRehearsal(b, p.round) && post.command && /^\/check\b/.test(post.command);
+    // The receipt this post left, if it is a check the board accepted.
+    const step = post.command && post.type === 'evidence' && /^\/check\b/.test(post.command) && p.work ? p.work.steps.filter((s) => s.stage === 'check' && s.who === post.who).pop() : null;
+    const rehearsal = step && SS.rehearsalCheck(b, p.round, step);
     const scrollTo = (id, text) => {
       const btn = h('button', { type: 'button', class: 'linkish' }, text);
       btn.addEventListener('click', () => {
@@ -300,7 +302,10 @@
         post.edited ? h('span', { class: 'flag' }, 'edited') : null,
         SS.ghUrl(post.url) ? SS.ghLink(post.url, 'On GitHub', { class: 'gh' }) : null),
       post.command ? h('code', { class: 'cmd' }, bdi(post.command)) : null,
-      h('p', { class: 'post-text', dir: 'auto' }, post.text),
+      // A card in a post is long, and the frozen one is already shown above. It opens on request.
+      post.text && post.command === '/admit'
+        ? h('details', { dataset: { key: 'admit-' + post.id } }, h('summary', null, 'The card, as it was posted'), h('p', { class: 'post-text mono', dir: 'auto' }, post.text))
+        : h('p', { class: 'post-text', dir: 'auto' }, wordsOf(post)),
       rehearsal ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null,
       foot.length ? h('p', { class: 'post-foot' }, foot) : null));
   }
@@ -335,7 +340,8 @@
         h('span', { class: 'stamp' }, '#' + p.n),
         h('span', { class: 'stamp stage' + (SS.awaitingUse(p) ? ' awaiting' : '') }, stageWord(p)),
         p.round ? h('span', { class: 'stamp' }, 'Round ', bdi(p.round)) : null,
-        isJob ? h('span', { class: 'stamp jobstamp' }, 'This round’s job') : null),
+        isJob ? h('span', { class: 'stamp jobstamp' }, 'This round’s job') : null,
+        p.closed ? h('span', { class: 'stamp stage' }, 'Issue closed') : null),
       h('h1', { tabindex: '-1', dir: 'auto' }, p.title),
       h('p', { class: 'titleby' }, p.title_by === 'steward' ? 'Title by the steward.' : 'Title in the proposer’s words.'),
       h('div', { class: 'row' },
@@ -343,6 +349,7 @@
         p.stage === 'proposed' ? ghButton(issueLink(p), 'Back it on GitHub', 'gold') : null,
         ghButton(issueLink(p), 'Reply on GitHub')),
       p.stage === 'proposed' ? h('p', { class: 'backline' }, 'Backing opens the issue on GitHub. Add a thumbs-up there.') : null,
+      p.closed ? h('p', { class: 'backline' }, 'The issue was closed on GitHub while its job was running. The job was not stopped by that.') : null,
       SS.mode.inert ? h('p', { class: 'backline' }, 'In the sample, links to GitHub are off.') : null);
     return [
       back,

@@ -43,7 +43,7 @@ function main(argv) {
   const byN = new Map(board.problems.map((p) => [p.n, p]));
   for (const mine of core.problems) {
     const theirs = R.coreOf(byN.get(mine.n));
-    for (const k of Object.keys(mine)) if (!same(mine[k], theirs[k])) diffs.push('problem ' + mine.n + ': ' + k + ' differs');
+    for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) if (!same(mine[k], theirs[k])) diffs.push('problem ' + mine.n + ': ' + k + ' differs');
   }
   for (const n of byN.keys()) if (!core.problems.some((p) => p.n === n)) diffs.push('problem ' + n + ': on board.json but not in the ledger');
   for (const n of core.hidden) diffs.push('problem ' + n + ': in the ledger but not on board.json');

@@ -364,9 +364,12 @@
   // ---------------------------------------------------------------------------
   const ARBITER = 'arbiter';
   // The version of the public board's rules. Every ledger event names it, so a replay can tell which rules made it.
-  // Version 2 added /decline and /reopen at intake. A version 1 ledger replays under version 2 unchanged.
-  const RULES = '2';
-  const RULES_KNOWN = ['1', '2'];
+  // Version 2 added /decline and /reopen at intake. Version 3 made three changes: a steward's approval is needed
+  // to work in a rehearsal too, work can be handed in with no claim before it, and a job is parked by a maintainer
+  // who closes its issue, not by just anybody. apply() is told the version of the event it replays, so a ledger
+  // written by version 1 or 2 keeps the rules it was written under.
+  const RULES = '3';
+  const RULES_KNOWN = ['1', '2', '3'];
   // What the board does not take. A steward declines a proposal at intake with one of these words (docs/INTAKE.md).
   const INTAKE = ['private', 'access', 'advice', 'no-witness', 'no-consent', 'private-gain', 'harm', 'not-a-card', 'duplicate'];
   const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
@@ -499,8 +502,10 @@
   // Order of issue ids: demo ids are text, public ids are GitHub issue numbers.
   const order = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b)));
 
-  function apply(s, actor, op, args = {}, now = Date.now()) {
+  function apply(s, actor, op, args = {}, now = Date.now(), rules = RULES) {
     const pub = Boolean(s.board);
+    check(RULES_KNOWN.includes(rules), 'Unknown rules version.');
+    const v3 = pub && Number(rules) >= 3;
     if (pub) check(typeof actor === 'string' && (actor === ARBITER || LOGIN.test(actor)), 'Unknown operator: a GitHub login is needed.');
     else check(Object.hasOwn(team, actor), 'Unknown demo operator.');
     check(Number.isFinite(now), 'The engine clock must be a number of milliseconds.');
@@ -577,14 +582,21 @@
       }
       check(w && (!args.issue || args.issue === w.issue), 'No workroom for that issue.');
     };
-    // In a counted round on the public board, only a login a steward approved works on a job.
-    // Proposing, backing, talk, ballots and offers stay open to everyone; a rehearsal needs no approval.
+    // On the public board, only a login a steward approved works on a job. Before version 3 a rehearsal needed no
+    // approval. Proposing, backing, talk, ballots and offers stay open to everyone.
     const approvedToWork = () => {
-      if (!pub || rulesOf(v).rehearsal) return;
+      if (!pub || (!v3 && rulesOf(v).rehearsal)) return;
       check(
         listed(v.board.approved, actor),
-        'A steward approves who works on a job in a counted round. Ask on this issue for /approve @' + actor + ', then try again.'
+        'A steward approves who works on a job' + (v3 ? '' : ' in a counted round') + '. Ask on this issue for /approve @' + actor + ', then try again.'
       );
+    };
+    // Who holds the stage and until when. A login only: the model and client are words the claimant declared.
+    const heldBy = (c) => {
+      const login = c.actor.split('/')[0];
+      const until = new Date(c.until).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+      if (c.actor === me) return 'You already hold this stage until ' + until + '.';
+      return login + ' holds this stage until ' + until + (same(login, actor) ? ', with another assistant' : '') + '. Wait until then, or for /release.';
     };
     // Anyone who handed off research or a patch in this job is an author and never checks it.
     const notAuthor = () =>
@@ -773,7 +785,7 @@
       volunteer();
       active();
       check(['research', 'build', 'review'].includes(w.stage), 'No open role at this stage.');
-      check(!w.claim, 'This job already has an active claim.');
+      check(!w.claim, v3 && w.claim ? heldBy(w.claim) : 'This job already has an active claim.');
       if (w.stage === 'review') notAuthor();
       // The lease is the time the volunteer offered on their ballot for this issue. Without one, they choose it.
       const ballot = v.ballots[me];
@@ -793,7 +805,9 @@
     } else if (op === 'handoff') {
       approvedToWork();
       active();
-      check(w.claim && w.claim.actor === me, 'Claim this stage first; expired claims must be renewed.');
+      // Since version 3 a claim is a way to say "I am on it". It keeps others off while it lasts; it is not needed.
+      if (v3) check(!w.claim || w.claim.actor === me, w.claim ? heldBy(w.claim) : '');
+      else check(w.claim && w.claim.actor === me, 'Claim this stage first; expired claims must be renewed.');
       let old = w.stage;
       // On the public board the note is the comment itself, so the engine keeps none.
       const evidence = pub ? null : short(args.note, 420);
@@ -1010,13 +1024,25 @@
       log(null, { stewards: v.board.stewards.slice(), maintainers: v.board.maintainers.slice() });
     } else if (pub && (op === 'shelve' || op === 'unshelve')) {
       // An issue closed as not planned leaves the board; reopened, it comes back.
-      // Closing the issue of the current job parks the job: stopping is a valid outcome.
+      // A maintainer who closes the issue of the current job parks the job: stopping is a valid outcome.
+      // So does an issue that is gone, because nobody can comment on it any more. Anybody else who may close it,
+      // like its proposer, only marks the problem closed, and the job goes on (`kept`). Before version 3 every
+      // close parked the job.
       check(i, NO_PROBLEM);
       const shelve = op === 'shelve';
-      check(i.shelved !== shelve, shelve ? 'This problem is already closed as not planned.' : 'This problem is not closed as not planned.');
+      const running = Boolean(w) && w.issue === i.id && ['research', 'build', 'review', 'decision'].includes(w.stage);
+      const by = args.by === undefined ? null : args.by;
+      const gone = args.gone === true;
+      check(by === null || (typeof by === 'string' && LOGIN.test(by)), 'Whoever closed an issue is a GitHub login.');
+      const park = shelve && running && (!v3 || gone || (by !== null && listed(v.board.maintainers, by)));
+      // A problem that was kept can still be parked, or go, later.
+      const again = v3 && shelve && i.kept === true && (park || gone);
+      check(i.shelved !== shelve || again, shelve ? 'This problem is already closed as not planned.' : 'This problem is not closed as not planned.');
       i.shelved = shelve;
+      if (v3) i.kept = shelve && running && !park;
       const detail = {};
-      if (shelve && w && w.issue === i.id && ['research', 'build', 'review', 'decision'].includes(w.stage)) {
+      if (v3 && shelve) Object.assign(detail, gone ? { gone: true } : { by });
+      if (park) {
         w.claim = null;
         w.stage = 'parked';
         finish('parked');

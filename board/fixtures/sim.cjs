@@ -25,11 +25,15 @@ class GitHub {
   editIssue(n, m, body) {
     this.at(m, (w) => Object.assign(w.issues.get(n), { body, updated_at: this.iso(m) }));
   }
-  close(n, m, reason = 'completed') {
-    this.at(m, (w) => Object.assign(w.issues.get(n), { state: 'closed', state_reason: reason, closed_at: this.iso(m), updated_at: this.iso(m) }));
+  // Closed by its own author unless the test says who. GitHub names the closer in closed_by.
+  close(n, m, reason = 'completed', by = null) {
+    this.at(m, (w) => {
+      const i = w.issues.get(n);
+      Object.assign(i, { state: 'closed', state_reason: reason, closed_by: P.user(by || i.user.login), closed_at: this.iso(m), updated_at: this.iso(m) });
+    });
   }
   reopen(n, m) {
-    this.at(m, (w) => Object.assign(w.issues.get(n), { state: 'open', state_reason: 'reopened', closed_at: null, updated_at: this.iso(m) }));
+    this.at(m, (w) => Object.assign(w.issues.get(n), { state: 'open', state_reason: 'reopened', closed_by: null, closed_at: null, updated_at: this.iso(m) }));
   }
   react(n, m, plus1) {
     this.at(m, (w) => {

@@ -3,7 +3,7 @@
 You need no paid assistant. There are three ways to help, all on [the public board](docs/PUBLIC-BOARD.md). There is one steward today, so a reply can take up to two weeks.
 
 1. **Bring a problem.** File a community proposal with four plain answers: who is stuck, what they are trying to do, what "it worked" would look like, and who could tell us. A steward turns it into a shift card. You do not need to write a test.
-2. **Volunteer a shift with your own assistant.** Pick a card, cast a ballot or offer a role, and hand off evidence another person can replay. Use only the card's inputs. Your assistant runs in your own account, where your plan allows it. In a counted round, ask a steward to approve you before you claim work.
+2. **Volunteer a shift with your own assistant.** Pick a card, cast a ballot or offer a role, and hand off evidence another person can replay. Use only the card's inputs. Your assistant runs in your own account, where your plan allows it. Before you hand in work, ask a steward to approve you. Ballots, offers and talk need no approval.
 3. **Check someone else's work.** Replay the card's scenarios on the exact artifact. You cannot check a job in which you wrote research or a patch.
 
 Rules for every contribution:

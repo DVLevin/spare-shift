@@ -264,3 +264,9 @@ Recorded by the board session on 7 December 2026.
 - **The MCP server has `--login`,** so a draft names the right account when `gh` is not signed in.
 - **The notices of card 1.14** (`SECURITY.md`, `CODE_OF_CONDUCT.md`, `docs/PARTICIPANTS.md`) come with the docs commit of card 1.11.
 - **A lost reply is not retried.** Replies are posted after the ledger is saved. If posting fails, the comment stays handled and the reply is not sent again.
+
+## Changed since, in Phase 3 (26 December 2026)
+
+- `board.json`: a problem carries `closed: true` when its issue was closed by somebody who is not a maintainer while its job runs. A `shelve` event carries `by` (the login that closed it, or null) or `gone: true`.
+- A step can exist without a claim before it.
+- `data/status.json` and `data/notes.json` are published next to `board.json`, made on every run and never committed. Their contracts are in `../03-wake/PLAN.md`, cards 3.3 and 3.7.

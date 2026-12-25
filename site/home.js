@@ -14,7 +14,7 @@
       slot.replaceChildren(
         h('div', null, heading(false), h('p', { class: 'roundline' }, 'The board has not opened yet.')),
         h('p', null, 'Nothing is on it, so there is nothing to show. When the first round starts, its newest events will appear here.'),
-        h('a', { class: 'btn', href: 'board.html?sample=1' }, 'See a sample board'));
+        h('div', { class: 'strip-go' }, SS.sampleButton(), h('p', { class: 'sub' }, 'The sample is invented. It shows a round with people at work.')));
       return;
     }
     if (got.status !== 'ok') {
@@ -34,13 +34,15 @@
     } else {
       put(roundLine, 'No round has started yet.');
     }
+    const none = !b.problems.length;
     const counts = h('p', { class: 'sub' }, SS.plural(b.problems.length, 'problem') + ' on the board.');
     slot.replaceChildren(
-      h('div', null, heading(events.length > 0), roundLine, counts),
-      events.length
-        ? h('ol', { 'aria-label': 'Newest events' }, events.map((e) => h('li', null, SS.timeEl(e.ts), h('span', { class: 'sentence' }, SS.sentence(e, b, ref)))))
+      h('div', null, heading(events.length > 0 && !none), roundLine, none ? null : [counts, SS.freshness(b)]),
+      none ? h('div', null, h('p', null, 'No problems on it yet. Nobody has brought one, so yours can be the first.'), SS.freshness(b))
+        : events.length ? h('ol', { 'aria-label': 'Newest events' }, events.map((e) => h('li', null, SS.timeEl(e.ts), h('span', { class: 'sentence' }, SS.sentence(e, b, ref)))))
         : h('p', null, 'The board is quiet. No events yet.'),
-      h('a', { class: 'btn primary', href: SS.internal('board.html') }, 'Open the board'));
+      h('div', { class: 'strip-go' }, h('a', { class: 'btn primary', href: SS.internal('board.html') }, 'Open the board'),
+        none ? [SS.sampleButton(), h('p', { class: 'sub' }, 'The sample is invented. It shows a round with people at work.')] : null));
   }
 
   SS.banner();

@@ -1,6 +1,6 @@
 'use strict';
 // The arbiter's core. A pure function: reconcile(ledger, issues, comments, config) returns the next ledger,
-// board.json, the replies to post and the labels to set. No network, no files, no clock of its own.
+// board.json, the notes, the replies to post and the labels to set. No network, no files, no clock of its own.
 // The ledger is rebuilt through workbench/engine.cjs on every run, so anyone can replay it.
 const E = require('../workbench/engine.cjs');
 const C = require('./commands.cjs');
@@ -56,10 +56,11 @@ function callOf(e) {
     case 'next_round':
       return { op: e.op, args: { rules: d.rules } };
     case 'nominate':
-    case 'shelve':
     case 'unshelve':
     case 'reopen':
       return { op: e.op, args: { issue: e.issue } };
+    case 'shelve':
+      return { op: e.op, args: { issue: e.issue, by: d.by, gone: d.gone } };
     case 'admit': {
       const args = { ...a, card: d.card, consent: true, home: d.home };
       if (d.title !== null && d.title !== undefined) args.title = d.title;
@@ -99,12 +100,14 @@ function callOf(e) {
 // Fold: rebuild the engine state from the ledger, checking every event as it goes.
 // ---------------------------------------------------------------------------
 function newMeta() {
-  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map(), daily: new Map(), replied: new Map() };
+  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map(), daily: new Map(), replied: new Map(), due: [] };
 }
 
 const dayKey = (login, ts) => String(login).toLowerCase() + '|' + String(ts).slice(0, 10);
 const replyKey = (login, n) => String(login).toLowerCase() + '|' + n;
-// One refusal reply per login per problem per hour.
+// One refusal reply per login per problem per hour. A steward or maintainer hears about every mistake: they are
+// the people who most need to know that a command did nothing.
+const alwaysTold = (tag) => Boolean(tag && Array.isArray(tag.roles) && (tag.roles.includes('steward') || tag.roles.includes('maintainer')));
 function replyDue(meta, key, ts) {
   const last = meta.replied.get(key);
   return last === undefined || Date.parse(ts) - last >= HOUR;
@@ -138,6 +141,9 @@ function step(stage, e, o) {
 function absorb(meta, s, e) {
   if (e.cid !== null && e.cid !== undefined) meta.cids.set(e.cid, e);
   const d = e.detail || {};
+  // What the ledger calls for a reply to, in words that fit the state right after the event.
+  const reply = replyTo(meta, s, e);
+  if (reply) meta.due.push(reply);
   // Commands count toward the daily limit of their login; plain talk does not.
   if (e.cid !== null && e.cid !== undefined && !(e.op === 'say' && d.type === 'comment')) {
     const k = dayKey(e.actor, e.ts);
@@ -205,7 +211,7 @@ function refusedAgain(s, e, meta) {
   let call;
   try {
     call = C.toCall(req, ctx);
-    E.apply(s, e.actor, call.op, call.args, Date.parse(e.ts));
+    E.apply(s, e.actor, call.op, call.args, Date.parse(e.ts), e.engine);
   } catch (err) {
     return;
   }
@@ -234,7 +240,7 @@ function fold(ledger) {
     const call = callOf(e);
     let next;
     try {
-      next = E.apply(s, e.actor, call.op, call.args, ts);
+      next = E.apply(s, e.actor, call.op, call.args, ts, e.engine);
     } catch (err) {
       fail(e, 'the rules refuse it: ' + err.message);
     }
@@ -251,27 +257,43 @@ function fold(ledger) {
 // ---------------------------------------------------------------------------
 // Replies. Only when a person needs an answer: a refusal, a frozen card, a closed round with its job,
 // a recorded verdict, a decision, a missing answer in a proposal. Never to plain talk or an accepted ballot.
+// The ledger says which replies are called for. The arbiter's own comments say which are already there. So a
+// reply that was lost is sent by a later run, and one that is there is never sent twice.
 // ---------------------------------------------------------------------------
 const REASON_MAX = 500;
+const LATE_MAX = 7 * 24 * 60 * 60 * 1000;
 function arbiterBody(kind, event, text) {
   // No mention can ping anyone from an arbiter reply.
   return '<!-- spare-shift:arbiter ' + JSON.stringify({ v: 1, kind, event }) + ' -->\n' + text.replace(/@/g, '@​');
 }
 
-function refusalReply(e) {
-  const reason = e.detail.reason.length > REASON_MAX ? e.detail.reason.slice(0, REASON_MAX) + '...' : e.detail.reason;
-  return { issue: e.issue, kind: 'refusal', event: e.n, body: arbiterBody('refusal', e.n, 'The board refused [this command](' + e.src + '): ' + reason) };
+// The marker on the first line of a comment by the arbiter. Only ever read from the arbiter's own login.
+function arbiterMarker(body) {
+  const m = /^<!-- spare-shift:arbiter (\{.*\}) -->$/.exec(String(body ?? '').replace(/\r\n?/g, '\n').split('\n')[0]);
+  if (!m) return null;
+  try {
+    const data = JSON.parse(m[1]);
+    return data && typeof data === 'object' ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+function refusalText(e) {
+  const reason = e.detail.reason.length > REASON_MAX ? C.cut(e.detail.reason, REASON_MAX) + '...' : e.detail.reason;
+  return 'The board refused [this command](' + e.src + '): ' + reason;
 }
 
 const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 
-function receipt(e, s) {
+// The words of a receipt, or null when an event needs none. s is the state right after the event.
+function receiptText(e, s) {
   const d = e.detail;
   let text = null;
   if (e.op === 'admit') {
-    text = 'Card frozen with digest `' + d.card_digest.slice(0, 12) + '`. It has ' + plural(d.card.scenarios.length, 'scenario') + '. Volunteers can now offer roles and cast ballots.';
+    text = 'Card frozen with digest `' + d.card_digest.slice(0, 12) + '`. It has ' + plural(d.card.scenarios.length, 'scenario') + '. ' + (s.phase === 'open' ? 'Volunteers can now offer roles and cast ballots.' : 'Volunteers can offer roles and cast ballots when the next round opens.');
   } else if (e.op === 'close') {
-    text = 'Round ' + e.round + ' closed. This problem is the job, with ' + plural(d.ballots, 'ballot') + '. The first stage is ' + pubName(d.stage) + ': claim it with /claim.';
+    text = 'Round ' + e.round + ' closed. This problem is the job, with ' + plural(d.ballots, 'ballot') + '. The first stage is ' + pubName(d.stage) + ': hand it in with /handoff and a link. Say /claim first to keep the stage while you work.';
     if (s.rules && s.rules.rehearsal) text += ' This round is a rehearsal: one person, several assistants.';
   } else if (e.op === 'handoff' && d.stage === 'check') {
     text = 'Verdict recorded: ' + d.verdict + ' on patch ' + d.patch + '.';
@@ -287,17 +309,94 @@ function receipt(e, s) {
     text = 'Decision recorded: ' + d.outcome + '.';
     if (d.outcome === 'accepted') text += ' The steward records later whether it was used, with /use.';
   }
-  return text === null ? null : { issue: e.issue, kind: 'receipt', event: e.n, body: arbiterBody('receipt', e.n, text) };
+  return text;
 }
 
-function incompleteReply(e) {
-  const asks = e.detail.missing.map((k) => C.QUESTION_TEXT[k]).join(' ');
-  return {
-    issue: e.issue,
-    kind: 'receipt',
-    event: e.n,
-    body: arbiterBody('receipt', e.n, 'Thank you. This proposal is missing an answer to: ' + asks + ' Edit the issue to add it, and the board reads it again.'),
-  };
+const incompleteText = (e) => 'Thank you. This proposal is missing an answer to: ' + e.detail.missing.map((k) => C.QUESTION_TEXT[k]).join(' ') + ' Edit the issue to add it, and the board reads it again.';
+
+// The reply one event calls for, or null. Called before absorb() counts the event.
+function replyTo(meta, s, e) {
+  const d = e.detail || {};
+  const make = (kind, text) => ({ issue: e.issue, kind, event: e.n, at: Date.parse(e.ts), src: e.src, asks: e.op === 'incomplete', text });
+  if (e.op === 'refused') return !d.limit && (alwaysTold(e.tag) || replyDue(meta, replyKey(e.actor, e.issue), e.ts)) ? make('refusal', refusalText(e)) : null;
+  if (e.op === 'incomplete') return make('receipt', incompleteText(e));
+  const text = receiptText(e, s);
+  return text === null ? null : make('receipt', text);
+}
+
+// The replies to post now: called for by the ledger, at most seven days old, on an issue that is still there, and
+// not among the arbiter's own comments on that issue. `known` is how many events earlier runs had handled.
+function repliesFor(due, s, issues, comments, cfg, known) {
+  const said = new Set();
+  for (const c of comments) {
+    // A marker counts only in a comment the arbiter wrote. Anybody can copy one.
+    if (!c.user || c.user.login !== cfg.arbiter) continue;
+    const m = arbiterMarker(c.body);
+    if (m) said.add(issueNumber(c) + '|' + m.event);
+  }
+  const there = new Set(issues.map((i) => i.number));
+  const oldest = Date.parse(cfg.as_of) - LATE_MAX;
+  return due
+    .filter((r) => r.at >= oldest && there.has(r.issue) && !said.has(r.issue + '|' + r.event))
+    // A question that has been answered since is not asked late.
+    .filter((r) => !(r.asks && s.issues.some((i) => i.id === r.issue)))
+    .map((r) => {
+      const late = r.event <= known ? 'This reply is late. It is about [this post](' + r.src + ') of ' + iso(r.at).slice(0, 16).replace('T', ' ') + ' UTC, and says how things stood then.\n\n' : '';
+      return { issue: r.issue, kind: r.kind, event: r.event, body: arbiterBody(r.kind, r.event, late + r.text) };
+    });
+}
+
+// ---------------------------------------------------------------------------
+// The notes. One issue is the room: a steward opened it, it is open, and it carries the label `notes`, which only
+// people with write access can set. A note is a comment there. It is never a command, the room is never a problem,
+// and nothing of it reaches the ledger, board.json or the branch board. The list is made again from the comments
+// that exist at every run, so a deleted note is gone.
+// ---------------------------------------------------------------------------
+const NOTE_MAX = 2000;
+const NOTES_SHOWN = 200;
+const NOTES_A_DAY = 5;
+const isRoom = (i, cfg) =>
+  Boolean(i && !i.pull_request && i.user && listed(cfg.roles.stewards, i.user.login)) &&
+  (i.labels || []).some((l) => String((typeof l === 'string' ? l : l && l.name) || '').toLowerCase() === 'notes');
+
+function notesOf(issues, comments, cfg) {
+  const room = issues.filter((i) => isRoom(i, cfg) && i.state === 'open').sort((a, b) => a.number - b.number)[0] || null;
+  const out = { schema: 1, as_of: cfg.as_of, paused: cfg.paused === true, room: room ? { n: room.number, url: room.html_url } : null, notes: [], total: 0 };
+  if (!room || cfg.paused) return out;
+  const all = [];
+  for (const c of comments) {
+    const login = person(c.user);
+    if (issueNumber(c) !== room.number || !login || listed(cfg.blocked, login)) continue;
+    const head = C.readHeader(c.body, login);
+    const first = C.commandLine(head.lines);
+    const to = /^For:[ \t]*(my next session|anyone)[ \t]*$/i.exec(first.line);
+    const t = cap((to ? first.after : first.all).join('\n'), NOTE_MAX);
+    if (!t.text) continue;
+    const roles = [listed(cfg.roles.stewards, login) && 'steward', listed(cfg.roles.maintainers, login) && 'maintainer'].filter(Boolean);
+    all.push({
+      id: c.id,
+      url: c.html_url,
+      at: c.created_at,
+      who: login,
+      tag: { kind: head.kind, model: head.model, client: head.client, roles },
+      to: to && to[1].toLowerCase() !== 'anyone' ? 'me' : 'anyone',
+      ...t,
+      edited: c.updated_at !== c.created_at,
+      marker_mismatch: head.mismatch,
+    });
+  }
+  all.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id - b.id);
+  // The newest five of each login and day, and then the newest 200.
+  const day = new Map();
+  const shown = [];
+  for (const x of all.slice().reverse()) {
+    const k = dayKey(x.who, iso(Date.parse(x.at)));
+    day.set(k, (day.get(k) || 0) + 1);
+    if (day.get(k) <= NOTES_A_DAY && shown.length < NOTES_SHOWN) shown.push(x);
+  }
+  out.notes = shown.reverse();
+  out.total = all.length;
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -366,23 +465,16 @@ function postType(e, text) {
   return 'command';
 }
 
-function cap(text) {
+function cap(text, max = TEXT_MAX) {
   const t = String(text ?? '').trim();
-  return t.length > TEXT_MAX ? { text: t.slice(0, TEXT_MAX), truncated: true } : { text: t, truncated: false };
+  return { text: C.cut(t, max), truncated: t.length > max };
 }
 
 function arbiterPost(c) {
   const lines = String(c.body ?? '').replace(/\r\n?/g, '\n').split('\n');
-  const m = /^<!-- spare-shift:arbiter (\{.*\}) -->$/.exec(lines[0]);
-  let kind = 'receipt';
-  if (m) {
-    try {
-      if (JSON.parse(m[1]).kind === 'refusal') kind = 'refusal';
-    } catch {
-      kind = 'receipt';
-    }
-  }
-  const t = cap((m ? lines.slice(1) : lines).join('\n'));
+  const m = arbiterMarker(c.body);
+  const kind = m && m.kind === 'refusal' ? 'refusal' : 'receipt';
+  const t = cap((lines[0].startsWith('<!-- spare-shift:arbiter ') ? lines.slice(1) : lines).join('\n'));
   return { id: c.id, url: c.html_url, at: c.created_at, who: 'arbiter', tag: ARBITER_TAG, type: kind, command: null, ...t, edited: c.updated_at !== c.created_at, answers: null, open: null, marker_mismatch: false };
 }
 
@@ -438,7 +530,7 @@ function problemCore(s, meta, i, now) {
       steps: p.steps,
     };
   }
-  return {
+  const core = {
     n: i.id,
     title_by: i.title ? 'steward' : 'proposer',
     stage: stageOf(i, job),
@@ -450,9 +542,13 @@ function problemCore(s, meta, i, now) {
     work,
     outcome: p.outcome,
   };
+  // Its proposer closed the issue while the job ran, and the job went on. Only then does the field exist.
+  if (i.shelved) core.closed = true;
+  return core;
 }
 
-const shown = (s, i) => !i.shelved || (s.work && s.work.issue === i.id && !FINISHED.includes(s.work.stage));
+// A problem closed as not planned leaves the board, except when its job went on: then its result stays.
+const shown = (s, i) => !i.shelved || i.kept === true;
 
 function roundOf(s, cfg) {
   const r = s.rounds[s.rounds.length - 1];
@@ -462,16 +558,18 @@ function roundOf(s, cfg) {
 
 // People, from the ledger. shifts and minutes count only the steps of jobs that have both a check and a
 // decision: work nobody checked and nobody decided on is not counted. Nothing ranks people by volume.
+// Minutes are those of the claim a person held when they handed in. Work handed in with no claim counts none.
 function countedSteps(ledger) {
   const claims = new Map();
   const steps = [];
   const checked = new Set();
   const decided = new Set();
   for (const e of ledger) {
-    if (e.op === 'claim') claims.set(e.issue, { who: e.actor, minutes: e.detail.minutes });
+    if (e.op === 'claim') claims.set(e.issue, { who: e.actor, minutes: e.detail.minutes, until: Date.parse(e.detail.until) });
+    else if (e.op === 'release') claims.delete(e.issue);
     else if (e.op === 'handoff') {
       const c = claims.get(e.issue);
-      steps.push({ issue: e.issue, who: e.actor, minutes: c && c.who === e.actor ? c.minutes : 0 });
+      steps.push({ issue: e.issue, who: e.actor, minutes: c && c.who === e.actor && c.until > Date.parse(e.ts) ? c.minutes : 0 });
       claims.delete(e.issue);
       if (e.detail.stage === 'check') checked.add(e.issue);
     } else if (e.op === 'decide') decided.add(e.issue);
@@ -529,14 +627,14 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     const pm = meta.p.get(i.id);
     if (core.outcome && core.outcome.use && pm && pm.useCid) {
       const c = comments.find((x) => x.id === pm.useCid);
-      const note = c ? cap(C.commandLine(C.readHeader(c.body, c.user.login).lines).after.join('\n')).text.slice(0, 1000) : '';
+      const note = c ? cap(C.commandLine(C.readHeader(c.body, c.user.login).lines).after.join('\n'), 1000).text : '';
       core.outcome = { ...core.outcome, use: { ...core.outcome.use, note: note || null } };
     }
     const answers = C.parseProposal(issue.body).answers;
     problems.push({
       n: core.n,
       url: issue.html_url,
-      title: i.title || String(issue.title ?? '').slice(0, 256),
+      title: i.title || C.cut(String(issue.title ?? ''), 256),
       title_by: core.title_by,
       stage: core.stage,
       round: core.round,
@@ -550,6 +648,7 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
       outcome: core.outcome,
       posts: talk.posts,
       posts_total: talk.total,
+      ...(core.closed ? { closed: true } : {}),
     });
   }
   const people = peopleOf(ledger, comments, cfg, props);
@@ -609,7 +708,6 @@ function reconcile(ledger, issues, comments, config) {
   const cfg = checkConfig(config);
   let { s, meta } = fold(ledger);
   const out = ledger.slice();
-  const replies = [];
   let last = out.length ? Date.parse(out[out.length - 1].ts) : -Infinity;
 
   const push = (e) => {
@@ -650,9 +748,10 @@ function reconcile(ledger, issues, comments, config) {
   };
 
   const props = new Map();
-  for (const i of issues) if (C.isProposal(i)) props.set(i.number, i);
+  for (const i of issues) if (C.isProposal(i) && !isRoom(i, cfg)) props.set(i.number, i);
+  const notes = notesOf(issues, comments, cfg);
   // Paused: nothing new is handled and nothing is said. The board shows what the ledger holds.
-  if (cfg.paused) return { ledger: out, board: buildBoard(s, meta, out, props, comments, cfg), replies: [], dropped: 0, labels: [] };
+  if (cfg.paused) return { ledger: out, board: buildBoard(s, meta, out, props, comments, cfg), notes, replies: [], waiting: 0, labels: [] };
   // A login in board/blocked.json is neither handled nor mirrored.
   const allowed = (u) => {
     const login = person(u);
@@ -674,8 +773,9 @@ function reconcile(ledger, issues, comments, config) {
   }
   // A filed proposal that is no longer listed as one (deleted, or its label removed without the marker)
   // leaves the board the same way as one closed as not planned, so the ledger and board.json agree.
+  // So does one that its proposer had closed while the job ran, and that is gone now.
   for (const i of s.issues) {
-    if (!i.shelved && !props.has(i.id)) items.push({ at: iso(last), rank: 2, id: i.id, kind: 'shelve', issue: { html_url: null } });
+    if ((!i.shelved || i.kept) && !props.has(i.id)) items.push({ at: iso(last), rank: 2, id: i.id, kind: 'shelve', gone: true, issue: { html_url: null } });
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.rank - b.rank || a.id - b.id);
 
@@ -704,9 +804,7 @@ function reconcile(ledger, issues, comments, config) {
       if (parsed.name === 'admit') Object.assign(req, C.cardBlock(cl.after.join('\n')));
       const note = cl.after.join('\n').trim();
       const call = C.toCall(req, { issue: n, cid: c.id, url: c.html_url, agent, steward: listed(s.board.stewards, login), home: 'https://github.com/' + cfg.repo, note });
-      const e = act(login, call.op, call.args, clock, extra);
-      const r = receipt(e, s);
-      if (r) replies.push(r);
+      act(login, call.op, call.args, clock, extra);
     } catch (err) {
       // Only a refusal by the parser or the rules is recorded. Anything else is a fault and stops the run.
       if (!(err instanceof C.Refusal) && err.constructor !== Error) throw err;
@@ -715,9 +813,7 @@ function reconcile(ledger, issues, comments, config) {
         detail.card = req.card;
         if (req.title !== undefined) detail.title = req.title;
       }
-      const due = replyDue(meta, replyKey(login, n), iso(clock));
-      const e = push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail, src: c.html_url, cid: c.id });
-      if (due) replies.push(refusalReply(e));
+      push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail, src: c.html_url, cid: c.id });
     }
   };
 
@@ -731,17 +827,27 @@ function reconcile(ledger, issues, comments, config) {
         // Said once. The board reads the issue again on every run, so an edit that adds the answers files it.
         if (meta.incomplete.has(it.id)) continue;
         begin(clock);
-        const e = push({ n: 0, ts: iso(clock), round: s.round, actor: E.ARBITER, tag: ARBITER_TAG, op: 'incomplete', issue: it.id, detail: { missing: p.missing }, src: it.issue.html_url, cid: null });
-        replies.push(incompleteReply(e));
+        push({ n: 0, ts: iso(clock), round: s.round, actor: E.ARBITER, tag: ARBITER_TAG, op: 'incomplete', issue: it.id, detail: { missing: p.missing }, src: it.issue.html_url, cid: null });
         continue;
       }
       begin(clock);
       act(login, 'nominate', { issue: it.id }, clock, { src: it.issue.html_url, head: { kind: 'human', model: null, client: null }, n: it.id });
     } else if (it.kind === 'shelve' || it.kind === 'unshelve') {
       const i = s.issues.find((x) => x.id === it.id);
-      if (!i || i.shelved === (it.kind === 'shelve')) continue;
+      if (!i) continue;
+      if (it.kind === 'unshelve') {
+        if (!i.shelved) continue;
+        begin(clock);
+        act(E.ARBITER, 'unshelve', { issue: it.id }, clock, { src: it.issue.html_url });
+        continue;
+      }
+      // GitHub names who closed an issue. When it does not, or names an app, the closer is unknown and parks nothing.
+      const by = it.gone ? null : person(it.issue.closed_by);
+      // Already closed: only a maintainer who closes it again, or an issue that is gone, changes anything.
+      const running = s.work && s.work.issue === it.id && !FINISHED.includes(s.work.stage);
+      if (i.shelved && !(i.kept && (it.gone || (running && listed(cfg.roles.maintainers, by))))) continue;
       begin(clock);
-      act(E.ARBITER, it.kind, { issue: it.id }, clock, { src: it.issue.html_url });
+      act(E.ARBITER, 'shelve', it.gone ? { issue: it.id, gone: true } : { issue: it.id, by }, clock, { src: it.issue.html_url });
     } else if (it.kind === 'comment') {
       // A comment on a proposal that is not on the board yet waits until the proposal is filed.
       if (!s.issues.some((x) => x.id === it.n)) continue;
@@ -753,7 +859,9 @@ function reconcile(ledger, issues, comments, config) {
   // The new ledger must replay. If it does not, the run stops before anything is written or posted.
   fold(out);
   const board = buildBoard(s, meta, out, props, comments, cfg);
-  return { ledger: out, board, replies: replies.slice(0, cfg.max_replies), dropped: Math.max(0, replies.length - cfg.max_replies), labels: labelsOf(board, props) };
+  // One run posts at most max_replies. The rest wait for the next run.
+  const replies = repliesFor(meta.due, s, issues, comments, cfg, ledger.length);
+  return { ledger: out, board, notes, replies: replies.slice(0, cfg.max_replies), waiting: Math.max(0, replies.length - cfg.max_replies), labels: labelsOf(board, props) };
 }
 
 // What replay.cjs rebuilds from the ledger alone, for the problems a board.json lists.
@@ -769,9 +877,12 @@ function replayCore(ledger, board) {
 function coreOf(p) {
   const out = {};
   for (const k of ['n', 'title_by', 'stage', 'round', 'proposed', 'card', 'offers', 'missing', 'work', 'outcome']) out[k] = p[k];
+  if (p.closed !== undefined) out.closed = p.closed;
+  // A board.json written by rules version 1 has no reason in its outcomes.
+  if (out.outcome) out.outcome = { reason: null, ...out.outcome };
   // The note of a use receipt comes from the comment, not the ledger, so replay leaves it out.
   if (out.outcome && out.outcome.use) out.outcome = { ...out.outcome, use: { ...out.outcome.use, note: null } };
   return out;
 }
 
-module.exports = { reconcile, fold, callOf, pubDetail, pubName, engName, issueNumber, replayCore, coreOf, ARBITER_TAG };
+module.exports = { reconcile, fold, notesOf, callOf, pubDetail, pubName, engName, issueNumber, replayCore, coreOf, ARBITER_TAG };

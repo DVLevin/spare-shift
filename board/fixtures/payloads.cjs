@@ -61,7 +61,7 @@ function issue(n, o) {
     type: null,
     active_lock_reason: null,
     body: o.body,
-    closed_by: null,
+    closed_by: o.closed_by ? user(o.closed_by) : null,
     reactions: reactions(url + '/reactions', o.plus1 || 0),
     timeline_url: url + '/timeline',
     performed_via_github_app: null,

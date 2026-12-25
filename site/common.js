@@ -32,12 +32,12 @@
   const params = new URLSearchParams(location.search);
   let mode;
   if (params.get('sample') === '1') {
-    mode = { kind: 'sample', file: 'data/sample-board.json', query: '?sample=1' };
+    mode = { kind: 'sample', file: 'data/sample-board.json', notes: 'data/sample-notes.json', query: '?sample=1' };
   } else if (params.has('board') && BOARDS.has(params.get('board'))) {
     const name = params.get('board');
-    mode = { kind: 'test', name, file: 'data/' + BOARDS.get(name), query: '?board=' + name };
+    mode = { kind: 'test', name, file: 'data/' + BOARDS.get(name), notes: 'data/' + name + '-notes.json', query: '?board=' + name };
   } else {
-    mode = { kind: 'live', file: 'data/board.json', query: '' };
+    mode = { kind: 'live', file: 'data/board.json', notes: 'data/notes.json', query: '' };
   }
   mode.inert = mode.kind === 'sample';
   const lastPart = location.pathname.split('/').pop();
@@ -138,6 +138,7 @@
       patch: pos(o.patch), artifact: art,
       verdict: oneOf(o.verdict, ['pass', 'repair']), decision: oneOf(o.decision, ['accepted', 'declined']),
       use: oneOf(o.use, ['confirmed', 'failed', 'unknown']),
+      independent: typeof o.independent === 'boolean' ? o.independent : null,
     };
   }
   function normPost(p) {
@@ -170,7 +171,7 @@
         claim: text(card.claim, 1000),
         scenarios: arr(card.scenarios).slice(0, 10).map((s) => ({ given: text(obj(s).given, 1000), when: text(obj(s).when, 1000), then: text(obj(s).then, 1000) })),
         refute: text(card.refute, 1000), inputs: arr(card.inputs).slice(0, 20).map((x) => text(x, 600)).filter(Boolean),
-        scope_not: text(card.scope_not, 1000), accept_if: text(card.accept_if, 1000),
+        scope_not: arr(card.scope_not).slice(0, 10).map((x) => text(x, 600)).filter(Boolean), accept_if: text(card.accept_if, 1000),
         digest: cap(str(card.digest), 140), steward: card.steward == null ? null : login(card.steward), admitted: iso(card.admitted),
         target: cap(str(card.target), 600) || null, consent: cap(str(card.consent), 600) || null,
       },
@@ -193,6 +194,7 @@
         upstream: cap(str(outcome.upstream), 600) || null,
         reason: reasonOf(outcome.reason) ? outcome.reason : null,
       },
+      closed: bool(o.closed),
       posts: arr(o.posts).slice(-200).map(normPost),
       posts_total: nonneg(o.posts_total),
     };
@@ -205,16 +207,16 @@
       issue: pos(o.issue), detail: obj(o.detail), src: str(o.src), engine: cap(str(o.engine), 60) || null,
     };
   }
+  const normRules = (r) => ({ sealed: bool(obj(r).sealed), rehearsal: bool(obj(r).rehearsal), pilot: bool(obj(r).pilot) });
   function normBoard(raw) {
     if (!isObj(raw)) throw new Error('The board file is not a JSON object.');
     const r = isObj(raw.round) ? raw.round : null;
-    const rules = r ? obj(r.rules) : {};
     const board = {
       schema: raw.schema, sample: bool(raw.sample), paused: bool(raw.paused), repo: cap(str(raw.repo), 100),
       as_of: iso(raw.as_of), built: iso(raw.built),
       round: r && {
         id: cap(str(r.id), 40) || 'unnamed', phase: oneOf(r.phase, ['open', 'closed']),
-        rules: { sealed: bool(rules.sealed), rehearsal: bool(rules.rehearsal), pilot: bool(rules.pilot) },
+        rules: normRules(r.rules),
         opened: iso(r.opened), job: pos(r.job),
       },
       roles: {
@@ -233,18 +235,21 @@
         };
       }).sort((a, b) => a.who.localeCompare(b.who, 'en', { sensitivity: 'base' })),
     };
-    // Rules of each round we can see: the current round, and any round started inside the event window.
+    // The rules of every round come from the list of rounds, and those of the current round from the round itself.
     board.rulesByRound = new Map();
-    for (const e of board.events) {
-      if (e.op === 'next_round' && isObj(e.detail.rules)) {
-        board.rulesByRound.set(e.round, { sealed: bool(e.detail.rules.sealed), rehearsal: bool(e.detail.rules.rehearsal), pilot: bool(e.detail.rules.pilot) });
-      }
+    for (const x of arr(raw.rounds)) {
+      const id = cap(str(obj(x).id), 40);
+      if (id) board.rulesByRound.set(id, normRules(x.rules));
     }
     if (board.round) board.rulesByRound.set(board.round.id, board.round.rules);
     return board;
   }
   const isRehearsal = (board, round) => Boolean(round && board.rulesByRound.get(round) && board.rulesByRound.get(round).rehearsal);
-  const anyRehearsal = (board) => Array.from(board.rulesByRound.values()).some((r) => r.rehearsal);
+  // A check in a rehearsal is not independent. The receipt says so itself, whatever the round says.
+  const rehearsalCheck = (board, round, x) => Boolean(x && x.independent === false) || isRehearsal(board, round);
+  // The people whose checks were made in a rehearsal.
+  const rehearsalCheckers = (board) => new Set(board.problems.flatMap((p) => (p.work ? p.work.steps : [])
+    .filter((s) => s.stage === 'check' && rehearsalCheck(board, p.round, s)).map((s) => s.who)));
   // An accepted job is finished only once a use receipt exists.
   const hasUse = (p) => Boolean((p.outcome && p.outcome.use && p.outcome.use.state) || (p.work && p.work.steps.some((st) => st.stage === 'use')));
   const awaitingUse = (p) => p.stage === 'accepted' && !hasUse(p);
@@ -265,10 +270,22 @@
       const board = normBoard(raw);
       if (mode.kind !== 'live') setSampleClock(board.as_of);
       paused(board);
+      board.checked = await loadChecked();
       return { status: 'ok', board, fetchedAt: now() };
     } catch (e) {
       return { status: 'error', reason: e && e.message ? e.message : 'The board could not be read.' };
     }
+  }
+
+  // When the arbiter last looked, from data/status.json. It is a different fact from the last change (as_of).
+  // Without that file the page shows the last change alone. The sample has no such file.
+  async function loadChecked() {
+    if (mode.kind !== 'live') return '';
+    try {
+      const got = await fetchText('data/status.json');
+      const s = got.status === 'ok' ? JSON.parse(got.text) : null;
+      return isObj(s) && s.schema === 1 ? iso(s.checked) : '';
+    } catch (e) { return ''; }
   }
 
   // Fresher backing counts from GitHub's public API. Live data only. Any failure keeps the board's numbers.
@@ -303,6 +320,7 @@
   const now = () => Date.now() + clockOffset;
   const fmtClock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' });
   const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
+  const fmtDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const fmtFull = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   function rel(ts) {
@@ -324,6 +342,19 @@
     const t = Date.parse(ts);
     if (!isFinite(t)) return h('span', { class: cls }, 'time unknown');
     return h('time', { datetime: new Date(t).toISOString(), title: fmtFull.format(t), class: cls }, rel(ts));
+  }
+  // A moment that must be read exactly: how long ago and the clock within a day, the full date after that.
+  function whenEl(ts) {
+    const t = Date.parse(ts);
+    if (!isFinite(t)) return h('span', null, 'time unknown');
+    const near = Math.abs(now() - t) < 86400000;
+    return h('time', { datetime: new Date(t).toISOString(), title: fmtFull.format(t) }, near ? rel(ts) + ', at ' + fmtClock.format(t) : fmtFull.format(t));
+  }
+  // Two facts, never one: when the board last changed, and when the arbiter last checked.
+  function freshness(board) {
+    return h('dl', { class: 'fresh' },
+      h('div', null, h('dt', null, 'Last change'), h('dd', null, whenEl(board.as_of))),
+      board.checked ? h('div', null, h('dt', null, 'Last checked'), h('dd', null, whenEl(board.checked))) : null);
   }
   const clock = (ts) => (isFinite(Date.parse(ts)) ? fmtClock.format(Date.parse(ts)) : 'an unknown time');
 
@@ -395,7 +426,7 @@
 
   // ---------- The track
   const STATION_NAME = { research: 'Research', build: 'Build', check: 'Check', decision: 'Decision', use: 'Use' };
-  const STATE_WORD = { done: 'done', now: 'claimed now', open: 'open to claim', repair: 'repair asked', fail: 'not passed', unknown: 'use unknown', parked: 'parked', off: 'not reached' };
+  const STATE_WORD = { done: 'done', now: 'claimed now', open: 'open to take', repair: 'repair asked', fail: 'not passed', unknown: 'use unknown', parked: 'parked', off: 'not reached' };
   const claimLive = (claim) => Boolean(claim && isFinite(Date.parse(claim.until)) && Date.parse(claim.until) > now());
   function stations(p) {
     const out = STATIONS.map((st) => ({ st, state: 'off', who: null, tag: null, at: '', word: STATE_WORD.off, step: null }));
@@ -434,12 +465,11 @@
   }
   const REHEARSAL = 'rehearsal: one person, several assistants';
   function trackEl(p, board, full) {
-    const rehearsal = isRehearsal(board, p.round);
     const list = h('ol', { class: 'track' + (full ? ' full' : ''), 'aria-label': 'How far the job got' });
     for (const o of stations(p)) {
       const cls = 'st st-' + o.state + (o.lit ? ' lit' : '') + (o.state === 'now' ? ' now' : '') + (o.state === 'fail' ? ' fail' : '') + (o.state === 'repair' ? ' repair' : '') + (o.state === 'unknown' ? ' unknown' : '');
       const srWho = o.who ? ', ' + describe(o.who, o.tag) : '';
-      const checkNote = o.st === 'check' && rehearsal && (o.lit || o.state === 'now') ? h('span', { class: 'rehearsal-note' }, REHEARSAL) : null;
+      const checkNote = o.st === 'check' && (o.lit || o.state === 'now') && rehearsalCheck(board, p.round, o.state === 'now' ? null : o.step) ? h('span', { class: 'rehearsal-note' }, REHEARSAL) : null;
       if (full) {
         list.append(h('li', { class: cls },
           h('span', { class: 'mark' }, stationMark(o.state)),
@@ -488,7 +518,7 @@
     it.fill.style.transform = 'scaleX(' + f.toFixed(4) + ')';
     const s = left > 0
       ? 'Lease: ' + plural(Math.ceil(left / 60000), 'minute') + ' left, until ' + fmtClock.format(it.until) + '.'
-      : 'Lease ended at ' + fmtClock.format(it.until) + '. The stage is open to claim again.';
+      : 'Lease ended at ' + fmtClock.format(it.until) + '. The stage is open again.';
     if (s !== it.last) { it.txt.textContent = s; it.last = s; }
     it.el.classList.toggle('ended', left <= 0);
   }
@@ -511,10 +541,22 @@
     const patch = pos(d.patch);
     const on = R ? [' on ', R] : '';
     const forMin = minutes ? ' for ' + plural(minutes, 'minute') : '';
-    const rehearsal = isRehearsal(board, e.round) ? ' (' + REHEARSAL + ')' : '';
+    const rehearsal = rehearsalCheck(board, e.round, d) ? ' (' + REHEARSAL + ')' : '';
+    const rulesOf = (x) => {
+      const r = normRules(x);
+      return [r.sealed ? 'sealed ballots' : 'open ballots', r.rehearsal ? REHEARSAL : null, r.pilot ? 'pilot' : null].filter(Boolean).join(', ');
+    };
+    const named = str(d.login) ? bdi(login(d.login), 'who') : 'a volunteer';
     switch (e.op) {
+      case 'roles': return [A, ' recorded who the stewards and maintainers are'];
+      case 'open_round': return [A, ' opened round ', bdi(e.round || 'one'), ': ', rulesOf(d.rules)];
+      case 'incomplete': return [A, ' asked for a missing answer', on];
+      case 'approve': return [A, ' approved ', named, ' to work on jobs'];
+      case 'revoke': return [A, ' took back the approval of ', named];
+      case 'shelve': return [R || 'A problem', d.gone === true ? ' is no longer on GitHub' : ' was closed on GitHub', str(d.by) ? [' by ', bdi(login(d.by), 'who')] : '', d.outcome === 'parked' ? ', and its job was parked' : ''];
+      case 'unshelve': return [R || 'A problem', ' was opened again on GitHub'];
       case 'nominate': return [A, ' brought a problem', R ? [': ', R] : ''];
-      case 'admit': return [A, ' froze the card for ', R || 'a problem', pos(d.scenarios) ? ' with ' + plural(d.scenarios, 'scenario') : ''];
+      case 'admit': return [A, ' froze the card for ', R || 'a problem', arr(obj(d.card).scenarios).length ? ' with ' + plural(arr(obj(d.card).scenarios).length, 'scenario') : ''];
       case 'ballot': return [A, ' cast a ballot', R ? [' for ', R] : '', role ? ', offering to ' + ROLE_VERB[role] : '', forMin];
       case 'offer': return [A, ' offered to ', role ? ROLE_VERB[role] : 'help', on];
       case 'withdraw': return [A, ' withdrew a ballot', on];
@@ -528,7 +570,7 @@
       case 'handoff': {
         const verdict = oneOf(d.verdict, ['pass', 'repair']);
         if (stage === 'check' || e.op === 'check') {
-          return [A, verdict === 'repair' ? ' asked for a repair of ' : ' checked ', patch ? 'patch ' + patch : 'the patch', on, verdict === 'pass' ? ': pass' : '', rehearsal];
+          return [A, verdict === 'repair' ? ' asked for a repair of ' : ' checked ', patch ? 'patch ' + patch : 'the patch', on, verdict === 'pass' ? ': pass' : '', d.outcome === 'parked' ? ', and the job was parked' : '', rehearsal];
         }
         if (stage === 'build') return [A, ' handed off ', patch ? 'patch ' + patch : 'a patch', on];
         return [A, ' handed off ', stage === 'research' ? 'research' : 'work', on];
@@ -540,11 +582,8 @@
       case 'decline': return [A, ' declined ', R || 'a proposal', ' at intake', reasonOf(d.reason) ? ': ' + reasonOf(d.reason) : ''];
       case 'reopen': return [A, ' reopened ', R || 'a proposal'];
       case 'record_use': return [A, ' recorded use of ', R || 'a problem', oneOf(d.use, ['confirmed', 'failed', 'unknown']) ? ': ' + d.use : ''];
-      case 'next_round': {
-        const r = obj(d.rules);
-        const words = [r.sealed === true ? 'sealed ballots' : 'open ballots', r.rehearsal === true ? REHEARSAL : null, r.pilot === true ? 'pilot' : null].filter(Boolean);
-        return [A, ' started round ', bdi(e.round || 'unnamed'), ': ', words.join(', ')];
-      }
+      // The event is written in the round that ended. The round that starts is in its detail.
+      case 'next_round': return [A, ' started ', str(d.next_round) ? ['round ', bdi(cap(str(d.next_round), 40))] : 'the next round', ': ', rulesOf(d.rules)];
       case 'registered': return [A, ' recorded that the study registration is filed'];
       case 'park': return [R || 'A problem', ' was parked'];
       case 'refused': return [h('span', { class: 'refused-word' }, 'Refused: '), A, ' tried to ', bdi(cap(str(d.tried), 40) || 'act'), on];
@@ -570,7 +609,6 @@
   function banner(opts) {
     const slot = document.getElementById('banner');
     if (!slot || mode.kind === 'live') return;
-    const real = PAGE;
     const words = mode.kind === 'sample'
       ? 'Sample data. Made up to show how the board works; nothing here is real. Links to GitHub are off, and times run as if the sample were written a minute ago.'
       : 'Test data. A hostile board file used to check that this page shows every word as text.';
@@ -579,17 +617,17 @@
     slot.replaceChildren(h('div', { class: 'wrap' },
       h('span', { class: 'stamp box' }, mode.kind === 'sample' ? 'Sample' : 'Test'),
       h('p', null, words),
-      opts && opts.noReal ? null : h('a', { href: real }, 'See the real board')));
+      h('a', { href: PAGE }, (opts && opts.real) || 'See the real board')));
   }
   // When the arbiter has paused the board, every page that shows data says so first.
-  function paused(board) {
+  function paused(board, words) {
     const old = document.getElementById('paused-banner');
     if (old) old.remove();
     if (!board || !board.paused) return;
     const slot = document.getElementById('banner');
     const el = h('div', { class: 'banner paused', id: 'paused-banner', role: 'status' },
       h('div', { class: 'wrap' }, h('span', { class: 'stamp box' }, 'Paused'),
-        h('p', null, 'The board is paused. Nothing new is being recorded until it starts again. What you see is the last state it recorded.')));
+        h('p', null, words || 'The board is paused. Nothing new is being recorded until it starts again. What you see is the last state it recorded.')));
     if (slot) slot.after(el); else document.body.prepend(el);
   }
   function skipLink() {
@@ -629,21 +667,24 @@
     });
     return b;
   }
+  // Offered wherever the real board has nothing to show. It always says that the sample is invented.
+  const INVENTED = 'The sample is invented. It shows what a round looks like when people are working on it.';
+  const sampleButton = () => h('a', { class: 'btn', href: (PAGE === 'index.html' ? 'board.html' : PAGE) + '?sample=1' }, 'See a sample board');
   function boardMissing(container, what) {
     container.replaceChildren(h('section', { class: 'state', 'aria-labelledby': 'state-h' },
       h('h1', { id: 'state-h', tabindex: '-1' }, 'The board has not opened yet'),
       h('p', { class: 'lede' }, what || 'There is no board file yet. When the first round starts, its problems and events will show here.'),
-      h('p', null, 'Until then you can bring the first problem, or look at a sample board made up to show how it works.'),
+      h('p', null, 'Until then you can bring the first problem, or look at a sample board. ', INVENTED),
       h('div', { class: 'row' },
         h('a', { class: 'btn primary', href: 'bring.html' }, 'Bring a problem'),
-        h('a', { class: 'btn', href: (PAGE === 'index.html' ? 'board.html' : PAGE) + '?sample=1' }, 'See the sample board'))));
+        sampleButton())));
   }
   function boardError(container, reason) {
     container.replaceChildren(h('section', { class: 'state', 'aria-labelledby': 'state-h' },
       h('h1', { id: 'state-h', tabindex: '-1' }, 'The board could not be read'),
       h('p', { class: 'lede' }, reason || 'Something went wrong while reading the board file.'),
-      h('p', null, 'The page tries again every minute. You can also look at the sample board.'),
-      h('div', { class: 'row' }, h('a', { class: 'btn', href: 'board.html?sample=1' }, 'See the sample board'))));
+      h('p', null, 'The page tries again every minute. You can also look at a sample board. ', INVENTED),
+      h('div', { class: 'row' }, sampleButton())));
   }
 
   document.addEventListener('DOMContentLoaded', () => { carryMode(); skipLink(); });
@@ -651,12 +692,12 @@
   window.SS = {
     REPO, GH, SITE, STAGES, ROLES, STATIONS, STATION_NAME, REHEARSAL,
     mode, h, put, bdi, internal, ghUrl, issueUrl, ghLink, urlText, extLink,
-    str, cap, pos, arr, obj, plural, oneOf,
+    str, cap, pos, nonneg, arr, obj, isObj, iso, bool, login, text, normTag, plural, oneOf,
     loadBoard, loadBacking, backingOf, getBacking: () => backing, fetchText, normEvent,
-    now, rel, timeEl, clock, fmtClock,
+    now, rel, timeEl, whenEl, freshness, setSampleClock, clock, fmtClock, fmtDate,
     initials, tagEl, miniTag, describe, badge, logo, thumb, stationMark,
     stations, trackEl, leaseEl, claimLive, isRehearsal,
     sentence, feedItem, banner, paused, copy, copyButton, boardMissing, boardError,
-    anyRehearsal, hasUse, awaitingUse, reasonOf, declinedAtIntake,
+    rehearsalCheck, rehearsalCheckers, sampleButton, INVENTED, hasUse, awaitingUse, reasonOf, declinedAtIntake,
   };
 })();

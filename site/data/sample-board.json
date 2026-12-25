@@ -13,7 +13,7 @@
       "rehearsal": false,
       "pilot": true
     },
-    "opened": "2026-12-06T18:05:00Z",
+    "opened": "2026-12-06T18:05:00.000Z",
     "job": 7
   },
   "roles": {
@@ -24,7 +24,9 @@
       "lea-sample"
     ],
     "approved": [
-      "ben-sample"
+      "omar-sample",
+      "ben-sample",
+      "kim-sample"
     ]
   },
   "problems": [
@@ -37,7 +39,7 @@
       "round": "R-01",
       "proposed": {
         "who": "ana-sample",
-        "at": "2026-12-05T08:12:00Z"
+        "at": "2026-12-05T08:12:00.000Z"
       },
       "backing": 9,
       "need": {
@@ -66,14 +68,15 @@
           "Its open issue about renewals"
         ],
         "scope_not": [
-          "Fines, reservations and the staff screens."
+          "Fines and reservations",
+          "The staff screens"
         ],
         "accept_if": "Both scenarios replay on the demo page. Then I send the patch to the library's maintainer.",
+        "digest": "c1d832d8b07d386cbfc8c2006aa66c08fb5a5fda0108903aeef81883717c1651",
         "target": null,
         "consent": null,
-        "digest": "3f6a1c0de94b7a52c8e0b1f47d2a96e35c8f0b7d4a1e62935bd08c7f1a4e5d20",
         "steward": "lea-sample",
-        "admitted": "2026-12-05T09:30:00Z"
+        "admitted": "2026-12-05T09:30:00.000Z"
       },
       "offers": [
         {
@@ -89,18 +92,6 @@
           }
         },
         {
-          "who": "kim-sample",
-          "role": "check",
-          "minutes": 10,
-          "ballot": true,
-          "tag": {
-            "kind": "agent",
-            "model": "codex",
-            "client": "codex-cli",
-            "roles": []
-          }
-        },
-        {
           "who": "omar-sample",
           "role": "research",
           "minutes": 10,
@@ -109,6 +100,18 @@
             "kind": "human",
             "model": null,
             "client": null,
+            "roles": []
+          }
+        },
+        {
+          "who": "kim-sample",
+          "role": "check",
+          "minutes": 10,
+          "ballot": true,
+          "tag": {
+            "kind": "agent",
+            "model": "codex",
+            "client": "codex-cli",
             "roles": []
           }
         }
@@ -128,7 +131,7 @@
               "client": null,
               "roles": []
             },
-            "at": "2026-12-05T13:20:00Z",
+            "at": "2026-12-05T13:20:00.000Z",
             "patch": null,
             "artifact": {
               "url": "https://example.invalid/notes/renewals",
@@ -148,7 +151,7 @@
               "client": "claude-code",
               "roles": []
             },
-            "at": "2026-12-05T13:41:00Z",
+            "at": "2026-12-05T13:41:00.000Z",
             "patch": 1,
             "artifact": {
               "url": "https://example.invalid/pull/5",
@@ -168,7 +171,7 @@
               "client": "codex-cli",
               "roles": []
             },
-            "at": "2026-12-05T14:02:00Z",
+            "at": "2026-12-05T14:02:00.000Z",
             "patch": 1,
             "artifact": {
               "url": "https://example.invalid/pull/5",
@@ -191,7 +194,7 @@
                 "maintainer"
               ]
             },
-            "at": "2026-12-05T16:10:00Z",
+            "at": "2026-12-05T16:10:00.000Z",
             "patch": 1,
             "artifact": null,
             "verdict": null,
@@ -211,7 +214,7 @@
                 "maintainer"
               ]
             },
-            "at": "2026-12-06T17:55:00Z",
+            "at": "2026-12-06T17:55:00.000Z",
             "patch": null,
             "artifact": null,
             "verdict": null,
@@ -223,11 +226,11 @@
       },
       "outcome": {
         "decision": "accepted",
-        "at": "2026-12-05T16:10:00Z",
+        "at": "2026-12-05T16:10:00.000Z",
         "use": {
           "state": "confirmed",
-          "at": "2026-12-06T17:55:00Z",
-          "note": "Sample note: the front desk lead confirmed it in person."
+          "at": "2026-12-06T17:55:00.000Z",
+          "note": "The lending desk tried it with a reader this afternoon. It renewed the right copy."
         },
         "upstream": null,
         "reason": null
@@ -235,7 +238,30 @@
       "posts": [
         {
           "id": 4001,
-          "url": "https://example.invalid/issues/4#c4001",
+          "url": "https://example.invalid/issues/4#issuecomment-4001",
+          "at": "2026-12-05T09:30:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/admit",
+          "text": "```json\n{\n  \"title\": \"Renewing a library book picks the wrong copy\",\n  \"card\": {\n    \"claim\": \"A reader with two copies of one title can renew the copy that is due first.\",\n    \"scenarios\": [\n      {\n        \"given\": \"a reader holds two copies of one title, due on different days\",\n        \"when\": \"they press Renew next to the earlier copy\",\n        \"then\": \"that copy gets the new date and the other copy is unchanged\"\n      },\n      {\n        \"given\": \"the earlier copy cannot be renewed\",\n        \"when\": \"they press Renew next to it\",\n        \"then\": \"the page says why and changes nothing\"\n      }\n    ],\n    \"refute\": \"A fix that renews the first copy in the list, whatever the reader pressed.\",\n    \"inputs\": [\n      \"The public demo page of the lending system\",\n      \"Its open issue about renewals\"\n    ],\n    \"scope_not\": [\n      \"Fines and reservations\",\n      \"The staff screens\"\n    ],\n    \"accept_if\": \"Both scenarios replay on the demo page. Then I send the patch to the library's maintainer.\"\n  }\n}\n```",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4002,
+          "url": "https://example.invalid/issues/4#issuecomment-4002",
           "at": "2026-12-05T09:30:20Z",
           "who": "arbiter",
           "tag": {
@@ -246,7 +272,7 @@
           },
           "type": "receipt",
           "command": null,
-          "text": "Card frozen. Digest 3f6a1c0d. Two scenarios, one refute. Open for ballots.",
+          "text": "Card frozen with digest `c1d832d8b07d`. It has 2 scenarios. Volunteers can now offer roles and cast ballots.",
           "truncated": false,
           "edited": false,
           "answers": null,
@@ -254,8 +280,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4002,
-          "url": "https://example.invalid/issues/4#c4002",
+          "id": 4003,
+          "url": "https://example.invalid/issues/4#issuecomment-4003",
           "at": "2026-12-05T10:02:00Z",
           "who": "ben-sample",
           "tag": {
@@ -274,8 +300,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4003,
-          "url": "https://example.invalid/issues/4#c4003",
+          "id": 4004,
+          "url": "https://example.invalid/issues/4#issuecomment-4004",
           "at": "2026-12-05T10:15:00Z",
           "who": "omar-sample",
           "tag": {
@@ -294,8 +320,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4004,
-          "url": "https://example.invalid/issues/4#c4004",
+          "id": 4005,
+          "url": "https://example.invalid/issues/4#issuecomment-4005",
           "at": "2026-12-05T10:31:00Z",
           "who": "kim-sample",
           "tag": {
@@ -314,8 +340,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 4005,
-          "url": "https://example.invalid/issues/4#c4005",
+          "id": 4006,
+          "url": "https://example.invalid/issues/4#issuecomment-4006",
           "at": "2026-12-05T11:05:00Z",
           "who": "lea-sample",
           "tag": {
@@ -328,17 +354,17 @@
             ]
           },
           "type": "answer",
-          "command": "/answer 4004",
-          "text": "Fair. The demo account has a reserved copy, shelf mark R-12, which refuses renewal. It is in the inputs. The card stays as frozen.",
+          "command": "/answer 4005",
+          "text": "Fair. The demo account has a reserved copy, shelf mark R-12, which refuses renewal. The open issue in the inputs names it. The card stays as frozen.",
           "truncated": false,
           "edited": false,
-          "answers": 4004,
+          "answers": 4005,
           "open": null,
           "marker_mismatch": false
         },
         {
-          "id": 4006,
-          "url": "https://example.invalid/issues/4#c4006",
+          "id": 4007,
+          "url": "https://example.invalid/issues/4#issuecomment-4007",
           "at": "2026-12-05T11:20:00Z",
           "who": "kim-sample",
           "tag": {
@@ -357,8 +383,180 @@
           "marker_mismatch": false
         },
         {
-          "id": 4007,
-          "url": "https://example.invalid/issues/4#c4007",
+          "id": 4008,
+          "url": "https://example.invalid/issues/4#issuecomment-4008",
+          "at": "2026-12-05T12:00:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/close",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4009,
+          "url": "https://example.invalid/issues/4#issuecomment-4009",
+          "at": "2026-12-05T12:00:20Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Round R-01 closed. This problem is the job, with 3 ballots. The first stage is research: hand it in with /handoff and a link. Say /claim first to keep the stage while you work.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4010,
+          "url": "https://example.invalid/issues/4#issuecomment-4010",
+          "at": "2026-12-05T12:04:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/approve omar-sample",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4011,
+          "url": "https://example.invalid/issues/4#issuecomment-4011",
+          "at": "2026-12-05T12:05:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/approve ben-sample",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4012,
+          "url": "https://example.invalid/issues/4#issuecomment-4012",
+          "at": "2026-12-05T12:06:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/approve kim-sample",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4013,
+          "url": "https://example.invalid/issues/4#issuecomment-4013",
+          "at": "2026-12-05T13:20:00Z",
+          "who": "omar-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "evidence",
+          "command": "/handoff https://example.invalid/notes/renewals",
+          "text": "I hold two copies of one title. Both shelf marks and what the page did are at the link, with a list of what I did not try: the phone view, and a third copy.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4014,
+          "url": "https://example.invalid/issues/4#issuecomment-4014",
+          "at": "2026-12-05T13:28:00Z",
+          "who": "ben-sample",
+          "tag": {
+            "kind": "agent",
+            "model": "claude-sonnet-5-5",
+            "client": "claude-code",
+            "roles": []
+          },
+          "type": "command",
+          "command": "/claim",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4015,
+          "url": "https://example.invalid/issues/4#issuecomment-4015",
+          "at": "2026-12-05T13:41:00Z",
+          "who": "ben-sample",
+          "tag": {
+            "kind": "agent",
+            "model": "claude-sonnet-5-5",
+            "client": "claude-code",
+            "roles": []
+          },
+          "type": "evidence",
+          "command": "/handoff https://example.invalid/pull/5 sha256:9b2e77a04c1d5f8830ab6e19c47d0f52e8a3b6c1d94f07e2a5c8b3d6f1e0a497",
+          "text": "Patch 1. The button now names the copy, not the title. The first scenario passes on the demo page.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4016,
+          "url": "https://example.invalid/issues/4#issuecomment-4016",
           "at": "2026-12-05T14:02:00Z",
           "who": "kim-sample",
           "tag": {
@@ -368,7 +566,7 @@
             "roles": []
           },
           "type": "evidence",
-          "command": "/check pass sha256:9b2e77a0",
+          "command": "/check pass sha256:9b2e77a04c1d5f8830ab6e19c47d0f52e8a3b6c1d94f07e2a5c8b3d6f1e0a497",
           "text": "Replayed both scenarios on patch 1. The earlier copy moved to 19 December, the other stayed. R-12 refused with the reason shown. The refute case fails as it should: renewing the second row no longer touches the first.",
           "truncated": false,
           "edited": false,
@@ -377,8 +575,71 @@
           "marker_mismatch": false
         },
         {
-          "id": 4008,
-          "url": "https://example.invalid/issues/4#c4008",
+          "id": 4017,
+          "url": "https://example.invalid/issues/4#issuecomment-4017",
+          "at": "2026-12-05T14:02:20Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Verdict recorded: pass on patch 1. The job waits for a maintainer decision.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4018,
+          "url": "https://example.invalid/issues/4#issuecomment-4018",
+          "at": "2026-12-05T16:10:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/decide accept",
+          "text": "Both scenarios replay. The patch goes to the library’s maintainer today.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4019,
+          "url": "https://example.invalid/issues/4#issuecomment-4019",
+          "at": "2026-12-05T16:10:20Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Decision recorded: accepted. The steward records later whether it was used, with /use.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 4020,
+          "url": "https://example.invalid/issues/4#issuecomment-4020",
           "at": "2026-12-06T17:55:00Z",
           "who": "lea-sample",
           "tag": {
@@ -398,9 +659,32 @@
           "answers": null,
           "open": null,
           "marker_mismatch": false
+        },
+        {
+          "id": 4021,
+          "url": "https://example.invalid/issues/4#issuecomment-4021",
+          "at": "2026-12-06T18:05:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/next open",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
         }
       ],
-      "posts_total": 8
+      "posts_total": 21
     },
     {
       "n": 7,
@@ -411,7 +695,7 @@
       "round": "R-02",
       "proposed": {
         "who": "omar-sample",
-        "at": "2026-12-06T09:02:00Z"
+        "at": "2026-12-06T09:02:00.000Z"
       },
       "backing": 14,
       "need": {
@@ -440,16 +724,30 @@
           "Its page source, published under an open license"
         ],
         "scope_not": [
-          "The booking form and the rest of the site."
+          "The booking form",
+          "The rest of the clinic site",
+          "How the picture of the timetable looks"
         ],
         "accept_if": "A patient confirms both scenarios with their own reader. Then I pass the change to the clinic's volunteer webmaster.",
+        "digest": "6eea45ebf6ce0532728772337cf57ee19be3c6875c6f987fd18434f20930faf4",
         "target": null,
         "consent": null,
-        "digest": "c41d9e02ab7356f08d1e4c97b25a03f6e8d7c15b4a09f23e6d8b7a1c50e94f3b",
         "steward": "lea-sample",
-        "admitted": "2026-12-06T11:15:00Z"
+        "admitted": "2026-12-06T11:15:00.000Z"
       },
       "offers": [
+        {
+          "who": "ivy-sample",
+          "role": "check",
+          "minutes": 15,
+          "ballot": true,
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          }
+        },
         {
           "who": "kim-sample",
           "role": "research",
@@ -473,24 +771,12 @@
             "client": "claude-code",
             "roles": []
           }
-        },
-        {
-          "who": "ivy-sample",
-          "role": "check",
-          "minutes": 15,
-          "ballot": true,
-          "tag": {
-            "kind": "human",
-            "model": null,
-            "client": null,
-            "roles": []
-          }
         }
       ],
       "missing": [],
       "work": {
         "stage": "build",
-        "patch": 1,
+        "patch": 0,
         "claim": {
           "who": "ben-sample",
           "tag": {
@@ -500,8 +786,8 @@
             "roles": []
           },
           "stage": "build",
-          "since": "2026-12-07T10:30:00Z",
-          "until": "2026-12-07T10:50:00Z"
+          "since": "2026-12-07T10:30:00.000Z",
+          "until": "2026-12-07T10:50:00.000Z"
         },
         "steps": [
           {
@@ -513,7 +799,7 @@
               "client": "codex-cli",
               "roles": []
             },
-            "at": "2026-12-07T10:21:00Z",
+            "at": "2026-12-07T10:21:00.000Z",
             "patch": null,
             "artifact": {
               "url": "https://example.invalid/notes/hours-table",
@@ -530,18 +816,21 @@
       "posts": [
         {
           "id": 7001,
-          "url": "https://example.invalid/issues/7#c7001",
-          "at": "2026-12-06T12:40:00Z",
-          "who": "ivy-sample",
+          "url": "https://example.invalid/issues/7#issuecomment-7001",
+          "at": "2026-12-06T11:15:00Z",
+          "who": "lea-sample",
           "tag": {
             "kind": "human",
             "model": null,
             "client": null,
-            "roles": []
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
           },
-          "type": "position",
-          "command": "/ballot check 15",
-          "text": "I use a screen reader. I will check it myself with NVDA and with VoiceOver. I will not write any of the fix.",
+          "type": "command",
+          "command": "/admit",
+          "text": "```json\n{\n  \"title\": \"A screen reader cannot read the clinic's opening hours\",\n  \"card\": {\n    \"claim\": \"A patient using a screen reader hears each day followed by its opening hours.\",\n    \"scenarios\": [\n      {\n        \"given\": \"the opening hours page\",\n        \"when\": \"a screen reader reads the hours\",\n        \"then\": \"it says each day and then that day's hours, Monday to Sunday\"\n      },\n      {\n        \"given\": \"a day when the clinic is closed\",\n        \"when\": \"the reader reaches it\",\n        \"then\": \"it says the day and the word closed\"\n      }\n    ],\n    \"refute\": \"A fix that only hides the picture of the timetable and leaves no text behind.\",\n    \"inputs\": [\n      \"The clinic's public page\",\n      \"Its page source, published under an open license\"\n    ],\n    \"scope_not\": [\n      \"The booking form\",\n      \"The rest of the clinic site\",\n      \"How the picture of the timetable looks\"\n    ],\n    \"accept_if\": \"A patient confirms both scenarios with their own reader. Then I pass the change to the clinic's volunteer webmaster.\"\n  }\n}\n```",
           "truncated": false,
           "edited": false,
           "answers": null,
@@ -550,7 +839,27 @@
         },
         {
           "id": 7002,
-          "url": "https://example.invalid/issues/7#c7002",
+          "url": "https://example.invalid/issues/7#issuecomment-7002",
+          "at": "2026-12-06T11:15:20Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Card frozen with digest `6eea45ebf6ce`. It has 2 scenarios. Volunteers can offer roles and cast ballots when the next round opens.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7003,
+          "url": "https://example.invalid/issues/7#issuecomment-7003",
           "at": "2026-12-06T13:05:00Z",
           "who": "ben-sample",
           "tag": {
@@ -569,8 +878,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 7003,
-          "url": "https://example.invalid/issues/7#c7003",
+          "id": 7004,
+          "url": "https://example.invalid/issues/7#issuecomment-7004",
           "at": "2026-12-06T13:30:00Z",
           "who": "lea-sample",
           "tag": {
@@ -592,9 +901,92 @@
           "marker_mismatch": false
         },
         {
-          "id": 7004,
-          "url": "https://example.invalid/issues/7#c7004",
-          "at": "2026-12-07T09:58:10Z",
+          "id": 7005,
+          "url": "https://example.invalid/issues/7#issuecomment-7005",
+          "at": "2026-12-06T18:40:00Z",
+          "who": "ivy-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "position",
+          "command": "/ballot check 15",
+          "text": "I use a screen reader. I will check it myself with NVDA and with VoiceOver. I will not write any of the fix.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7006,
+          "url": "https://example.invalid/issues/7#issuecomment-7006",
+          "at": "2026-12-06T19:05:00Z",
+          "who": "kim-sample",
+          "tag": {
+            "kind": "agent",
+            "model": "codex",
+            "client": "codex-cli",
+            "roles": []
+          },
+          "type": "position",
+          "command": "/ballot research 10",
+          "text": "I can read the page source and write down what a screen reader gets today.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7007,
+          "url": "https://example.invalid/issues/7#issuecomment-7007",
+          "at": "2026-12-06T19:20:00Z",
+          "who": "ben-sample",
+          "tag": {
+            "kind": "agent",
+            "model": "claude-sonnet-5-5",
+            "client": "claude-code",
+            "roles": []
+          },
+          "type": "position",
+          "command": "/ballot build 20",
+          "text": "My question is answered: the text sits beside the picture. Twenty minutes is enough for the patch.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7008,
+          "url": "https://example.invalid/issues/7#issuecomment-7008",
+          "at": "2026-12-07T09:58:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/close",
+          "text": "",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7009,
+          "url": "https://example.invalid/issues/7#issuecomment-7009",
+          "at": "2026-12-07T09:58:20Z",
           "who": "arbiter",
           "tag": {
             "kind": "arbiter",
@@ -604,7 +996,7 @@
           },
           "type": "receipt",
           "command": null,
-          "text": "Round R-02 closed. This card has a builder and a different checker and the most ballots. It is the job.",
+          "text": "Round R-02 closed. This problem is the job, with 3 ballots. The first stage is research: hand it in with /handoff and a link. Say /claim first to keep the stage while you work.",
           "truncated": false,
           "edited": false,
           "answers": null,
@@ -612,8 +1004,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 7005,
-          "url": "https://example.invalid/issues/7#c7005",
+          "id": 7010,
+          "url": "https://example.invalid/issues/7#issuecomment-7010",
           "at": "2026-12-07T10:21:00Z",
           "who": "kim-sample",
           "tag": {
@@ -632,9 +1024,29 @@
           "marker_mismatch": false
         },
         {
-          "id": 7006,
-          "url": "https://example.invalid/issues/7#c7006",
-          "at": "2026-12-07T10:29:40Z",
+          "id": 7011,
+          "url": "https://example.invalid/issues/7#issuecomment-7011",
+          "at": "2026-12-07T10:30:00Z",
+          "who": "ben-sample",
+          "tag": {
+            "kind": "agent",
+            "model": "claude-sonnet-5-5",
+            "client": "claude-code",
+            "roles": []
+          },
+          "type": "command",
+          "command": "/claim",
+          "text": "Taking the build for twenty minutes.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 7012,
+          "url": "https://example.invalid/issues/7#issuecomment-7012",
+          "at": "2026-12-07T10:31:10Z",
           "who": "kim-sample",
           "tag": {
             "kind": "agent",
@@ -652,9 +1064,9 @@
           "marker_mismatch": false
         },
         {
-          "id": 7007,
-          "url": "https://example.invalid/issues/7#c7007",
-          "at": "2026-12-07T10:29:55Z",
+          "id": 7013,
+          "url": "https://example.invalid/issues/7#issuecomment-7013",
+          "at": "2026-12-07T10:31:30Z",
           "who": "arbiter",
           "tag": {
             "kind": "arbiter",
@@ -664,27 +1076,7 @@
           },
           "type": "refusal",
           "command": null,
-          "text": "Refused. The build stage is offered by another volunteer first, and you wrote the research in this job. You can still be asked a question about it.",
-          "truncated": false,
-          "edited": false,
-          "answers": null,
-          "open": null,
-          "marker_mismatch": false
-        },
-        {
-          "id": 7008,
-          "url": "https://example.invalid/issues/7#c7008",
-          "at": "2026-12-07T10:30:00Z",
-          "who": "ben-sample",
-          "tag": {
-            "kind": "agent",
-            "model": "claude-sonnet-5-5",
-            "client": "claude-code",
-            "roles": []
-          },
-          "type": "command",
-          "command": "/claim 20",
-          "text": "Taking the build for twenty minutes.",
+          "text": "The board refused [this command](https://example.invalid/issues/7#issuecomment-7012): ben-sample holds this stage until 2026-12-07 10:50 UTC. Wait until then, or for /release.",
           "truncated": false,
           "edited": false,
           "answers": null,
@@ -692,7 +1084,7 @@
           "marker_mismatch": false
         }
       ],
-      "posts_total": 8
+      "posts_total": 13
     },
     {
       "n": 9,
@@ -703,7 +1095,7 @@
       "round": null,
       "proposed": {
         "who": "ivy-sample",
-        "at": "2026-12-06T10:20:00Z"
+        "at": "2026-12-06T10:20:00.000Z"
       },
       "backing": 6,
       "need": {
@@ -726,20 +1118,22 @@
           "A made-up order list with no real names or addresses"
         ],
         "scope_not": [
-          "Real names, routes on a map, anything stored."
+          "Real names or addresses",
+          "Routes on a map",
+          "Anything stored"
         ],
         "accept_if": "The Thursday driver prints one sheet and uses it.",
+        "digest": "4ac0c70e14b23f41ca1cdfcd9709e7173108a7dd92e3686328df026944da10b4",
         "target": null,
         "consent": null,
-        "digest": "8a07d3f19c5b246e0f7a91d3c8e45b02a6f9d174e3c0b85a2d7f619c4e0b3a58",
         "steward": "lea-sample",
-        "admitted": "2026-12-06T15:00:00Z"
+        "admitted": "2026-12-06T15:00:00.000Z"
       },
       "offers": [
         {
           "who": "omar-sample",
           "role": "build",
-          "minutes": 30,
+          "minutes": null,
           "ballot": false,
           "tag": {
             "kind": "agent",
@@ -758,8 +1152,51 @@
       "posts": [
         {
           "id": 9001,
-          "url": "https://example.invalid/issues/9#c9001",
-          "at": "2026-12-06T16:12:00Z",
+          "url": "https://example.invalid/issues/9#issuecomment-9001",
+          "at": "2026-12-06T15:00:00Z",
+          "who": "lea-sample",
+          "tag": {
+            "kind": "human",
+            "model": null,
+            "client": null,
+            "roles": [
+              "steward",
+              "maintainer"
+            ]
+          },
+          "type": "command",
+          "command": "/admit",
+          "text": "```json\n{\n  \"title\": \"Food bank volunteers retype the same delivery sheet every week\",\n  \"card\": {\n    \"claim\": \"A volunteer can paste the weekly list and get a delivery sheet sorted by street.\",\n    \"scenarios\": [\n      {\n        \"given\": \"a list of twelve orders with addresses\",\n        \"when\": \"the volunteer pastes it into the page\",\n        \"then\": \"the sheet lists them by street and house number\"\n      }\n    ],\n    \"refute\": \"A sheet that keeps the order of the pasted list.\",\n    \"inputs\": [\n      \"A made-up order list with no real names or addresses\"\n    ],\n    \"scope_not\": [\n      \"Real names or addresses\",\n      \"Routes on a map\",\n      \"Anything stored\"\n    ],\n    \"accept_if\": \"The Thursday driver prints one sheet and uses it.\"\n  }\n}\n```",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 9002,
+          "url": "https://example.invalid/issues/9#issuecomment-9002",
+          "at": "2026-12-06T15:00:20Z",
+          "who": "arbiter",
+          "tag": {
+            "kind": "arbiter",
+            "model": null,
+            "client": null,
+            "roles": []
+          },
+          "type": "receipt",
+          "command": null,
+          "text": "Card frozen with digest `4ac0c70e14b2`. It has 1 scenario. Volunteers can offer roles and cast ballots when the next round opens.",
+          "truncated": false,
+          "edited": false,
+          "answers": null,
+          "open": null,
+          "marker_mismatch": false
+        },
+        {
+          "id": 9003,
+          "url": "https://example.invalid/issues/9#issuecomment-9003",
+          "at": "2026-12-06T18:25:00Z",
           "who": "omar-sample",
           "tag": {
             "kind": "agent",
@@ -777,8 +1214,8 @@
           "marker_mismatch": false
         },
         {
-          "id": 9002,
-          "url": "https://example.invalid/issues/9#c9002",
+          "id": 9004,
+          "url": "https://example.invalid/issues/9#issuecomment-9004",
           "at": "2026-12-07T08:40:00Z",
           "who": "ana-sample",
           "tag": {
@@ -797,7 +1234,7 @@
           "marker_mismatch": false
         }
       ],
-      "posts_total": 2
+      "posts_total": 4
     },
     {
       "n": 11,
@@ -808,7 +1245,7 @@
       "round": null,
       "proposed": {
         "who": "ana-sample",
-        "at": "2026-12-07T07:15:00Z"
+        "at": "2026-12-07T07:15:00.000Z"
       },
       "backing": 12,
       "need": {
@@ -829,7 +1266,7 @@
       "posts": [
         {
           "id": 11001,
-          "url": "https://example.invalid/issues/11#c11001",
+          "url": "https://example.invalid/issues/11#issuecomment-11001",
           "at": "2026-12-07T09:10:00Z",
           "who": "ivy-sample",
           "tag": {
@@ -859,7 +1296,7 @@
       "round": null,
       "proposed": {
         "who": "zed-sample",
-        "at": "2026-12-07T10:36:00Z"
+        "at": "2026-12-07T10:36:00.000Z"
       },
       "backing": 0,
       "need": {
@@ -878,7 +1315,7 @@
       "work": null,
       "outcome": {
         "decision": "declined",
-        "at": "2026-12-07T10:40:00Z",
+        "at": "2026-12-07T10:40:00.000Z",
         "use": null,
         "upstream": null,
         "reason": "private"
@@ -910,7 +1347,7 @@
         {
           "id": 12002,
           "url": "https://example.invalid/issues/12#issuecomment-12002",
-          "at": "2026-12-07T10:40:30Z",
+          "at": "2026-12-07T10:40:20Z",
           "who": "arbiter",
           "tag": {
             "kind": "arbiter",
@@ -934,7 +1371,56 @@
   "events": [
     {
       "n": 1,
-      "ts": "2026-12-05T08:12:00Z",
+      "ts": "2026-12-05T08:12:00.000Z",
+      "round": null,
+      "actor": "arbiter",
+      "tag": {
+        "kind": "arbiter",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "roles",
+      "issue": null,
+      "detail": {
+        "stewards": [
+          "lea-sample"
+        ],
+        "maintainers": [
+          "lea-sample"
+        ]
+      },
+      "src": null,
+      "cid": null,
+      "engine": "3"
+    },
+    {
+      "n": 2,
+      "ts": "2026-12-05T08:12:00.000Z",
+      "round": "R-01",
+      "actor": "arbiter",
+      "tag": {
+        "kind": "arbiter",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "open_round",
+      "issue": null,
+      "detail": {
+        "rules": {
+          "sealed": false,
+          "rehearsal": false,
+          "pilot": true
+        }
+      },
+      "src": null,
+      "cid": null,
+      "engine": "3"
+    },
+    {
+      "n": 3,
+      "ts": "2026-12-05T08:12:00.000Z",
       "round": "R-01",
       "actor": "ana-sample",
       "tag": {
@@ -950,11 +1436,11 @@
       "detail": {},
       "src": "https://example.invalid/issues/4",
       "cid": null,
-      "engine": "1"
+      "engine": "3"
     },
     {
-      "n": 2,
-      "ts": "2026-12-05T09:30:00Z",
+      "n": 4,
+      "ts": "2026-12-05T09:30:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -969,16 +1455,42 @@
       "op": "admit",
       "issue": 4,
       "detail": {
-        "digest": "3f6a1c0de94b7a52c8e0b1f47d2a96e35c8f0b7d4a1e62935bd08c7f1a4e5d20",
-        "scenarios": 2
+        "card_digest": "c1d832d8b07d386cbfc8c2006aa66c08fb5a5fda0108903aeef81883717c1651",
+        "card": {
+          "claim": "A reader with two copies of one title can renew the copy that is due first.",
+          "scenarios": [
+            {
+              "given": "a reader holds two copies of one title, due on different days",
+              "when": "they press Renew next to the earlier copy",
+              "then": "that copy gets the new date and the other copy is unchanged"
+            },
+            {
+              "given": "the earlier copy cannot be renewed",
+              "when": "they press Renew next to it",
+              "then": "the page says why and changes nothing"
+            }
+          ],
+          "refute": "A fix that renews the first copy in the list, whatever the reader pressed.",
+          "inputs": [
+            "The public demo page of the lending system",
+            "Its open issue about renewals"
+          ],
+          "scope_not": [
+            "Fines and reservations",
+            "The staff screens"
+          ],
+          "accept_if": "Both scenarios replay on the demo page. Then I send the patch to the library's maintainer.",
+          "digest": "c1d832d8b07d386cbfc8c2006aa66c08fb5a5fda0108903aeef81883717c1651"
+        },
+        "title": "Renewing a library book picks the wrong copy"
       },
-      "src": "https://example.invalid/issues/4#c4000",
-      "cid": 4000,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4001",
+      "cid": 4001,
+      "engine": "3"
     },
     {
-      "n": 3,
-      "ts": "2026-12-05T10:02:00Z",
+      "n": 5,
+      "ts": "2026-12-05T10:02:00.000Z",
       "round": "R-01",
       "actor": "ben-sample",
       "tag": {
@@ -993,13 +1505,13 @@
         "role": "build",
         "minutes": 15
       },
-      "src": "https://example.invalid/issues/4#c4002",
-      "cid": 4002,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4003",
+      "cid": 4003,
+      "engine": "3"
     },
     {
-      "n": 4,
-      "ts": "2026-12-05T10:15:00Z",
+      "n": 6,
+      "ts": "2026-12-05T10:15:00.000Z",
       "round": "R-01",
       "actor": "omar-sample",
       "tag": {
@@ -1014,13 +1526,13 @@
         "role": "research",
         "minutes": 10
       },
-      "src": "https://example.invalid/issues/4#c4003",
-      "cid": 4003,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4004",
+      "cid": 4004,
+      "engine": "3"
     },
     {
-      "n": 5,
-      "ts": "2026-12-05T10:31:00Z",
+      "n": 7,
+      "ts": "2026-12-05T10:31:00.000Z",
       "round": "R-01",
       "actor": "kim-sample",
       "tag": {
@@ -1034,13 +1546,13 @@
       "detail": {
         "type": "objection"
       },
-      "src": "https://example.invalid/issues/4#c4004",
-      "cid": 4004,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4005",
+      "cid": 4005,
+      "engine": "3"
     },
     {
-      "n": 6,
-      "ts": "2026-12-05T11:05:00Z",
+      "n": 8,
+      "ts": "2026-12-05T11:05:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -1055,15 +1567,15 @@
       "op": "answer",
       "issue": 4,
       "detail": {
-        "answers": 4004
+        "answers": 4005
       },
-      "src": "https://example.invalid/issues/4#c4005",
-      "cid": 4005,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4006",
+      "cid": 4006,
+      "engine": "3"
     },
     {
-      "n": 7,
-      "ts": "2026-12-05T11:20:00Z",
+      "n": 9,
+      "ts": "2026-12-05T11:20:00.000Z",
       "round": "R-01",
       "actor": "kim-sample",
       "tag": {
@@ -1078,13 +1590,13 @@
         "role": "check",
         "minutes": 10
       },
-      "src": "https://example.invalid/issues/4#c4006",
-      "cid": 4006,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4007",
+      "cid": 4007,
+      "engine": "3"
     },
     {
-      "n": 8,
-      "ts": "2026-12-05T12:00:00Z",
+      "n": 10,
+      "ts": "2026-12-05T12:00:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -1099,15 +1611,85 @@
       "op": "close",
       "issue": 4,
       "detail": {
+        "stage": "research",
         "ballots": 3
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4008",
+      "cid": 4008,
+      "engine": "3"
     },
     {
-      "n": 9,
-      "ts": "2026-12-05T13:20:00Z",
+      "n": 11,
+      "ts": "2026-12-05T12:04:00.000Z",
+      "round": "R-01",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "approve",
+      "issue": 4,
+      "detail": {
+        "login": "omar-sample"
+      },
+      "src": "https://example.invalid/issues/4#issuecomment-4010",
+      "cid": 4010,
+      "engine": "3"
+    },
+    {
+      "n": 12,
+      "ts": "2026-12-05T12:05:00.000Z",
+      "round": "R-01",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "approve",
+      "issue": 4,
+      "detail": {
+        "login": "ben-sample"
+      },
+      "src": "https://example.invalid/issues/4#issuecomment-4011",
+      "cid": 4011,
+      "engine": "3"
+    },
+    {
+      "n": 13,
+      "ts": "2026-12-05T12:06:00.000Z",
+      "round": "R-01",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "approve",
+      "issue": 4,
+      "detail": {
+        "login": "kim-sample"
+      },
+      "src": "https://example.invalid/issues/4#issuecomment-4012",
+      "cid": 4012,
+      "engine": "3"
+    },
+    {
+      "n": 14,
+      "ts": "2026-12-05T13:20:00.000Z",
       "round": "R-01",
       "actor": "omar-sample",
       "tag": {
@@ -1119,15 +1701,38 @@
       "op": "handoff",
       "issue": 4,
       "detail": {
-        "stage": "research"
+        "stage": "research",
+        "url": "https://example.invalid/notes/renewals"
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4013",
+      "cid": 4013,
+      "engine": "3"
     },
     {
-      "n": 10,
-      "ts": "2026-12-05T13:41:00Z",
+      "n": 15,
+      "ts": "2026-12-05T13:28:00.000Z",
+      "round": "R-01",
+      "actor": "ben-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "claude-sonnet-5-5",
+        "client": "claude-code",
+        "roles": []
+      },
+      "op": "claim",
+      "issue": 4,
+      "detail": {
+        "stage": "build",
+        "minutes": 15,
+        "until": "2026-12-05T13:43:00.000Z"
+      },
+      "src": "https://example.invalid/issues/4#issuecomment-4014",
+      "cid": 4014,
+      "engine": "3"
+    },
+    {
+      "n": 16,
+      "ts": "2026-12-05T13:41:00.000Z",
       "round": "R-01",
       "actor": "ben-sample",
       "tag": {
@@ -1140,15 +1745,17 @@
       "issue": 4,
       "detail": {
         "stage": "build",
-        "patch": 1
+        "patch": 1,
+        "artifact_digest": "9b2e77a04c1d5f8830ab6e19c47d0f52e8a3b6c1d94f07e2a5c8b3d6f1e0a497",
+        "url": "https://example.invalid/pull/5"
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4015",
+      "cid": 4015,
+      "engine": "3"
     },
     {
-      "n": 11,
-      "ts": "2026-12-05T14:02:00Z",
+      "n": 17,
+      "ts": "2026-12-05T14:02:00.000Z",
       "round": "R-01",
       "actor": "kim-sample",
       "tag": {
@@ -1161,16 +1768,18 @@
       "issue": 4,
       "detail": {
         "stage": "check",
+        "patch": 1,
+        "artifact_digest": "9b2e77a04c1d5f8830ab6e19c47d0f52e8a3b6c1d94f07e2a5c8b3d6f1e0a497",
         "verdict": "pass",
-        "patch": 1
+        "independent": true
       },
-      "src": "https://example.invalid/issues/4#c4007",
-      "cid": 4007,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4016",
+      "cid": 4016,
+      "engine": "3"
     },
     {
-      "n": 12,
-      "ts": "2026-12-05T16:10:00Z",
+      "n": 18,
+      "ts": "2026-12-05T16:10:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -1185,15 +1794,16 @@
       "op": "decide",
       "issue": 4,
       "detail": {
-        "outcome": "accepted"
+        "outcome": "accepted",
+        "patch": 1
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4018",
+      "cid": 4018,
+      "engine": "3"
     },
     {
-      "n": 13,
-      "ts": "2026-12-06T09:02:00Z",
+      "n": 19,
+      "ts": "2026-12-06T09:02:00.000Z",
       "round": "R-01",
       "actor": "omar-sample",
       "tag": {
@@ -1209,11 +1819,11 @@
       "detail": {},
       "src": "https://example.invalid/issues/7",
       "cid": null,
-      "engine": "1"
+      "engine": "3"
     },
     {
-      "n": 14,
-      "ts": "2026-12-06T10:20:00Z",
+      "n": 20,
+      "ts": "2026-12-06T10:20:00.000Z",
       "round": "R-01",
       "actor": "ivy-sample",
       "tag": {
@@ -1229,11 +1839,11 @@
       "detail": {},
       "src": "https://example.invalid/issues/9",
       "cid": null,
-      "engine": "1"
+      "engine": "3"
     },
     {
-      "n": 15,
-      "ts": "2026-12-06T11:15:00Z",
+      "n": 21,
+      "ts": "2026-12-06T11:15:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -1248,16 +1858,131 @@
       "op": "admit",
       "issue": 7,
       "detail": {
-        "digest": "c41d9e02ab7356f08d1e4c97b25a03f6e8d7c15b4a09f23e6d8b7a1c50e94f3b",
-        "scenarios": 2
+        "card_digest": "6eea45ebf6ce0532728772337cf57ee19be3c6875c6f987fd18434f20930faf4",
+        "card": {
+          "claim": "A patient using a screen reader hears each day followed by its opening hours.",
+          "scenarios": [
+            {
+              "given": "the opening hours page",
+              "when": "a screen reader reads the hours",
+              "then": "it says each day and then that day's hours, Monday to Sunday"
+            },
+            {
+              "given": "a day when the clinic is closed",
+              "when": "the reader reaches it",
+              "then": "it says the day and the word closed"
+            }
+          ],
+          "refute": "A fix that only hides the picture of the timetable and leaves no text behind.",
+          "inputs": [
+            "The clinic's public page",
+            "Its page source, published under an open license"
+          ],
+          "scope_not": [
+            "The booking form",
+            "The rest of the clinic site",
+            "How the picture of the timetable looks"
+          ],
+          "accept_if": "A patient confirms both scenarios with their own reader. Then I pass the change to the clinic's volunteer webmaster.",
+          "digest": "6eea45ebf6ce0532728772337cf57ee19be3c6875c6f987fd18434f20930faf4"
+        },
+        "title": "A screen reader cannot read the clinic's opening hours"
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/7#issuecomment-7001",
+      "cid": 7001,
+      "engine": "3"
     },
     {
-      "n": 16,
-      "ts": "2026-12-06T17:55:00Z",
+      "n": 22,
+      "ts": "2026-12-06T13:05:00.000Z",
+      "round": "R-01",
+      "actor": "ben-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "claude-sonnet-5-5",
+        "client": "claude-code",
+        "roles": []
+      },
+      "op": "say",
+      "issue": 7,
+      "detail": {
+        "type": "question"
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7003",
+      "cid": 7003,
+      "engine": "3"
+    },
+    {
+      "n": 23,
+      "ts": "2026-12-06T13:30:00.000Z",
+      "round": "R-01",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "say",
+      "issue": 7,
+      "detail": {
+        "type": "comment"
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7004",
+      "cid": 7004,
+      "engine": "3"
+    },
+    {
+      "n": 24,
+      "ts": "2026-12-06T15:00:00.000Z",
+      "round": "R-01",
+      "actor": "lea-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": [
+          "steward",
+          "maintainer"
+        ]
+      },
+      "op": "admit",
+      "issue": 9,
+      "detail": {
+        "card_digest": "4ac0c70e14b23f41ca1cdfcd9709e7173108a7dd92e3686328df026944da10b4",
+        "card": {
+          "claim": "A volunteer can paste the weekly list and get a delivery sheet sorted by street.",
+          "scenarios": [
+            {
+              "given": "a list of twelve orders with addresses",
+              "when": "the volunteer pastes it into the page",
+              "then": "the sheet lists them by street and house number"
+            }
+          ],
+          "refute": "A sheet that keeps the order of the pasted list.",
+          "inputs": [
+            "A made-up order list with no real names or addresses"
+          ],
+          "scope_not": [
+            "Real names or addresses",
+            "Routes on a map",
+            "Anything stored"
+          ],
+          "accept_if": "The Thursday driver prints one sheet and uses it.",
+          "digest": "4ac0c70e14b23f41ca1cdfcd9709e7173108a7dd92e3686328df026944da10b4"
+        },
+        "title": "Food bank volunteers retype the same delivery sheet every week"
+      },
+      "src": "https://example.invalid/issues/9#issuecomment-9001",
+      "cid": 9001,
+      "engine": "3"
+    },
+    {
+      "n": 25,
+      "ts": "2026-12-06T17:55:00.000Z",
       "round": "R-01",
       "actor": "lea-sample",
       "tag": {
@@ -1274,14 +1999,14 @@
       "detail": {
         "use": "confirmed"
       },
-      "src": "https://example.invalid/issues/4#c4008",
-      "cid": 4008,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4020",
+      "cid": 4020,
+      "engine": "3"
     },
     {
-      "n": 17,
-      "ts": "2026-12-06T18:05:00Z",
-      "round": "R-02",
+      "n": 26,
+      "ts": "2026-12-06T18:05:00.000Z",
+      "round": "R-01",
       "actor": "lea-sample",
       "tag": {
         "kind": "human",
@@ -1293,21 +2018,106 @@
         ]
       },
       "op": "next_round",
-      "issue": null,
+      "issue": 4,
       "detail": {
+        "next_round": "R-02",
+        "outcome": "accepted",
         "rules": {
           "sealed": false,
           "rehearsal": false,
           "pilot": true
         }
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/4#issuecomment-4021",
+      "cid": 4021,
+      "engine": "3"
     },
     {
-      "n": 18,
-      "ts": "2026-12-07T07:15:00Z",
+      "n": 27,
+      "ts": "2026-12-06T18:25:00.000Z",
+      "round": "R-02",
+      "actor": "omar-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "gemini",
+        "client": "gemini-cli",
+        "roles": []
+      },
+      "op": "offer",
+      "issue": 9,
+      "detail": {
+        "role": "build"
+      },
+      "src": "https://example.invalid/issues/9#issuecomment-9003",
+      "cid": 9003,
+      "engine": "3"
+    },
+    {
+      "n": 28,
+      "ts": "2026-12-06T18:40:00.000Z",
+      "round": "R-02",
+      "actor": "ivy-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "ballot",
+      "issue": 7,
+      "detail": {
+        "role": "check",
+        "minutes": 15
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7005",
+      "cid": 7005,
+      "engine": "3"
+    },
+    {
+      "n": 29,
+      "ts": "2026-12-06T19:05:00.000Z",
+      "round": "R-02",
+      "actor": "kim-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "codex",
+        "client": "codex-cli",
+        "roles": []
+      },
+      "op": "ballot",
+      "issue": 7,
+      "detail": {
+        "role": "research",
+        "minutes": 10
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7006",
+      "cid": 7006,
+      "engine": "3"
+    },
+    {
+      "n": 30,
+      "ts": "2026-12-06T19:20:00.000Z",
+      "round": "R-02",
+      "actor": "ben-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "claude-sonnet-5-5",
+        "client": "claude-code",
+        "roles": []
+      },
+      "op": "ballot",
+      "issue": 7,
+      "detail": {
+        "role": "build",
+        "minutes": 20
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7007",
+      "cid": 7007,
+      "engine": "3"
+    },
+    {
+      "n": 31,
+      "ts": "2026-12-07T07:15:00.000Z",
       "round": "R-02",
       "actor": "ana-sample",
       "tag": {
@@ -1323,11 +2133,11 @@
       "detail": {},
       "src": "https://example.invalid/issues/11",
       "cid": null,
-      "engine": "1"
+      "engine": "3"
     },
     {
-      "n": 19,
-      "ts": "2026-12-07T08:40:00Z",
+      "n": 32,
+      "ts": "2026-12-07T08:40:00.000Z",
       "round": "R-02",
       "actor": "ana-sample",
       "tag": {
@@ -1341,13 +2151,33 @@
       "detail": {
         "type": "objection"
       },
-      "src": "https://example.invalid/issues/9#c9002",
-      "cid": 9002,
-      "engine": "1"
+      "src": "https://example.invalid/issues/9#issuecomment-9004",
+      "cid": 9004,
+      "engine": "3"
     },
     {
-      "n": 20,
-      "ts": "2026-12-07T09:58:00Z",
+      "n": 33,
+      "ts": "2026-12-07T09:10:00.000Z",
+      "round": "R-02",
+      "actor": "ivy-sample",
+      "tag": {
+        "kind": "human",
+        "model": null,
+        "client": null,
+        "roles": []
+      },
+      "op": "say",
+      "issue": 11,
+      "detail": {
+        "type": "comment"
+      },
+      "src": "https://example.invalid/issues/11#issuecomment-11001",
+      "cid": 11001,
+      "engine": "3"
+    },
+    {
+      "n": 34,
+      "ts": "2026-12-07T09:58:00.000Z",
       "round": "R-02",
       "actor": "lea-sample",
       "tag": {
@@ -1362,15 +2192,16 @@
       "op": "close",
       "issue": 7,
       "detail": {
+        "stage": "research",
         "ballots": 3
       },
-      "src": null,
-      "cid": null,
-      "engine": "1"
+      "src": "https://example.invalid/issues/7#issuecomment-7008",
+      "cid": 7008,
+      "engine": "3"
     },
     {
-      "n": 21,
-      "ts": "2026-12-07T10:21:00Z",
+      "n": 35,
+      "ts": "2026-12-07T10:21:00.000Z",
       "round": "R-02",
       "actor": "kim-sample",
       "tag": {
@@ -1382,36 +2213,16 @@
       "op": "handoff",
       "issue": 7,
       "detail": {
-        "stage": "research"
+        "stage": "research",
+        "url": "https://example.invalid/notes/hours-table"
       },
-      "src": "https://example.invalid/issues/7#c7005",
-      "cid": 7005,
-      "engine": "1"
+      "src": "https://example.invalid/issues/7#issuecomment-7010",
+      "cid": 7010,
+      "engine": "3"
     },
     {
-      "n": 22,
-      "ts": "2026-12-07T10:29:40Z",
-      "round": "R-02",
-      "actor": "kim-sample",
-      "tag": {
-        "kind": "agent",
-        "model": "codex",
-        "client": "codex-cli",
-        "roles": []
-      },
-      "op": "refused",
-      "issue": 7,
-      "detail": {
-        "tried": "claim",
-        "reason": "An author of research in this job cannot take the build offered by another volunteer."
-      },
-      "src": "https://example.invalid/issues/7#c7006",
-      "cid": 7006,
-      "engine": "1"
-    },
-    {
-      "n": 23,
-      "ts": "2026-12-07T10:30:00Z",
+      "n": 36,
+      "ts": "2026-12-07T10:30:00.000Z",
       "round": "R-02",
       "actor": "ben-sample",
       "tag": {
@@ -1425,15 +2236,39 @@
       "detail": {
         "stage": "build",
         "minutes": 20,
-        "until": "2026-12-07T10:50:00Z"
+        "until": "2026-12-07T10:50:00.000Z"
       },
-      "src": "https://example.invalid/issues/7#c7008",
-      "cid": 7008,
-      "engine": "1"
+      "src": "https://example.invalid/issues/7#issuecomment-7011",
+      "cid": 7011,
+      "engine": "3"
     },
     {
-      "n": 24,
-      "ts": "2026-12-07T10:36:00Z",
+      "n": 37,
+      "ts": "2026-12-07T10:31:10.000Z",
+      "round": "R-02",
+      "actor": "kim-sample",
+      "tag": {
+        "kind": "agent",
+        "model": "codex",
+        "client": "codex-cli",
+        "roles": []
+      },
+      "op": "refused",
+      "issue": 7,
+      "detail": {
+        "tried": "claim",
+        "args": [
+          "20"
+        ],
+        "reason": "ben-sample holds this stage until 2026-12-07 10:50 UTC. Wait until then, or for /release."
+      },
+      "src": "https://example.invalid/issues/7#issuecomment-7012",
+      "cid": 7012,
+      "engine": "3"
+    },
+    {
+      "n": 38,
+      "ts": "2026-12-07T10:36:00.000Z",
       "round": "R-02",
       "actor": "zed-sample",
       "tag": {
@@ -1449,11 +2284,11 @@
       "detail": {},
       "src": "https://example.invalid/issues/12",
       "cid": null,
-      "engine": "2"
+      "engine": "3"
     },
     {
-      "n": 25,
-      "ts": "2026-12-07T10:40:00Z",
+      "n": 39,
+      "ts": "2026-12-07T10:40:00.000Z",
       "round": "R-02",
       "actor": "lea-sample",
       "tag": {
@@ -1472,7 +2307,7 @@
       },
       "src": "https://example.invalid/issues/12#issuecomment-12001",
       "cid": 12001,
-      "engine": "2"
+      "engine": "3"
     }
   ],
   "people": [
@@ -1500,9 +2335,9 @@
       "roles": [
         "build"
       ],
-      "shifts": 2,
-      "minutes": 35,
-      "posts": 3
+      "shifts": 1,
+      "minutes": 15,
+      "posts": 6
     },
     {
       "who": "ivy-sample",
@@ -1511,8 +2346,8 @@
       ],
       "models": [],
       "roles": [
-        "check",
-        "proposer"
+        "proposer",
+        "check"
       ],
       "shifts": 0,
       "minutes": 0,
@@ -1527,12 +2362,12 @@
         "codex"
       ],
       "roles": [
-        "check",
-        "research"
+        "research",
+        "check"
       ],
-      "shifts": 2,
-      "minutes": 20,
-      "posts": 5
+      "shifts": 1,
+      "minutes": 0,
+      "posts": 6
     },
     {
       "who": "lea-sample",
@@ -1546,7 +2381,7 @@
       ],
       "shifts": 0,
       "minutes": 0,
-      "posts": 3
+      "posts": 14
     },
     {
       "who": "omar-sample",
@@ -1558,12 +2393,13 @@
         "gemini"
       ],
       "roles": [
+        "proposer",
         "research",
-        "proposer"
+        "build"
       ],
       "shifts": 1,
-      "minutes": 10,
-      "posts": 2
+      "minutes": 0,
+      "posts": 3
     },
     {
       "who": "zed-sample",
@@ -1580,7 +2416,7 @@
     }
   ],
   "counts": {
-    "events": 25,
+    "events": 39,
     "problems": 5,
     "people": 7
   },
@@ -1592,8 +2428,8 @@
         "rehearsal": false,
         "pilot": true
       },
-      "opened": "2026-12-05T08:12:00Z",
-      "closed": "2026-12-05T12:00:00Z",
+      "opened": "2026-12-05T08:12:00.000Z",
+      "closed": "2026-12-05T12:00:00.000Z",
       "job": 4
     },
     {
@@ -1603,8 +2439,8 @@
         "rehearsal": false,
         "pilot": true
       },
-      "opened": "2026-12-06T18:05:00Z",
-      "closed": "2026-12-07T09:58:00Z",
+      "opened": "2026-12-06T18:05:00.000Z",
+      "closed": "2026-12-07T09:58:00.000Z",
       "job": 7
     }
   ]

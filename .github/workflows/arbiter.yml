@@ -1,6 +1,6 @@
 # The arbiter. It reads the issues and comments of this repository, applies the rules in
-# workbench/engine.cjs from main, keeps the ledger on the board branch, replies, sets labels
-# and publishes the site. Issue and comment text reaches Node only through the GitHub API,
+# workbench/engine.cjs from main, keeps the ledger on the board branch, publishes the site,
+# replies and sets labels. Issue and comment text reaches Node only through the GitHub API,
 # never through this file: no run line below contains an expression.
 name: Arbiter
 
@@ -11,7 +11,7 @@ on:
     types: [created, edited, deleted]
   push:
     branches: [main]
-    paths: ['site/**', 'Workbench.html']
+    paths: ['site/**', 'Workbench.html', 'board/**', 'workbench/engine.cjs']
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
@@ -32,7 +32,7 @@ jobs:
       contents: write
       issues: write
     outputs:
-      deploy: ${{ steps.reconcile.outputs.deploy }}
+      site: ${{ steps.site.outcome }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,28 +43,29 @@ jobs:
       - name: Open the board branch
         run: bash board/steps.sh open "$RUNNER_TEMP/board"
       - name: Reconcile
-        id: reconcile
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EVENT_NAME: ${{ github.event_name }}
         run: node board/arbiter.cjs reconcile --board "$RUNNER_TEMP/board" --out "$RUNNER_TEMP/out"
       - name: Save the ledger
         run: bash board/steps.sh save "$RUNNER_TEMP/board"
+      - name: Assemble the site
+        run: bash board/steps.sh pages "$RUNNER_TEMP/board" "$RUNNER_TEMP/out" "$RUNNER_TEMP/pages"
+      - id: site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/pages
+      # Last, so the site never waits for it. If a reply fails, this job fails and somebody sees it,
+      # the site is published all the same, and the next run sends the reply.
       - name: Reply and label
+        timeout-minutes: 5
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node board/arbiter.cjs apply --out "$RUNNER_TEMP/out"
-      - name: Assemble the site
-        if: steps.reconcile.outputs.deploy == 'true'
-        run: bash board/steps.sh pages "$RUNNER_TEMP/board" "$RUNNER_TEMP/pages"
-      - uses: actions/upload-pages-artifact@v5
-        if: steps.reconcile.outputs.deploy == 'true'
-        with:
-          path: ${{ runner.temp }}/pages
 
   deploy:
     needs: arbiter
-    if: needs.arbiter.outputs.deploy == 'true'
+    # Every run publishes, as long as the site was uploaded. That also holds when the arbiter failed later.
+    if: ${{ !cancelled() && needs.arbiter.outputs.site == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

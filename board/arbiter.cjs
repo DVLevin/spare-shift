@@ -59,6 +59,8 @@ function client(env, fetchFn) {
     if (!res.ok) {
       const err = new Error('GitHub answered ' + res.status + ' to ' + method + ' ' + new URL(full).pathname + '.');
       err.status = res.status;
+      // GitHub asks to slow down: too many calls, in one way or another.
+      err.slow = res.status === 429 || (res.status === 403 && (Boolean(res.headers.get('retry-after')) || res.headers.get('x-ratelimit-remaining') === '0'));
       throw err;
     }
     return res;
@@ -89,7 +91,9 @@ function checkRepo(config, env) {
 }
 
 // ---------------------------------------------------------------------------
-// reconcile: read GitHub and the board branch, write the next ledger and board.json, and the actions to take.
+// reconcile: read GitHub and the board branch, write the next ledger and board.json into the board folder, and
+// into the out folder the actions to take and the two files made for the site alone, status.json and notes.json.
+// Those two never go to the branch board: steps.sh save takes only the ledger and board.json.
 // ---------------------------------------------------------------------------
 const withoutClock = (b) => {
   const c = { ...b };
@@ -123,22 +127,25 @@ async function reconcileCmd({ boardDir, outDir, env = process.env, fetchFn = glo
     changed = true;
   }
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, 'replies.json'), JSON.stringify(out.replies, null, 2) + '\n');
-  fs.writeFileSync(path.join(outDir, 'labels.json'), JSON.stringify(out.labels, null, 2) + '\n');
-  const event = env.EVENT_NAME || '';
-  const deploy = changed || event === 'push' || event === 'workflow_dispatch';
-  if (env.GITHUB_OUTPUT) fs.appendFileSync(env.GITHUB_OUTPUT, 'changed=' + changed + '\ndeploy=' + deploy + '\n');
+  const write = (name, value) => fs.writeFileSync(path.join(outDir, name), JSON.stringify(value, null, 2) + '\n');
+  write('replies.json', out.replies);
+  write('labels.json', out.labels);
+  write('notes.json', out.notes);
+  // When this run looked, and when the board last changed: board.json is written only on a change.
+  const status = { schema: 1, checked: config.as_of, changed: readJson(boardFile).as_of || null };
+  write('status.json', status);
   log(
     'Read ' + issues.length + ' issues and ' + comments.length + ' comments. Ledger: ' + out.ledger.length + ' events (' + (out.ledger.length - before.length) + ' new). ' +
-      'Replies: ' + out.replies.length + (out.dropped ? ' (' + out.dropped + ' over the limit, not sent)' : '') + '. Label changes: ' + out.labels.length + '. ' +
+      'Replies: ' + out.replies.length + (out.waiting ? ' (' + out.waiting + ' more wait for the next run)' : '') + '. Label changes: ' + out.labels.length + '. ' +
       (changed ? 'The board changed.' : 'No change.')
   );
-  return { changed, deploy, out };
+  return { changed, status, out };
 }
 
 // ---------------------------------------------------------------------------
-// apply: post the replies and set the labels that reconcile wrote. Runs after the ledger is saved,
-// so a failure here loses a reply rather than handling a comment twice.
+// apply: post the replies and set the labels that reconcile wrote. Runs after the ledger is saved and the site is
+// uploaded, so a failure here never handles a comment twice and never holds up the site. One failure does not stop
+// the others. The command still fails at the end, so somebody sees it, and the next run sends what is missing.
 // ---------------------------------------------------------------------------
 async function applyCmd({ outDir, env = process.env, fetchFn = globalThis.fetch, configDir = __dirname, log = console.log }) {
   const config = loadConfig(configDir, Date.now());
@@ -147,28 +154,52 @@ async function applyCmd({ outDir, env = process.env, fetchFn = globalThis.fetch,
   const repo = '/repos/' + config.repo;
   const replies = readJson(path.join(outDir, 'replies.json'));
   const labels = readJson(path.join(outDir, 'labels.json'));
-  for (const r of replies) await gh.call('POST', repo + '/issues/' + Number(r.issue) + '/comments', { body: r.body });
-  const needed = new Set(labels.flatMap((l) => l.add));
-  if (needed.size) {
-    const have = new Set((await gh.list(repo + '/labels?per_page=100')).map((l) => l.name));
-    for (const name of needed) {
-      if (have.has(name) || !LABELS[name]) continue;
-      await gh.call('POST', repo + '/labels', { name, color: LABELS[name][0], description: LABELS[name][1] });
+  const failed = [];
+  let slow = false;
+  // The error names the call and GitHub's answer, never the words of a reply.
+  const attempt = async (what, fn) => {
+    if (slow) return failed.push(what + ': not tried, GitHub asked to slow down') && false;
+    try {
+      await fn();
+      return true;
+    } catch (err) {
+      slow = err.slow === true;
+      failed.push(what + ': ' + err.message);
+      return false;
     }
+  };
+  let posted = 0;
+  for (const r of replies) {
+    const n = Number(r.issue);
+    if (await attempt('reply to event ' + Number(r.event) + ' on issue ' + n, () => gh.call('POST', repo + '/issues/' + n + '/comments', { body: r.body }))) posted++;
   }
+  const needed = [...new Set(labels.flatMap((l) => l.add))].filter((name) => LABELS[name]);
+  if (needed.length) {
+    await attempt('labels of the repository', async () => {
+      const have = new Set((await gh.list(repo + '/labels?per_page=100')).map((l) => l.name));
+      for (const name of needed) if (!have.has(name)) await gh.call('POST', repo + '/labels', { name, color: LABELS[name][0], description: LABELS[name][1] });
+    });
+  }
+  let set = 0;
   for (const l of labels) {
     const n = Number(l.issue);
     const add = l.add.filter((x) => LABELS[x]);
-    if (add.length) await gh.call('POST', repo + '/issues/' + n + '/labels', { labels: add });
-    for (const name of l.remove.filter((x) => LABELS[x])) {
-      try {
-        await gh.call('DELETE', repo + '/issues/' + n + '/labels/' + encodeURIComponent(name));
-      } catch (err) {
-        if (err.status !== 404) throw err;
+    const ok = await attempt('labels of issue ' + n, async () => {
+      if (add.length) await gh.call('POST', repo + '/issues/' + n + '/labels', { labels: add });
+      for (const name of l.remove.filter((x) => LABELS[x])) {
+        try {
+          await gh.call('DELETE', repo + '/issues/' + n + '/labels/' + encodeURIComponent(name));
+        } catch (err) {
+          if (err.status !== 404) throw err;
+        }
       }
-    }
+    });
+    if (ok) set++;
   }
-  log('Posted ' + replies.length + ' replies. Set labels on ' + labels.length + ' issues.');
+  log('Posted ' + posted + ' of ' + replies.length + ' replies. Set labels on ' + set + ' of ' + labels.length + ' issues.');
+  if (failed.length) {
+    throw new Error((replies.length - posted) + ' of ' + replies.length + ' replies and labels of ' + (labels.length - set) + ' issues did not go through. The next run tries again.\n' + failed.join('\n'));
+  }
 }
 
 function arg(argv, name) {

@@ -34,6 +34,13 @@ const refuse = (msg) => {
   throw new Refusal(msg);
 };
 
+// The first n characters of a text, never half of a character that takes two, like most emoji.
+function cut(text, n) {
+  if (text.length <= n) return text;
+  const last = text.charCodeAt(n - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? n - 1 : n);
+}
+
 const split = (body) => String(body ?? '').replace(/\r\n?/g, '\n').split('\n');
 
 const visibleLine = (model, client, login) => '> Agent post · ' + model + ' via ' + client + ' · run by @' + login;
@@ -256,7 +263,7 @@ function parseProposal(body) {
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
-    return text.length > ANSWER_MAX ? text.slice(0, ANSWER_MAX) : text;
+    return cut(text, ANSWER_MAX);
   };
   const answers = {};
   QUESTIONS.forEach((q, k) => (answers[q] = clean(parts[k + 1])));
@@ -271,6 +278,7 @@ module.exports = {
   COMMANDS,
   LINE_REASONS,
   Refusal,
+  cut,
   readHeader,
   visibleLine,
   markerLine,

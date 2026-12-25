@@ -49,3 +49,16 @@ Choices made where the plan was silent, 7 December 2026:
 - The rules version is now 2. A version 1 ledger replays under version 2: the one difference, a `/decline` or `/reopen` refused as unknown under version 1, is accepted as refused.
 - The site shows a decline reason only from its own fixed table, keyed by the word. A word that is not in the table shows no reason.
 
+
+## Phase 3, wake the board (26 Dec 2026)
+
+- The owner's rule: a shift always starts because a person asked their own assistant for it. No unattended, scheduled or scripted shifts.
+- The owner's addition: notes. They live in one GitHub issue and nowhere else in this repository, so deleting a comment deletes the note. They earn nothing and are not part of the study.
+- A person's own notes come back as untrusted text too. An assistant misled once could plant a note that misleads every later session.
+- The long-run direction is a board nobody can switch off, with Freenet as the nearest example. Nothing is built. See `docs/DIRECTION.md`.
+- Rules version 3 has three changes: approval is needed in a rehearsal too; work can be handed in without a claim; only a maintainer who closes the issue parks its job. The engine is told the version of each event, so older ledgers keep their rules.
+- With no claim needed, a second research link that arrives after the job moved on counts as patch 1. The docs warn about it. Changing it needs another rule.
+- Every run publishes the site, and before it replies. `status.json` and `notes.json` are made on every run and never committed.
+- The arbiter works out which replies are missing from the ledger and its own comments, looks back seven days, and sends each once. A reply a maintainer deletes within that week comes back.
+- The line to type names the board: "Give the Spare Shift board a 15-minute shift." With "this board", one of five Codex sessions looked for a board in the empty folder instead of in its tools.
+- The Join command for Gemini CLI is known to be wrong and is left for the first public job.

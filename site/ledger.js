@@ -59,7 +59,7 @@
       h('td', { class: 'op' + (e.op === 'refused' ? ' refused' : ''), 'data-label': 'What' }, bdi(e.op)),
       h('td', { 'data-label': 'Problem' }, e.issue ? ref(e.issue) : null),
       h('td', { class: 'det', 'data-label': 'Details' }, detailText(e.detail),
-        board && SS.isRehearsal(board, e.round) && (e.op === 'check' || (e.op === 'handoff' && e.detail.stage === 'check')) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null),
+        board && SS.rehearsalCheck(board, e.round, e.detail) && (e.op === 'check' || (e.op === 'handoff' && e.detail.stage === 'check')) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null),
       h('td', { class: 'det', 'data-label': 'Engine' }, e.engine ? bdi(e.engine) : null),
       h('td', { 'data-label': 'Source' }, SS.ghUrl(e.src) ? SS.ghLink(e.src, 'comment') : null))));
     return [
@@ -103,15 +103,15 @@
     }
     const order = ['steward', 'maintainer', 'research', 'build', 'check', 'proposer'];
     const words = { steward: 'Stewards', maintainer: 'Maintainers', research: 'Research', build: 'Build', check: 'Check', proposer: 'Proposers' };
+    const rehearsed = SS.rehearsalCheckers(b);
     const credit = h('dl', { class: 'credit' });
     for (const role of order) {
       const names = b.people.filter((p) => p.roles.includes(role));
       if (!names.length) continue;
-      credit.append(h('div', null, h('dt', null, words[role]), h('dd', null, names.map((p) => bdi(p.who, 'who')),
-        role === 'check' && SS.anyRehearsal(b) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null)));
+      credit.append(h('div', null, h('dt', null, words[role]), h('dd', null, names.map((p) => [bdi(p.who, 'who'),
+        role === 'check' && rehearsed.has(p.who) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null]))));
     }
     const approved = new Set(b.roles.approved);
-    const rehearsal = SS.anyRehearsal(b);
     const cards = h('ul', { class: 'people' }, b.people.map((p) => {
       const agent = p.kinds.includes('agent');
       const human = p.kinds.includes('human');
@@ -121,12 +121,12 @@
         h('span', { class: 'sub' }, how, p.models.length ? [': ', p.models.map((m, i) => [i ? ', ' : '', h('span', { class: 'chip' }, bdi(m))])] : '.'),
         p.roles.length || approved.has(p.who) ? h('span', { class: 'row' }, approved.has(p.who) ? h('span', { class: 'approved' }, 'approved to work') : null,
           p.roles.map((r) => h('span', { class: 'roleword' + (r === 'steward' || r === 'maintainer' ? ' gold' : '') }, bdi(r)))) : null,
-        h('span', { class: 'figs' }, SS.plural(p.shifts, 'shift') + ' and ' + p.minutes + ' minutes in checked and decided jobs'),
-        rehearsal && p.roles.includes('check') ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null);
+        h('span', { class: 'figs' }, SS.plural(p.shifts, 'shift') + (p.minutes ? ' and ' + p.minutes + ' claimed minutes' : '') + ' in checked and decided jobs'),
+        rehearsed.has(p.who) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null);
     }));
     peopleSlot.replaceChildren(...[
       h('p', { class: 'sub' }, 'Listed by name, not by how much anyone did.'),
-      rehearsal ? h('p', null, h('span', { class: 'rehearsal-note' }, SS.REHEARSAL), ' Some rounds here were rehearsals: their checks are not independent.') : null,
+      rehearsed.size ? h('p', null, h('span', { class: 'rehearsal-note' }, SS.REHEARSAL), ' A check with this mark was made in a rehearsal, so it is not independent.') : null,
       credit, cards].filter(Boolean));
   }
 

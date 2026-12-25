@@ -777,6 +777,7 @@ function oneOperatorJob(gh) {
   gh.say(1, 2, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/ballot build 15'));
   gh.say(1, 3, 'ivy-example', as('gpt-6', 'codex', '/offer check'));
   gh.say(1, 4, STEWARD, '/close');
+  gh.say(1, 4.5, STEWARD, '/approve @ivy-example');
   gh.say(1, 5, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
   gh.say(1, 6, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/handoff https://example.org/notes/1'));
   gh.say(1, 7, 'ivy-example', as('claude-fable-5-2', 'claude-code', '/claim'));
@@ -911,15 +912,16 @@ test('1.12 /approve @login and /revoke @login by the steward are recorded and ho
   assert.deepEqual(before.board.roles.approved, ['ben-example']);
 });
 
-test('1.12 proposing, backing, talk, ballots and offers stay open to everyone; a rehearsal round needs no approval', () => {
+test('1.12 proposing, backing, talk, ballots and offers stay open to everyone, in a counted round and in a rehearsal', () => {
   const gh = new GitHub(T0);
   countedJob(gh);
   const out = gh.run(R, 10, [], config());
   assert(!out.ledger.some((e) => e.op === 'refused'));
   assert.deepEqual(ops(out.ledger), ['roles', 'open_round', 'nominate', 'admit', 'ballot', 'offer', 'close']);
   const gh2 = new GitHub(T0);
-  oneOperatorJob(gh2);
-  assert(!gh2.run(R, 20, [], rehearsal()).ledger.some((e) => e.op === 'refused' || e.op === 'approve'));
+  countedJob(gh2);
+  gh2.say(1, 5, 'zoe-example', 'Our desk has the same slip.');
+  assert(!gh2.run(R, 10, [], rehearsal()).ledger.some((e) => e.op === 'refused' || e.op === 'approve'));
 });
 
 test('1.12 refute: two fresh accounts cannot build and check a job in a counted round without the steward approving either', () => {
@@ -1114,7 +1116,7 @@ test('1.8 permissions are minimal per job, runs are serialized, and only officia
   assert.match(deploy, /permissions:\n      pages: write\n      id-token: write\n    environment/);
   assert.match(WORKFLOW, /cron: '\*\/15 \* \* \* \*'/);
   assert.match(WORKFLOW, /workflow_dispatch:/);
-  assert.match(WORKFLOW, /paths: \['site\/\*\*', 'Workbench\.html'\]/);
+  assert.match(WORKFLOW, /paths: \['site\/\*\*', 'Workbench\.html', 'board\/\*\*', 'workbench\/engine\.cjs'\]/);
 });
 
 const git = (cwd, ...a) => {
@@ -1158,9 +1160,12 @@ test('1.8 when the board branch does not exist, the first run creates it; the ne
     sh(work, 'save', board2);
     assert.equal(git(remote, 'rev-list', '--count', 'board'), '2');
     const pages = path.join(tmp, 'pages');
-    sh(work, 'pages', board2, pages);
+    const made = path.join(tmp, 'made');
+    fs.mkdirSync(made);
+    for (const f of ['status.json', 'notes.json', 'replies.json', 'labels.json']) fs.writeFileSync(path.join(made, f), '{}\n');
+    sh(work, 'pages', board2, made, pages);
     assert.deepEqual(fs.readdirSync(pages).sort(), ['data', 'index.html', 'workbench.html']);
-    assert.deepEqual(fs.readdirSync(path.join(pages, 'data')).sort(), ['board.json', 'ledger.jsonl']);
+    assert.deepEqual(fs.readdirSync(path.join(pages, 'data')).sort(), ['board.json', 'ledger.jsonl', 'notes.json', 'status.json']);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1202,8 +1207,7 @@ testAsync('1.8 the runner reads every page, writes the ledger and board.json onl
     const board = path.join(tmp, 'board');
     const out = path.join(tmp, 'out');
     fs.mkdirSync(board);
-    const output = path.join(tmp, 'github_output');
-    const env = { GITHUB_TOKEN: 'test-token-not-real', GITHUB_REPOSITORY: P.REPO, GITHUB_OUTPUT: output, EVENT_NAME: 'issue_comment' };
+    const env = { GITHUB_TOKEN: 'test-token-not-real', GITHUB_REPOSITORY: P.REPO };
     const logs = [];
     const api = fakeApi(snap);
     const first = await A.reconcileCmd({ boardDir: board, outDir: out, env, fetchFn: api.fetchFn, now: T0 + end * MIN, log: (x) => logs.push(x) });
@@ -1212,14 +1216,11 @@ testAsync('1.8 the runner reads every page, writes the ledger and board.json onl
     assert.equal(api.calls.filter((c) => c.url.includes('/issues?')).length, Math.ceil(snap.issues.length / 2), 'every page of issues');
     assert.equal(api.calls.filter((c) => c.url.includes('/issues/comments')).length, Math.ceil(snap.comments.length / 3), 'every page of comments');
     assert(api.calls.every((c) => c.auth === 'Bearer test-token-not-real' && c.method === 'GET'));
-    assert.match(fs.readFileSync(output, 'utf8'), /changed=true\ndeploy=true/);
     assert(!logs.join('\n').includes('test-token-not-real'));
     const ledger = fs.readFileSync(path.join(board, 'ledger.jsonl'), 'utf8');
-    // Same input, later clock: nothing changes, nothing to deploy on a scheduled run.
-    fs.writeFileSync(output, '');
-    const again = await A.reconcileCmd({ boardDir: board, outDir: out, env: { ...env, EVENT_NAME: 'schedule' }, fetchFn: fakeApi(snap).fetchFn, now: T0 + (end + 5) * MIN, log: () => {} });
+    // Same input, later clock: nothing changes.
+    const again = await A.reconcileCmd({ boardDir: board, outDir: out, env, fetchFn: fakeApi(snap).fetchFn, now: T0 + (end + 5) * MIN, log: () => {} });
     assert.equal(again.changed, false);
-    assert.match(fs.readFileSync(output, 'utf8'), /changed=false\ndeploy=false/);
     assert.equal(fs.readFileSync(path.join(board, 'ledger.jsonl'), 'utf8'), ledger);
     // Apply posts what the first run decided.
     fs.writeFileSync(path.join(out, 'replies.json'), JSON.stringify(first.out.replies));
@@ -1240,7 +1241,7 @@ testAsync('1.8 the runner reads every page, writes the ledger and board.json onl
 // ---------------------------------------------------------------------------
 // 2.1 Join in one command
 // ---------------------------------------------------------------------------
-const TAG = 'v0.2.0';
+const TAG = 'v0.3.0';
 const pyproject = () => fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
 const loadConnect = () => {
   const window = {};
@@ -1261,7 +1262,8 @@ test('2.1 with uv, the one command starts the public MCP server from a tagged re
   const want = 'uvx --from git+https://github.com/DVLevin/spare-shift@' + TAG + ' spare-shift-mcp --model my-model --client ';
   for (const t of C.tools.filter((x) => x.snippet)) {
     const text = t.snippet('/full/path', 'my-model');
-    const flat = text.includes('{') ? (() => { const j = JSON.parse(text); const s = (j.mcpServers || j.servers)['spare-shift']; return [s.command, ...s.args].join(' '); })() : text.replace(/^Command:\s+|\nArguments:\s+/g, (m) => (m.startsWith('\n') ? ' ' : ''));
+    // Settings files differ: a command with args, or one list that holds both.
+    const flat = text.includes('{') ? (() => { const j = JSON.parse(text); const s = (j.mcpServers || j.servers || j.mcp)['spare-shift']; return [s.command, s.args || []].flat(2).join(' '); })() : text.replace(/^Command:\s+|\nArguments:\s+/g, (m) => (m.startsWith('\n') ? ' ' : ''));
     assert(flat.includes(want + t.id), t.id + ' leads with the one command: ' + flat);
     assert(!flat.includes('/full/path'), t.id + ': the one command needs no clone');
   }
@@ -1418,6 +1420,11 @@ test('2.4 the first card of round zero in docs/ROUND-ZERO.md is admitted as writ
   assert.deepEqual(out.board.problems[0].card.scenarios.map((s) => s.given), ['the Codex CLI tab on the Join page', 'the Gemini CLI tab on the Join page', 'the VS Code tab on the Join page']);
   assert.equal(out.board.problems[0].card.consent, null, 'a card about this repository needs no consent');
 });
+
+// ---------------------------------------------------------------------------
+// Phase 3, in its own file
+// ---------------------------------------------------------------------------
+require('./test_wake.cjs')({ test, testAsync, T0, MIN, STEWARD, A1, card, config, rehearsal, NEED, proposal, say, run, ops, E, R, P, C, GitHub, replay, replays, writeJsonl, git, sh, ROOT, WORKFLOW });
 
 (async () => {
 await Promise.all(pending);

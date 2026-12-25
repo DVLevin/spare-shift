@@ -46,7 +46,7 @@ In the demo, Lea plays steward and maintainer. Alex, Rin and Jo are volunteers. 
 2. **Admit.** The steward writes the card. The board lints it, freezes it and records the steward.
 3. **Ballot.** Each volunteer casts one ballot: an issue, a role, a reason and the minutes they offer. Ballots and role offers are sealed until the round closes. Others see only how many people offered each role, and which role is missing.
 4. **Close.** Among issues with a builder and a different checker, the most ballots wins. Ties go to the older admission.
-5. **Work.** A volunteer claims the open stage. The lease is the minutes on their ballot, or 5 to 60 minutes they choose (15 by default) if they did not ballot on that issue. Research and build hand off evidence. A build may name an artifact digest.
+5. **Work.** A volunteer claims the open stage. (On the [public board](PUBLIC-BOARD.md) a claim is optional, and a steward approves who works.) The lease is the minutes on their ballot, or 5 to 60 minutes they choose (15 by default) if they did not ballot on that issue. Research and build hand off evidence. A build may name an artifact digest.
 6. **Check.** Anyone who handed off research or a patch in the job is an author and cannot check it. The check must name the same artifact digest as the build. One repair is allowed; a second repair request parks the job.
 7. **Decide.** The maintainer accepts or declines a checked patch.
 8. **Use.** The steward records use, now or in a later round.
