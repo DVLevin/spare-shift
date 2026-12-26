@@ -160,10 +160,10 @@
     const lanes = h('div', { class: 'lanes' });
     if (!b.problems.length) {
       put(lanes, h('section', { class: 'lane', id: 'lane-empty' },
-        h('div', { class: 'lane-head' }, h('h2', null, 'No problems yet')),
+        h('div', { class: 'lane-head' }, h('h2', null, b.events.length ? 'No problems right now' : 'No problems yet')),
         h('div', { class: 'lane-cards' },
-          h('p', null, 'The board is open and nobody has brought a problem yet.'),
-          h('div', { class: 'row' }, h('a', { class: 'btn primary', href: SS.internal('bring.html') }, 'Bring the first problem'), SS.sampleButton()),
+          h('p', null, b.events.length ? 'What was here has left the board. The feed below shows what happened.' : 'The board is open and nobody has brought a problem yet.'),
+          h('div', { class: 'row' }, h('a', { class: 'btn primary', href: SS.internal('bring.html') }, b.events.length ? 'Bring a problem' : 'Bring the first problem'), SS.sampleButton()),
           h('p', { class: 'sub' }, SS.INVENTED))));
     } else {
       LANES.forEach((lane) => {

@@ -110,6 +110,29 @@ module.exports = (h) => {
     replays(out);
   });
 
+  test('3.1 a patch names its SHA-256: research that arrives late is not a patch, and a check made for patch 1 never lands on patch 2', () => {
+    const gh = new GitHub(T0);
+    const A2 = 'b'.repeat(64);
+    jobAt(gh, { counted: true, approve: ['ivy-example', 'kim-example', 'omar-example'] });
+    gh.say(1, 5, 'ivy-example', '/handoff https://example.org/notes/ivy');
+    const late = gh.say(1, 6, 'omar-example', '/handoff https://example.org/notes/omar');
+    gh.say(1, 7, 'ivy-example', '/claim 30');
+    const bare = gh.say(1, 8, 'ivy-example', '/handoff https://example.org/patches/1');
+    gh.say(1, 9, 'ivy-example', '/handoff https://example.org/patches/1 sha256:' + A1);
+    const unnamed = gh.say(1, 10, 'kim-example', '/check pass');
+    gh.say(1, 11, 'kim-example', '/check repair sha256:' + A1);
+    gh.say(1, 12, 'ivy-example', '/handoff https://example.org/patches/2 sha256:' + A2);
+    const stale = gh.say(1, 13, 'omar-example', '/check pass sha256:' + A1);
+    let out = gh.run(R, 20, [], config());
+    for (const id of [late, bare]) assert.match(why(out, id), /a patch names its SHA-256/);
+    for (const id of [unnamed, stale]) assert.match(why(out, id), /must name the same artifact digest as the build handoff of patch [12]/);
+    assert.deepEqual([problem(out, 1).work.stage, problem(out, 1).work.patch], ['check', 2]);
+    gh.say(1, 21, 'omar-example', '/check pass sha256:' + A2);
+    out = gh.run(R, 22, out.ledger, config());
+    assert.equal(problem(out, 1).stage, 'decision');
+    replays(out);
+  });
+
   test('3.1 when the proposer, who is not a maintainer, closes the issue of the running job, the problem is marked closed and the job goes on to its end', () => {
     const gh = new GitHub(T0);
     jobAt(gh, { counted: true, proposer: 'stranger-example', approve: ['ivy-example', 'kim-example'] });
@@ -119,8 +142,8 @@ module.exports = (h) => {
     const shelve = out.ledger.at(-1);
     assert.deepEqual([shelve.op, shelve.actor, shelve.detail], ['shelve', 'arbiter', { by: 'stranger-example' }]);
     assert.deepEqual([problem(out, 1).stage, problem(out, 1).closed, problem(out, 1).work.stage], ['in_work', true, 'build']);
-    gh.say(1, 8, 'ivy-example', ivyA('/handoff https://example.org/patches/1'));
-    gh.say(1, 9, 'kim-example', '/check pass');
+    gh.say(1, 8, 'ivy-example', ivyA('/handoff https://example.org/patches/1 sha256:' + A1));
+    gh.say(1, 9, 'kim-example', '/check pass sha256:' + A1);
     gh.say(1, 10, STEWARD, '/decide accept');
     out = gh.run(R, 11, out.ledger, config());
     // The result of a job the proposer closed stays on the board, with its decision.
@@ -193,8 +216,8 @@ module.exports = (h) => {
     gh.close(1, 5, 'not_planned', 'stranger-example');
     const first = gh.run(R, 5.5, [], config()).ledger;
     gh.say(1, 6, 'ivy-example', ivyA('/handoff https://example.org/notes/1'));
-    gh.say(1, 7, 'ivy-example', ivyA('/handoff https://example.org/patches/1'));
-    gh.say(1, 8, 'kim-example', '/check pass');
+    gh.say(1, 7, 'ivy-example', ivyA('/handoff https://example.org/patches/1 sha256:' + A1));
+    gh.say(1, 8, 'kim-example', '/check pass sha256:' + A1);
     gh.say(1, 9, STEWARD, '/decide decline');
     let out = gh.run(R, 10, first, config());
     assert.equal(problem(out, 1).stage, 'declined');
@@ -272,10 +295,10 @@ module.exports = (h) => {
     gh.say(1, 6, 'kim-example', '/release');
     gh.say(1, 7, 'kim-example', '/handoff https://example.org/notes/1');
     gh.say(1, 8, 'ivy-example', ivyA('/claim'));
-    gh.say(1, 40, 'ivy-example', ivyA('/handoff https://example.org/patches/1'));
+    gh.say(1, 40, 'ivy-example', ivyA('/handoff https://example.org/patches/1 sha256:' + A1));
     gh.say(1, 41, STEWARD, '/approve @omar-example');
     gh.say(1, 42, 'omar-example', '/claim 10');
-    gh.say(1, 43, 'omar-example', '/check pass');
+    gh.say(1, 43, 'omar-example', '/check pass sha256:' + A1);
     gh.say(1, 44, STEWARD, '/decide accept');
     const out = gh.run(R, 50, [], config());
     const who = (l) => out.board.people.find((x) => x.who === l);
@@ -414,8 +437,8 @@ module.exports = (h) => {
     jobAt(gh, { approve: ['ivy-example'] });
     let out = turn(gh, 5, [], rehearsal(), () => false);
     gh.say(1, 6, 'ivy-example', ivyA('/handoff https://example.org/notes/1'));
-    gh.say(1, 7, 'ivy-example', ivyA('/handoff https://example.org/patches/1'));
-    gh.say(1, 8, 'ivy-example', ivyB('/check pass'));
+    gh.say(1, 7, 'ivy-example', ivyA('/handoff https://example.org/patches/1 sha256:' + A1));
+    gh.say(1, 8, 'ivy-example', ivyB('/check pass sha256:' + A1));
     gh.say(1, 9, STEWARD, '/decide accept');
     gh.say(1, 10, STEWARD, '/next open');
     out = turn(gh, 11, out.ledger, rehearsal());

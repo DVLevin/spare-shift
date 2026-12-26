@@ -835,6 +835,9 @@
         authored();
       } else if (old === 'build') {
         artifact = artifactDigest(args.artifact_digest);
+        // Since version 3 work can arrive with no claim before it, so two posts can cross. A patch that names its
+        // digest cannot be mistaken for late research, and a check cannot land on a patch it never saw.
+        if (v3) check(artifact, 'This job is at the build stage, and a patch names its SHA-256: /handoff <link> sha256:<hex>.');
         if (pub) url = link(args.url);
         w.patch++;
         w.builder = me;

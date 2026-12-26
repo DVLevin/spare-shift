@@ -566,10 +566,21 @@ function afterRehearsal(b) {
         await shot(b.page, 'board-live-empty-' + width);
         await b.done('empty board ' + width);
       }
+      // The only problem was closed: something did happen here, and the pages do not say that nobody ever came.
+      const left = live((b) => { b.problems = []; b.round = { ...b.round, phase: 'closed', job: 7 }; });
+      const h2 = await open('index.html', { routes: left });
+      const strip2 = h2.page.locator('#live');
+      assert.match(await strip2.innerText(), /Its job has left the board\.[\s\S]*No problems on the board right now\./);
+      assert.doesNotMatch(await strip2.innerText(), /Nobody has brought|#7/);
+      await h2.done('home, the only job left');
+      const b2 = await open('board.html', { routes: left });
+      assert.match(await b2.page.locator('#lane-empty').innerText(), /No problems right now[\s\S]*What was here has left the board/i);
+      assert.doesNotMatch(await b2.page.locator('#lane-empty').innerText(), /nobody has brought/i);
+      await b2.done('board, the only job left');
       const busy = await open('index.html', { routes: live() });
       assert.equal(await busy.page.locator('#live a[href*="sample=1"]').count(), 0, 'a board with problems does not offer the sample');
       await busy.done('busy home');
-      ok('3.4 the first screen says what, why and what it needs; an empty live board offers the invented sample on the home and board pages');
+      ok('3.4 the first screen says what, why and what it needs; an empty live board offers the invented sample on the home and board pages; a board whose only job left does not say that nobody came');
     }
 
     // ---------- 3.5 Model and client names are inside the fence, always
@@ -627,6 +638,7 @@ function afterRehearsal(b) {
       assert.match(body, /Its only direct dependency is mcp/);
       assert.match(body, /The practice board is fictional and its voting is open/);
       assert.match(body, /On a GLM coding plan\?/);
+      assert.match(fs.readFileSync(path.join(SITE, 'connect.js'), 'utf8'), /This command does not match Gemini CLI’s own documentation yet/);
       assert.match(body, /Check that your plan allows this use\./);
       assert.match(body, /Read on 26 December 2026\. Not legal advice\./);
       assert.equal(await t.page.locator('.plans li').count(), 4);

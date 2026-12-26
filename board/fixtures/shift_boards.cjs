@@ -44,7 +44,7 @@ const STATES = {
   held_by_my_other_assistant: rehearsal([1, ME, b('/claim')]),
   build: counted([1, 'kim-example', notes]),
   check: counted([1, 'kim-example', notes], [1, 'kim-example', patch]),
-  check_without_digest: counted([1, 'kim-example', notes], [1, 'kim-example', '/handoff https://example.org/patches/1']),
+  check_of_the_repair: counted([1, 'kim-example', notes], [1, 'kim-example', patch], [1, ME, '/check repair sha256:' + SHA], [1, 'kim-example', '/handoff https://example.org/patches/2 sha256:' + 'cd'.repeat(32)]),
   check_by_an_author: counted([1, ME, notes], [1, 'kim-example', patch]),
   check_after_my_other_assistant: rehearsal([1, ME, b(notes)], [1, ME, b(patch)]),
   check_after_my_other_assistant_counted: { steps: [admit(1), [1, ME, b('/ballot build 30')], [1, 'kim-example', '/offer check'], [1, S, '/close'], [1, S, '/approve @' + ME], [1, ME, b(notes)], [1, ME, b(patch)]] },

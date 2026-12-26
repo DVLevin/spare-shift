@@ -30,7 +30,7 @@
     const roundLine = h('p', { class: 'roundline' });
     if (r) {
       put(roundLine, 'Round ', bdi(r.id), '. ', r.phase === 'open' ? 'Voting is open.' : r.phase === 'closed' ? 'Voting is closed.' : '',
-        r.job ? [' The job is ', ref(r.job), '.'] : '', r.rules.pilot ? ' A pilot round.' : '', r.rules.rehearsal ? ' ' + SS.REHEARSAL.charAt(0).toUpperCase() + SS.REHEARSAL.slice(1) + '.' : '');
+        r.job ? (b.problems.some((p) => p.n === r.job) ? [' The job is ', ref(r.job), '.'] : ' Its job has left the board.') : '', r.rules.pilot ? ' A pilot round.' : '', r.rules.rehearsal ? ' ' + SS.REHEARSAL.charAt(0).toUpperCase() + SS.REHEARSAL.slice(1) + '.' : '');
     } else {
       put(roundLine, 'No round has started yet.');
     }
@@ -38,7 +38,7 @@
     const counts = h('p', { class: 'sub' }, SS.plural(b.problems.length, 'problem') + ' on the board.');
     slot.replaceChildren(
       h('div', null, heading(events.length > 0 && !none), roundLine, none ? null : [counts, SS.freshness(b)]),
-      none ? h('div', null, h('p', null, 'No problems on it yet. Nobody has brought one, so yours can be the first.'), SS.freshness(b))
+      none ? h('div', null, h('p', null, b.events.length ? 'No problems on the board right now. You can bring one.' : 'No problems on it yet. Nobody has brought one, so yours can be the first.'), SS.freshness(b))
         : events.length ? h('ol', { 'aria-label': 'Newest events' }, events.map((e) => h('li', null, SS.timeEl(e.ts), h('span', { class: 'sentence' }, SS.sentence(e, b, ref)))))
         : h('p', null, 'The board is quiet. No events yet.'),
       h('div', { class: 'strip-go' }, h('a', { class: 'btn primary', href: SS.internal('board.html') }, 'Open the board'),

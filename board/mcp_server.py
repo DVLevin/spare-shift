@@ -374,8 +374,10 @@ def event_view(e):
     v = pick(e, ('n', 'ts', 'round', 'actor', 'op', 'issue', 'src', 'cid', 'engine'))
     v['tag'] = tag_view(e.get('tag'))
     detail = e.get('detail') if isinstance(e.get('detail'), dict) else {}
-    v['detail'] = {k: x for k, x in detail.items() if k in EVENT_PLAIN}
-    rest = {k: x for k, x in detail.items() if k not in EVENT_PLAIN and k not in EVENT_DROPPED}
+    # A refused event carries the word somebody tried, and the reason repeats it. Both are their words.
+    plain = EVENT_PLAIN - {'tried', 'reason'} if e.get('op') == 'refused' else EVENT_PLAIN
+    v['detail'] = {k: x for k, x in detail.items() if k in plain}
+    rest = {k: x for k, x in detail.items() if k not in plain and k not in EVENT_DROPPED}
     if rest:
         v['untrusted_text'] = rest
     return v
@@ -558,6 +560,9 @@ def clean_text(text, what):
     text = text.replace('\r\n', '\n').replace('\r', '\n')
     if any(ord(ch) < 32 and ch not in '\n\t' for ch in text):
         raise ValueError(what + ' holds control characters.')
+    # JavaScript trims this invisible character and Python does not, so a command could hide behind it.
+    if '\ufeff' in text:
+        raise ValueError(what + ' holds an invisible character (U+FEFF). Leave it out.')
     return text.strip('\n').rstrip()
 
 

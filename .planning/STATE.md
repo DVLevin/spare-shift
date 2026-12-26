@@ -1,34 +1,34 @@
 # State
 
-7 December 2026, after Phase 2 (first light) was built locally and before it is pushed. The tag `v0.2.0` does not exist yet; the maintainer creates it when he pushes.
+26 December 2026, after Phase 3 (wake the board).
 
-**Exists:** the local reference board of Phase 0, unchanged for the demo. The public board of Phase 1, live on GitHub since the push of `a34757d`. Phase 2 on top: the public MCP server as the package `spare-shift-mcp` (`pyproject.toml`), started in one `uvx` command from a release tag, with the clone path as the second way; `/decline <reason>` and `/reopen` at intake, with the nine reasons in `docs/INTAKE.md` and on the Bring a problem page; rules version 2; one roadmap in `.planning/ROADMAP.md`; round zero prepared in `docs/ROUND-ZERO.md` and not run.
+**Exists:** the local demo of Phase 0. The public board of Phase 1, live since 7 December 2026. The one-command MCP server and the intake rules of Phase 2 (`v0.2.0`). Phase 3 on top, release `v0.3.0`: rules version 3, `start_shift` and a practice board, the notes, "last change" and "last checked", replies that are sent later when they fail, and a site that keeps the marks of a rehearsal. The direction is written in `docs/DIRECTION.md`, and nothing in it is built.
 
-**Verified on GitHub on 7 December 2026,** by the session that pushed `a34757d`: the `Arbiter` workflow ran on the push and passed; the `board` branch was created; Pages deployed from the workflow; the live site at https://dvlevin.github.io/spare-shift/ opened clean in a headless browser on eight views; the published board is empty, round R-01, open, rehearsal, pilot.
+**Nothing has happened on the live board yet.** The workflow has run many times and publishes the site. No proposal, command, reply or note has ever been handled on GitHub.
 
-**Verified locally for Phase 2, on 7 December 2026:**
+**Verified locally on 26 December 2026,** by the session that planned the phase and again by an independent review that built none of it:
 
-- `npm test` passes: 37 rule tests of Phase 0, unchanged, and 55 public board tests, one named test per scenario of cards 2.1 and 2.2 among them, and one that admits the first card of round zero as written.
-- `python board/test_mcp_server.py` passes, 40 tests, by path and against the installed `spare-shift-mcp` script (`--server-cmd`). `python workbench/test_mcp.py` passes.
-- `site/check_site.cjs` passes, 14 groups, including the one command, the clone path and a problem declined at intake.
-- `uvx --from . spare-shift-mcp --help` works on an empty uv cache. The wheel holds one module, `spare_shift_mcp.py`; its only declared dependency is `mcp==2.0.0`.
+- `npm test`: 37 rule tests and the public board tests, with a named test for each scenario of Phase 3.
+- `board/test_mcp_server.py`, `workbench/test_mcp.py`, `workbench/check_browser.cjs` and `site/check_site.cjs`.
+- `board/test_whole_job.cjs`: the exact posts of `docs/ROUND-ZERO.md` through the real arbiter, the real `steps.sh` and the real MCP server, with stand-ins for GitHub and `gh`. One reply fails on purpose and is sent by the next run. The ledger replays.
+- Ledgers written by rules versions 1 and 2 replay unchanged.
+- One typed line, "Give the Spare Shift board a 15-minute shift.", on the practice board: 5 of 5 Claude Code sessions and 8 of 8 Codex sessions chose a role and drafted a command the rules accept. With the earlier wording, "this board", one of five Codex sessions did not find the tools.
 
-**Never yet run on GitHub:** a real proposal, a command, a reply, a label other than `proposal`, the 15 minute schedule under load, `--post` with a real `gh`, `/decline` and `/reopen`, and the `uvx` command from the tag `v0.2.0` (the tag does not exist until the push).
+**Observed, not studied:** in those practice sessions and the ones before them, 19 of 22 drafts chose the same card and the same role, and none offered to check. The board was invented and the same for all.
 
-**Still not verified after the first push:**
+**Not verified:**
 
-- The arbiter and GitHub's rate limits under load.
-- Private vulnerability reporting turned on for the address in `SECURITY.md`.
+- Anything that writes to GitHub: a real proposal, command, reply, label or note, and `--post` with a real `gh`.
+- The connection commands inside Gemini CLI, Kimi Code, opencode, VS Code and Claude Desktop. The one for Gemini CLI is known not to match its documentation and is the first public job.
+- Safari, Firefox and a real screen reader.
+- The arbiter under load. It stops at 200 pages of comments.
 
-**Not verified or not built:**
+**Known limits:**
 
-- Test payloads are synthesized in the shape of the GitHub REST API, not recorded from GitHub.
-- No real round, no beneficiaries recruited, no maintainer has agreed to a pilot. No free-compute or impact claims.
-- One person can hold several GitHub accounts, and the board cannot tell. In a counted round the steward's approval is the only check on who works.
+- One person can hold several GitHub accounts, and the board cannot tell. The steward's approval is the only check on who works.
 - Sealed rounds on GitHub are not built; `/next sealed` is refused.
-- Fixed on 7 December 2026: a filed proposal that later leaves the issue list (the issue is deleted, or loses its label and has no marker) gets a `shelve` event and leaves `board.json`; replay agrees. Tested in `board/test_board.cjs`.
-- A reply that fails to post, or one over the limit of 20 a run, is lost and not retried.
-- The local demo: operators are not authenticated, the reset replaces the board without a ledger event, and a store from the old schema is replaced by a fresh seed.
-- `check_browser.cjs` is not part of `npm test`; it needs an installed Playwright.
+- A reply that can never be posted, for example on a locked issue, makes every run fail for up to seven days. The site is still published.
+- GitHub starts the scheduled run every few hours, whatever the workflow file asks for. Comments start their own run.
+- No beneficiaries, no outside maintainer, no impact claims.
 
-Next: the maintainer reruns every Phase 2 scenario, pushes, and creates the tag `v0.2.0`. Then roadmap step 3, round zero, which he starts himself. Then step 4: stop and find a steward. See BOARD.md and `.planning/ROADMAP.md`.
+Next: round zero, which the maintainer starts himself. See `docs/ROUND-ZERO.md` and `.planning/ROADMAP.md`.

@@ -176,7 +176,7 @@ function toCall(req, ctx) {
       arity(t, 1, 2, '/handoff <link> or /handoff <link> sha256:<hex>');
       return { op: 'handoff', args: { ...a, verb: 'handoff', url: t[0], artifact_digest: t.length > 1 ? sha(t[1]) : null } };
     case 'check':
-      arity(t, 1, 2, '/check pass or /check repair, with sha256:<hex> when the patch has a digest');
+      arity(t, 1, 2, '/check pass sha256:<hex> or /check repair sha256:<hex>, with the SHA-256 of the patch you checked');
       return { op: 'handoff', args: { ...a, verb: 'check', verdict: oneOf(t[0], ['pass', 'repair'], 'A verdict'), artifact_digest: t.length > 1 ? sha(t[1]) : null } };
     case 'decide': {
       arity(t, 1, 2, '/decide accept, /decide accept <link to the other project\'s decision>, or /decide decline');

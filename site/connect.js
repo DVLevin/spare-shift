@@ -1,5 +1,6 @@
 /* Every connection snippet on the Join page lives in this one file, so they can be corrected in one place.
- * Commands were read from each tool's official documentation on 7 December 2026, Kimi Code and opencode on 26 December.
+ * Commands were written from each tool's official documentation on 7 December 2026, Kimi Code and opencode on 26 December.
+ * The one for Gemini CLI does not match its documentation. Correcting it is the first job on the board (docs/ROUND-ZERO.md).
  * The first way runs the server with uvx from a release tag, never a branch. The second way runs it from a clone:
  * <folder> is where the person cloned the repository. <model> is the model their assistant runs. */
 'use strict';
@@ -63,7 +64,7 @@ window.SS_CONNECT = (function () {
         cli('codex mcp add spare-shift -- ', 'codex mcp remove spare-shift')),
       tool('gemini-cli', 'Gemini CLI', 'https://geminicli.com/docs/tools/mcp-server/', 'Run this in a terminal.',
         cli('gemini mcp add spare-shift ', 'gemini mcp remove spare-shift'),
-        { note: 'On 18 June 2026 Google moved free, Google AI Pro and Google AI Ultra sign-ins from Gemini CLI to Antigravity CLI. A paid API key still works in Gemini CLI.', noteLink: ['https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/', 'Google’s post about the move'] }),
+        { note: 'This command does not match Gemini CLI’s own documentation yet. Correcting it is the first job on this board. On 18 June 2026 Google moved free, Google AI Pro and Google AI Ultra sign-ins from Gemini CLI to Antigravity CLI. A paid API key still works in Gemini CLI.', noteLink: ['https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/', 'Google’s post about the move'] }),
       tool('kimi-code', 'Kimi Code', 'https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html',
         'Put this in ~/.kimi-code/mcp.json, or type /mcp-config inside Kimi. If the file already has servers, add "spare-shift" next to them. Check it with /mcp.',
         config((s) => ({ mcpServers: { 'spare-shift': { ...s, startupTimeoutMs: 120000 } } })),

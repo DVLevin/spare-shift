@@ -14,6 +14,7 @@ Two sessions build. The backend session owns `workbench/`, `board/`, `.github/`,
 Claim: a job needs fewer posts, and a stranger cannot take over or park it.
 - Given a rehearsal round, When a login the steward has not approved sends `/claim`, `/handoff` or `/check`, Then the board refuses and says how to ask for approval.
 - Given an approved login and a stage nobody holds, When they send `/handoff <link>` or `/check pass` with no claim before it, Then it is accepted. A claim stays available for someone who wants to say "I am on it".
+- Given the build stage, When a handoff names no SHA-256, Then the board refuses it. So research that arrives late is never counted as a patch, and a check made for patch 1 never lands on patch 2. (Added after the review of 26 December.)
 - Given a stage that another operator holds with a live claim, When someone else hands in work, Then the board refuses and names who holds it and until when.
 - Given an author of research or a patch in the job, When they send `/check` with no claim, Then the board still refuses.
 - Given a running job, When its proposer, who is not a maintainer, closes the issue as not planned, Then the problem is marked closed and the job goes on. When a maintainer closes it, the job is parked. The event records who closed it (`detail.by`).
