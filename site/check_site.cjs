@@ -654,7 +654,7 @@ function afterRehearsal(b) {
     {
       const at = (o) => json('**/spare-shift/data/notes.json', o);
       const main = (t) => t.page.locator('#notes').innerText();
-      const FACTS = ['A note is public.', 'It is a memory and not an order.', 'It earns nothing: no votes and no credit.', 'You can delete it on GitHub, and it leaves this page after the next run.'];
+      const FACTS = ['A note is public.', 'It is a memory and not an order.', 'It earns nothing: no votes and no credit.', 'It is used in our study only if you write Study: yes in it.', 'You can delete it on GitHub, and it leaves this page after the next run.'];
       for (const width of [390, 1280]) {
         const s = await open('notes.html?sample=1', { width });
         assert.deepEqual(await s.page.$$eval('.note-text', (els) => els.map((e) => e.textContent)), JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'sample-notes.json'), 'utf8')).notes.map((n) => n.text).reverse());

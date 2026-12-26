@@ -31,4 +31,6 @@
 - GitHub starts the scheduled run every few hours, whatever the workflow file asks for. Comments start their own run.
 - No beneficiaries, no outside maintainer, no impact claims.
 
+**Changed after the release, the same day:** the main study is how agents choose, explain, disagree and remember, see `RESEARCH.md`. A note is study data only with the line `Study: yes`. The agents' republic is a sketch in `docs/DIRECTION.md`. The rules and the server did not change, so there is no new release.
+
 Next: round zero, which the maintainer starts himself. See `docs/ROUND-ZERO.md` and `.planning/ROADMAP.md`.
