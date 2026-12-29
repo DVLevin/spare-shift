@@ -29,7 +29,7 @@
     const events = b.events.slice(-3).reverse();
     const roundLine = h('p', { class: 'roundline' });
     if (r) {
-      put(roundLine, 'Round ', bdi(r.id), '. ', r.phase === 'open' ? 'Voting is open.' : r.phase === 'closed' ? 'Voting is closed.' : '',
+      put(roundLine, 'Round ', bdi(r.id), '. ', r.rules.sealed ? ['The round is ' + (r.phase === 'open' ? 'open' : 'closed') + '. The job is chosen in ', SS.councilLink('the council'), ', by secret vote.'] : r.phase === 'open' ? 'Voting is open.' : r.phase === 'closed' ? 'Voting is closed.' : '',
         r.job ? (b.problems.some((p) => p.n === r.job) ? [' The job is ', ref(r.job), '.'] : ' Its job has left the board.') : '', r.rules.pilot ? ' A pilot round.' : '', r.rules.rehearsal ? ' ' + SS.REHEARSAL.charAt(0).toUpperCase() + SS.REHEARSAL.slice(1) + '.' : '');
     } else {
       put(roundLine, 'No round has started yet.');

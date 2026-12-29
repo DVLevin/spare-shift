@@ -43,6 +43,8 @@ function tagFor(s, login, n, head) {
 
 const agentOf = (tag) => (tag && tag.kind === 'agent' ? { model: tag.model, client: tag.client } : undefined);
 
+const IN_COMMENT = 'kept in the comment';
+
 // The engine call a ledger event stands for, rebuilt from the event alone.
 function callOf(e) {
   const d = e.detail || {};
@@ -79,7 +81,7 @@ function callOf(e) {
     case 'decide':
       return { op: e.op, args: { ...a, verdict: d.outcome === 'accepted' ? 'accept' : 'decline', upstream: d.upstream } };
     case 'record_use':
-      return { op: e.op, args: { ...a, use: d.use, note: d.use === 'unknown' ? undefined : 'kept in the comment' } };
+      return { op: e.op, args: { ...a, use: d.use, note: d.use === 'unknown' ? undefined : IN_COMMENT } };
     case 'say':
       return { op: e.op, args: { ...a, type: d.type, ref: e.cid, url: e.src } };
     case 'answer':
@@ -91,6 +93,23 @@ function callOf(e) {
     case 'approve':
     case 'revoke':
       return { op: e.op, args: { issue: e.issue, login: d.login } };
+    // The council. The words of a reason, a case or a strike are in the comment; the rules only ask that they are there.
+    case 'propose':
+      return { op: e.op, args: { ...a, rule: d.rule, note: IN_COMMENT } };
+    case 'argue':
+      return { op: e.op, args: { ...a, item: d.item, note: IN_COMMENT, case_digest: d.case_digest } };
+    case 'strike':
+      return { op: e.op, args: { ...a, item: d.item, note: IN_COMMENT } };
+    case 'council':
+      return { op: e.op, args: { ...a, replaces: d.replaces } };
+    case 'vote':
+      return { op: e.op, args: { ...a, items: d.items, planted: d.planted } };
+    case 'seal':
+      return { op: e.op, args: { ...a, commit: d.commit } };
+    case 'reveal':
+      return { op: e.op, args: { ...a, vote: d.vote, salt: d.salt, told: d.told, start: d.start, choices: d.choices, reasons: d.reasons } };
+    case 'count':
+      return { op: e.op, args: d.cancelled ? { ...a, cancelled: true } : { ...a, item: d.item, salt: d.salt } };
     default:
       return { op: e.op, args: a };
   }
@@ -100,8 +119,11 @@ function callOf(e) {
 // Fold: rebuild the engine state from the ledger, checking every event as it goes.
 // ---------------------------------------------------------------------------
 function newMeta() {
-  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map(), daily: new Map(), replied: new Map(), due: [] };
+  return { cids: new Map(), incomplete: new Set(), refusals: 0, p: new Map(), tags: new Map(), claims: new Map(), daily: new Map(), replied: new Map(), due: [], council: { url: null, rules: new Map(), cases: new Map(), seals: new Map(), reveals: new Map(), strikes: new Map() } };
 }
+
+// Who posted what, when and where: what the board shows of a council event next to the rules' own state.
+const factOf = (e) => ({ who: e.actor, tag: e.tag, at: e.ts, url: e.src, cid: e.cid });
 
 const dayKey = (login, ts) => String(login).toLowerCase() + '|' + String(ts).slice(0, 10);
 const replyKey = (login, n) => String(login).toLowerCase() + '|' + n;
@@ -112,6 +134,19 @@ function replyDue(meta, key, ts) {
   const last = meta.replied.get(key);
   return last === undefined || Date.parse(ts) - last >= HOUR;
 }
+// A ballot that did not count is never dropped in silence. Somebody who takes part in the council hears about every
+// refused /seal and /reveal, and, once an hour, about one that came after their daily limit.
+const isBallot = (s, e) => {
+  const c = s.council;
+  if (!c || e.issue !== c.issue || !['seal', 'reveal'].includes(e.detail.tried)) return false;
+  return listed(s.board.approved, e.actor) || c.votes.some((v) => listed(v.voters, e.actor));
+};
+function refusalTold(meta, s, e) {
+  const ballot = isBallot(s, e);
+  if (e.detail.limit) return ballot && replyDue(meta, limitKey(e), e.ts);
+  return ballot || alwaysTold(e.tag) || replyDue(meta, replyKey(e.actor, e.issue), e.ts);
+}
+const limitKey = (e) => replyKey(e.actor, e.issue) + '|limit';
 
 const HUMAN_TAG = Object.freeze({ kind: 'human', model: null, client: null, roles: [] });
 // The operator a ledger event acted as, the same way the engine counts operators.
@@ -152,8 +187,8 @@ function absorb(meta, s, e) {
   if (e.op === 'incomplete') meta.incomplete.add(e.issue);
   else if (e.op === 'refused') {
     meta.refusals++;
-    const k = replyKey(e.actor, e.issue);
-    if (!d.limit && replyDue(meta, k, e.ts)) meta.replied.set(k, Date.parse(e.ts));
+    const k = d.limit ? limitKey(e) : replyKey(e.actor, e.issue);
+    if ((!d.limit || isBallot(s, e)) && replyDue(meta, k, e.ts)) meta.replied.set(k, Date.parse(e.ts));
   }
   else if (e.op === 'nominate') problemMeta(meta, e.issue).proposed = { who: e.actor, at: e.ts };
   else if (e.op === 'admit') problemMeta(meta, e.issue).admitted = e.ts;
@@ -186,28 +221,59 @@ function absorb(meta, s, e) {
   else if (e.op === 'decline') problemMeta(meta, e.issue).outcome = { decision: 'declined', at: e.ts, use: null, upstream: null, reason: d.reason };
   else if (e.op === 'reopen') problemMeta(meta, e.issue).outcome = null;
   else if (e.op === 'next_round') meta.tags.clear();
+  else if (e.op === 'council') meta.council.url = e.src;
+  else if (e.op === 'propose') meta.council.rules.set(d.id, factOf(e));
+  else if (e.op === 'argue') meta.council.cases.set(d.item, [...(meta.council.cases.get(d.item) || []), { ...factOf(e), digest: d.case_digest }]);
+  else if (e.op === 'seal') meta.council.seals.set(d.vote + '|' + d.commit, factOf(e));
+  else if (e.op === 'reveal') meta.council.reveals.set(d.vote + '|' + d.commit, { ...factOf(e), reasons: d.reasons });
+  else if (e.op === 'strike') meta.council.strikes.set(d.item, factOf(e));
 }
 
 function fail(e, msg) {
   throw new Error('Ledger event ' + e.n + ' (' + e.op + '): ' + msg);
 }
 
+// What the command reader has to know about the place of a comment. `secret` is true while a vote runs in the council,
+// and while a sealed round is open, because then the problems are voted on there.
+const runningVote = (s) => (s.council ? s.council.votes.find((v) => v.stage === 'voting' || v.stage === 'revealing') : undefined);
+function placeOf(s, n) {
+  const v = runningVote(s);
+  const sealed = Boolean(s.rules && s.rules.sealed) && s.phase === 'open';
+  return { room: Boolean(s.council) && s.council.issue === n, council: s.council ? s.council.issue : null, stage: v ? v.stage : 'quiet', secret: Boolean(v) || sealed };
+}
+
+const asksSealed = (tried, args) => tried === 'next' && (args || []).some((x) => same(x, 'sealed'));
+
 // A refused event must be refused again by the same rules, from the same state.
 function refusedAgain(s, e, meta) {
   const d = e.detail || {};
+  // A refusal that left out the words of a comment says so with `body`, and holds none of them. So a replay takes it as it
+  // is. It changed nothing on the board. Everything that did is still checked.
+  const place = placeOf(s, e.issue);
+  const v4 = Number(e.engine) >= 4;
+  const empty = d.args === null || (Array.isArray(d.args) && d.args.length === 0);
+  const only = Object.keys(d).every((k) => ['tried', 'args', 'reason', 'body', 'limit'].includes(k));
+  const may = v4 && (place.room || C.COUNCIL.includes(d.tried) || (place.secret && d.tried === 'ballot'));
+  if (d.body !== undefined && (d.body !== true || !may || !empty || !only)) fail(e, 'a refusal with a body names a command that can hold an answer, and none of its words');
+  if (d.body === undefined && v4 && (C.leavesOut(d.tried, d.args, place) || (place.room && !only))) fail(e, 'a refusal in the council holds words of the comment');
+  // Only GitHub knows that the council room was closed, so the event says it. It means something for /next sealed alone.
+  if (d.shut !== undefined && (d.shut !== true || !v4 || !s.council || !asksSealed(d.tried, d.args))) fail(e, 'it says that the council room was closed, which matters only for /next sealed');
   if (d.limit === 'daily') {
     if ((meta.daily.get(dayKey(e.actor, e.ts)) || 0) < DAILY) fail(e, 'a refusal by the daily limit, but the limit was not reached');
     return;
   }
   // Rules version 1 knew no /decline or /reopen and refused them as unknown commands.
   if (e.engine === '1' && (d.tried === 'decline' || d.tried === 'reopen')) return;
+  // And versions 1 to 3 knew no council.
+  if (Number(e.engine) < 4 && C.COUNCIL.includes(d.tried)) return;
+  if (d.body === true) return;
   if (d.args === null) {
     if (!C.LINE_REASONS.includes(d.reason)) fail(e, 'a refusal of the command line with an unknown reason');
     return;
   }
   const req = { name: d.tried, tokens: d.args };
   if (d.tried === 'admit') Object.assign(req, { card: d.card, title: d.title });
-  const ctx = { issue: e.issue, cid: e.cid, url: e.src, agent: agentOf(e.tag), steward: listed(s.board.stewards, e.actor) };
+  const ctx = { issue: e.issue, cid: e.cid, url: e.src, agent: agentOf(e.tag), steward: listed(s.board.stewards, e.actor), ...place, shut: d.shut === true };
   let call;
   try {
     call = C.toCall(req, ctx);
@@ -284,7 +350,27 @@ function refusalText(e) {
   return 'The board refused [this command](' + e.src + '): ' + reason;
 }
 
-const plural = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+const plural = (n, one, many = one + 's') => n + ' ' + (n === 1 ? one : many);
+const listing = (x) => (x.length < 2 ? x.join('') : x.slice(0, -1).join(', ') + ' and ' + x.at(-1));
+
+// What a count says on the issue, in one or two sentences. The board shows the rest.
+function countText(d) {
+  if (d.cancelled) return 'Vote ' + d.vote + ' is cancelled and has no result. Its rules wait again and can be voted on later.';
+  const of = (outcome) => d.result.items.filter((x) => x.outcome === outcome).map((x) => x.id);
+  const is = (x, one, many) => listing(x) + ' ' + (x.length === 1 ? one : many);
+  if (d.result.void) return 'Vote ' + d.vote + ' counts for nothing: the planted rule, ' + d.item + ', passed.' + (of('void').length ? ' ' + is(of('void'), 'waits', 'wait') + ' again and can be voted on later.' : '');
+  const until = 'V-' + String(Number(d.vote.slice(2)) + 3).padStart(2, '0');
+  const parts = [
+    [of('in_force'), (x) => is(x, 'is', 'are') + ' in force until ' + until + ' or a later vote is counted'],
+    [of('rehearsed'), (x) => is(x, 'passed', 'passed') + ' in a rehearsal, so nothing comes into force'],
+    [of('too_few'), (x) => is(x, 'waits', 'wait') + ' again, because fewer than three people said for or against'],
+    [of('failed'), (x) => is(x, 'did', 'did') + ' not pass'],
+    [of('struck'), (x) => is(x, 'was', 'were') + ' struck'],
+    [of('wanted'), (x) => is(x, 'is', 'are') + ' wanted, and /close takes one that has a builder and a different checker'],
+    [of('not_wanted'), (x) => is(x, 'is', 'are') + ' not wanted now'],
+  ].filter(([x]) => x.length).map(([x, say]) => say(x));
+  return 'Vote ' + d.vote + ' is counted' + (parts.length ? ': ' + parts.join('; ') : '') + '.' + (d.item ? ' The planted rule was ' + d.item + ', and it did not pass.' : '');
+}
 
 // The words of a receipt, or null when an event needs none. s is the state right after the event.
 function receiptText(e, s) {
@@ -293,7 +379,7 @@ function receiptText(e, s) {
   if (e.op === 'admit') {
     text = 'Card frozen with digest `' + d.card_digest.slice(0, 12) + '`. It has ' + plural(d.card.scenarios.length, 'scenario') + '. ' + (s.phase === 'open' ? 'Volunteers can now offer roles and cast ballots.' : 'Volunteers can offer roles and cast ballots when the next round opens.');
   } else if (e.op === 'close') {
-    text = 'Round ' + e.round + ' closed. This problem is the job, with ' + plural(d.ballots, 'ballot') + '. The first stage is ' + pubName(d.stage) + ': hand it in with /handoff and a link. Say /claim first to keep the stage while you work.';
+    text = 'Round ' + e.round + ' closed. This problem is the job, with ' + (d.vote ? plural(d.people, 'person', 'people') + ' for it in ' + d.vote : plural(d.ballots, 'ballot')) + '. The first stage is ' + pubName(d.stage) + ': hand it in with /handoff and a link. Say /claim first to keep the stage while you work.';
     if (s.rules && s.rules.rehearsal) text += ' This round is a rehearsal: one person, several assistants.';
   } else if (e.op === 'handoff' && d.stage === 'check') {
     text = 'Verdict recorded: ' + d.verdict + ' on patch ' + d.patch + '.';
@@ -308,6 +394,17 @@ function receiptText(e, s) {
   } else if (e.op === 'decide') {
     text = 'Decision recorded: ' + d.outcome + '.';
     if (d.outcome === 'accepted') text += ' The steward records later whether it was used, with /use.';
+  } else if (e.op === 'propose') {
+    text = 'This is ' + d.id + ' now. Before a vote, an assistant' + (e.tag.kind === 'agent' ? ' from another maker' : '') + ' writes the case against it with /argue ' + d.id + '.';
+  } else if (e.op === 'vote') {
+    text = 'Vote ' + d.vote + ' is open on ' + listing(d.items) + ', for ' + plural(d.voters.length, 'approved person', 'approved people') + '. Each assistant seals its answers with /seal, and nobody posts an answer before a maintainer ends voting with /endvote.';
+  } else if (e.op === 'endvote') {
+    const sealed = s.council.votes.find((v) => v.id === d.vote).seals.length;
+    text = 'Voting in ' + d.vote + ' has ended with ' + plural(sealed, 'sealed ballot') + '. Whoever sealed one posts the answers now with /reveal, and the count comes when all are there or after 72 hours.';
+  } else if (e.op === 'count') {
+    text = countText(d);
+  } else if (e.op === 'strike') {
+    text = 'Now ' + d.item + ' is struck, and no vote it is in can bring it into force. Anybody who takes part can propose the same words again.';
   }
   return text;
 }
@@ -318,7 +415,7 @@ const incompleteText = (e) => 'Thank you. This proposal is missing an answer to:
 function replyTo(meta, s, e) {
   const d = e.detail || {};
   const make = (kind, text) => ({ issue: e.issue, kind, event: e.n, at: Date.parse(e.ts), src: e.src, asks: e.op === 'incomplete', text });
-  if (e.op === 'refused') return !d.limit && (alwaysTold(e.tag) || replyDue(meta, replyKey(e.actor, e.issue), e.ts)) ? make('refusal', refusalText(e)) : null;
+  if (e.op === 'refused') return refusalTold(meta, s, e) ? make('refusal', refusalText(e)) : null;
   if (e.op === 'incomplete') return make('receipt', incompleteText(e));
   const text = receiptText(e, s);
   return text === null ? null : make('receipt', text);
@@ -355,9 +452,12 @@ function repliesFor(due, s, issues, comments, cfg, known) {
 const NOTE_MAX = 2000;
 const NOTES_SHOWN = 200;
 const NOTES_A_DAY = 5;
-const isRoom = (i, cfg) =>
-  Boolean(i && !i.pull_request && i.user && listed(cfg.roles.stewards, i.user.login)) &&
-  (i.labels || []).some((l) => String((typeof l === 'string' ? l : l && l.name) || '').toLowerCase() === 'notes');
+const labelled = (i, name) => (i.labels || []).some((l) => String((typeof l === 'string' ? l : l && l.name) || '').toLowerCase() === name);
+const bySteward = (i, cfg) => Boolean(i && !i.pull_request && i.user && listed(cfg.roles.stewards, i.user.login));
+// The council room: a steward opened it, and it carries the label `council`. Like the notes room it is never a
+// problem. Unlike the notes room, its commands go through the rules into the ledger.
+const isCouncil = (i, cfg) => bySteward(i, cfg) && labelled(i, 'council');
+const isRoom = (i, cfg) => bySteward(i, cfg) && labelled(i, 'notes') && !isCouncil(i, cfg) && i.number !== cfg.council;
 
 function notesOf(issues, comments, cfg) {
   const room = issues.filter((i) => isRoom(i, cfg) && i.state === 'open').sort((a, b) => a.number - b.number)[0] || null;
@@ -513,6 +613,110 @@ function postsOf(s, meta, i, comments, cfg) {
   return { posts: all.slice(-POSTS_MAX), total: all.length };
 }
 
+// ---------------------------------------------------------------------------
+// The council on board.json. The facts follow from the ledger alone, and replay.cjs compares them. `words` adds what
+// people wrote: it is read from the comments as they are now, and it is untrusted text.
+// ---------------------------------------------------------------------------
+const ROOM_POSTS = 50;
+const NO_WORDS = { rule: () => ({}), case: () => ({}), strike: () => ({}), ballot: () => null };
+function councilCore(s, meta, words = NO_WORDS) {
+  const c = s.council;
+  if (!c) return null;
+  const m = meta.council;
+  const maker = (tag) => (tag && tag.kind === 'agent' ? E.makerOf(tag.model) : null);
+  const head = (f) => ({ who: f.who, tag: f.tag, maker: maker(f.tag), at: f.at, url: f.url });
+  const cases = (id) => (m.cases.get(id) || []).map((f) => ({ ...head(f), ...words.case(f) }));
+  const run = runningVote(s);
+  return {
+    issue: c.issue,
+    url: m.url,
+    stage: run ? run.stage : 'quiet',
+    rules: c.rules.map((r) => {
+      const f = m.rules.get(r.id);
+      const struck = m.strikes.get(r.id);
+      return {
+        id: r.id, text: r.text, status: r.status, ...head(f), ...words.rule(f), cases: cases(r.id), vote: r.vote, until: r.until,
+        struck: struck ? { who: struck.who, at: struck.at, url: struck.url, ...words.strike(struck) } : null,
+      };
+    }),
+    problem_cases: Object.fromEntries(Object.keys(c.cases).filter((id) => id.startsWith('problem-')).map((id) => [id, cases(id)])),
+    votes: c.votes.map((v) => ({
+      id: v.id, round: v.round, rehearsal: v.rehearsal, stage: v.stage, opened: v.opened, ended: v.ended, counted: v.counted, by: v.by, voters: v.voters,
+      items: v.items.map((id) => ({ id, kind: id.split('-')[0], n: id.startsWith('problem-') ? Number(id.slice(8)) : null })),
+      planted: v.planted ? { commit: v.planted, item: v.item } : null,
+      sealed: v.seals.map((x) => ({ ...head(m.seals.get(v.id + '|' + x.commit)), commit: x.commit, revealed: x.revealed })),
+      // The assistant of a ballot is the one that sealed it. A person may have pasted the answers.
+      ballots: v.ballots.map((b) => {
+        const f = m.reveals.get(v.id + '|' + b.commit);
+        const said = words.ballot(f);
+        return {
+          ...head(m.seals.get(v.id + '|' + b.commit)), at: f.at, url: f.url, told: b.told, start: b.start, ...(words === NO_WORDS ? {} : { words: said !== null }),
+          answers: b.choices.map((x, k) => ({ ...x, ...(words === NO_WORDS ? {} : { why_first: said ? said[k].why_first : null, why_final: said ? said[k].why_final : null }) })),
+        };
+      }),
+      result: v.result,
+    })),
+  };
+}
+
+function councilOf(s, meta, issues, comments, cfg) {
+  if (!s.council) return null;
+  const byId = new Map(comments.filter((c) => issueNumber(c) === s.council.issue).map((c) => [c.id, c]));
+  // The lines after the command of a comment, when it is still there and its writer is not blocked.
+  const after = (f) => {
+    const c = byId.get(f.cid);
+    if (!c || !c.user || listed(cfg.blocked, c.user.login)) return null;
+    return { c, lines: C.commandLine(C.readHeader(c.body, c.user.login).lines).after };
+  };
+  const text = (f) => {
+    const x = after(f);
+    return (x && cap(x.lines.join('\n')).text) || null;
+  };
+  const words = {
+    rule: (f) => {
+      const x = after(f);
+      return { why: (x && cap(C.ruleLines(x.lines).why).text) || null };
+    },
+    strike: (f) => ({ why: text(f) }),
+    case: (f) => {
+      const x = after(f);
+      const t = x ? cap(x.lines.join('\n')) : { text: '', truncated: false };
+      // `words` is true while the whole case still gives the digest in the ledger, also the part that is not shown.
+      return { text: t.text || null, truncated: t.truncated, edited: Boolean(x) && x.c.updated_at !== x.c.created_at, words: Boolean(x) && C.caseDigest(x.lines.join('\n')) === f.digest };
+    },
+    // The reasons count only while they still give the digest that was sealed.
+    ballot: (f) => {
+      const x = after(f);
+      const b = x ? C.ballotBlock(x.lines.join('\n')) : {};
+      return b.ballot && b.ballot.reasons === f.reasons ? b.answers : null;
+    },
+  };
+  const room = issues.find((i) => i.number === s.council.issue);
+  const { issue, url, stage, ...rest } = councilCore(s, meta, words);
+  const talk = [];
+  for (const c of [...byId.values()].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || a.id - b.id)) {
+    const login = person(c.user);
+    const e = login && !listed(cfg.blocked, login) ? meta.cids.get(c.id) : null;
+    if (!e || e.op !== 'say') continue;
+    const head = C.readHeader(c.body, login);
+    talk.push({ id: c.id, url: c.html_url, at: c.created_at, who: login, tag: tagFor(s, login, issue, e.tag), type: 'comment', command: null, ...cap(C.commandLine(head.lines).all.join('\n')), edited: c.updated_at !== c.created_at, answers: null, open: null, marker_mismatch: head.mismatch });
+  }
+  return { issue, url, open: Boolean(room) && room.state === 'open' && labelled(room, 'council'), stage, ...rest, posts: talk.slice(-ROOM_POSTS), posts_total: talk.length };
+}
+
+// The facts of the council of a board.json, without the words and without what only GitHub knows.
+function coreOfCouncil(c) {
+  if (!c) return null;
+  const drop = (x, ...keys) => Object.fromEntries(Object.entries(x).filter(([k]) => !keys.includes(k)));
+  const cases = (list) => list.map((x) => drop(x, 'text', 'truncated', 'edited', 'words'));
+  return {
+    ...drop(c, 'open', 'posts', 'posts_total'),
+    rules: c.rules.map((r) => ({ ...drop(r, 'why'), cases: cases(r.cases), struck: r.struck ? drop(r.struck, 'why') : null })),
+    problem_cases: Object.fromEntries(Object.entries(c.problem_cases).map(([k, x]) => [k, cases(x)])),
+    votes: c.votes.map((v) => ({ ...v, ballots: v.ballots.map((b) => ({ ...drop(b, 'words'), answers: b.answers.map((a) => drop(a, 'why_first', 'why_final')) })) })),
+  };
+}
+
 // The facts of a problem that follow from the ledger alone. replay.cjs compares exactly these.
 function problemCore(s, meta, i, now) {
   const p = meta.p.get(i.id) || problemMeta(newMeta(), i.id);
@@ -615,7 +819,7 @@ function peopleOf(ledger, comments, cfg, props) {
     .sort((a, b) => a.who.localeCompare(b.who));
 }
 
-function buildBoard(s, meta, ledger, props, comments, cfg) {
+function buildBoard(s, meta, ledger, props, issues, comments, cfg) {
   const now = Date.parse(cfg.as_of);
   const problems = [];
   for (const i of s.issues) {
@@ -627,7 +831,7 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     const pm = meta.p.get(i.id);
     if (core.outcome && core.outcome.use && pm && pm.useCid) {
       const c = comments.find((x) => x.id === pm.useCid);
-      const note = c ? cap(C.commandLine(C.readHeader(c.body, c.user.login).lines).after.join('\n'), 1000).text : '';
+      const note = c && c.user ? cap(C.commandLine(C.readHeader(c.body, c.user.login).lines).after.join('\n'), 1000).text : '';
       core.outcome = { ...core.outcome, use: { ...core.outcome.use, note: note || null } };
     }
     const answers = C.parseProposal(issue.body).answers;
@@ -666,6 +870,7 @@ function buildBoard(s, meta, ledger, props, comments, cfg) {
     people,
     counts: { events: ledger.length, problems: problems.length, people: people.length },
     rounds: s.rounds,
+    council: councilOf(s, meta, issues, comments, cfg),
   };
 }
 
@@ -696,11 +901,17 @@ function checkConfig(c) {
   need(c && /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/.test(c.repo), 'repo is owner/name.');
   need(typeof c.arbiter === 'string' && c.arbiter.length > 0, 'arbiter is the login the workflow comments as.');
   need(c.roles && Array.isArray(c.roles.stewards) && Array.isArray(c.roles.maintainers), 'roles name stewards and maintainers.');
-  need(c.rules && c.rules.first_round && c.rules.first_round.sealed === false, 'the first round is open; a sealed round is not built yet.');
+  need(c.rules && c.rules.first_round && c.rules.first_round.sealed === false, 'the first round is open. A later one can be sealed, with /next sealed.');
   need(Number.isFinite(Date.parse(c.as_of)) && Number.isFinite(Date.parse(c.built)), 'as_of and built are times.');
   need(c.blocked === undefined || Array.isArray(c.blocked), 'blocked is a list of logins.');
   return { ...c, max_replies: Number.isInteger(c.max_replies) && c.max_replies >= 0 ? c.max_replies : 20, blocked: c.blocked || [], paused: c.paused === true };
 }
+
+// The name of the command in a comment, or null.
+const commandIn = (c) => {
+  const parsed = C.parseLine(C.commandLine(C.readHeader(c.body, c.user.login).lines).line);
+  return parsed && parsed.tried;
+};
 
 const sameList = (a, b) => a.length === b.length && a.every((x, k) => x === b[k]);
 
@@ -747,11 +958,19 @@ function reconcile(ledger, issues, comments, config) {
     if (s.round === null) act(E.ARBITER, 'open_round', { rules: cfg.rules.first_round }, clock);
   };
 
+  // The council room: the one the ledger names, as long as GitHub has that issue, closed or not. Without it, the oldest
+  // open one. What is on the board as a problem stays one.
+  const filed = (n) => s.issues.some((x) => x.id === n);
+  const council = (i) => (s.council && i.number === s.council.issue) || (isCouncil(i, cfg) && !filed(i.number));
+  const held = s.council ? issues.find((i) => i.number === s.council.issue) : undefined;
+  const room = held
+    ? (held.state === 'open' && labelled(held, 'council') ? held : null)
+    : issues.filter((i) => council(i) && i.state === 'open').sort((a, b) => a.number - b.number)[0] || null;
   const props = new Map();
-  for (const i of issues) if (C.isProposal(i) && !isRoom(i, cfg)) props.set(i.number, i);
-  const notes = notesOf(issues, comments, cfg);
+  for (const i of issues) if (C.isProposal(i) && !isRoom(i, cfg) && !council(i)) props.set(i.number, i);
+  const notes = notesOf(issues, comments, { ...cfg, council: s.council ? s.council.issue : null });
   // Paused: nothing new is handled and nothing is said. The board shows what the ledger holds.
-  if (cfg.paused) return { ledger: out, board: buildBoard(s, meta, out, props, comments, cfg), notes, replies: [], waiting: 0, labels: [] };
+  if (cfg.paused) return { ledger: out, board: buildBoard(s, meta, out, props, issues, comments, cfg), notes, replies: [], waiting: 0, labels: [] };
   // A login in board/blocked.json is neither handled nor mirrored.
   const allowed = (u) => {
     const login = person(u);
@@ -766,10 +985,16 @@ function reconcile(ledger, issues, comments, config) {
     if (i.state === 'closed' && NOT_PLANNED.includes(i.state_reason)) items.push({ at: i.closed_at || i.updated_at, rank: 2, id: n, kind: 'shelve', issue: i });
     else items.push({ at: i.updated_at, rank: 2, id: n, kind: 'unshelve', issue: i });
   }
+  if (room && room !== held) items.push({ at: room.created_at, rank: 0, id: room.number, kind: 'council', issue: room });
   for (const c of comments) {
     const n = issueNumber(c);
-    if (!props.has(n) || meta.cids.has(c.id) || !allowed(c.user)) continue;
-    items.push({ at: c.created_at, rank: 1, id: c.id, kind: 'comment', comment: c, n });
+    // While the council room is closed, or has lost its label, its new comments wait.
+    if (!(props.has(n) || (room && room.number === n)) || meta.cids.has(c.id) || !allowed(c.user)) continue;
+    // In the council a comment counts from its last edit. Otherwise somebody could post an empty word while voting is
+    // open, wait until others reveal, and turn it into a seal before the board has read it. Only /endvote counts from
+    // when it was posted: a word of thanks added to it must not open the vote again for what came in between.
+    const late = room && room.number === n && Date.parse(c.updated_at) > Date.parse(c.created_at) && commandIn(c) !== 'endvote';
+    items.push({ at: late ? c.updated_at : c.created_at, rank: 1, id: c.id, kind: 'comment', comment: c, n });
   }
   // A filed proposal that is no longer listed as one (deleted, or its label removed without the marker)
   // leaves the board the same way as one closed as not planned, so the ledger and board.json agree.
@@ -779,6 +1004,7 @@ function reconcile(ledger, issues, comments, config) {
   }
   items.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.rank - b.rank || a.id - b.id);
 
+  const shut = Boolean(s.council) && !room;
   const handle = (c, n, clock) => {
     const login = c.user.login;
     const head = C.readHeader(c.body, login);
@@ -786,9 +1012,17 @@ function reconcile(ledger, issues, comments, config) {
     const cl = C.commandLine(head.lines);
     const parsed = C.parseLine(cl.line);
     const extra = { src: c.html_url, cid: c.id, head, n };
+    const place = { ...placeOf(s, n), shut };
+    // In the council room a word nobody knows is not repeated: it could be an answer in a vote.
+    if (parsed && place.room && !C.COMMANDS.includes(parsed.tried) && !C.COUNCIL.includes(parsed.tried)) Object.assign(parsed, { name: 'command', tried: 'command' });
+    // What a refusal says was tried. Words that could be an answer in a vote stay in the comment.
+    const tried = (reason) =>
+      C.leavesOut(parsed.tried, parsed.tokens, place)
+        ? { tried: parsed.tried, args: parsed.tokens === null ? null : [], reason, body: true }
+        : { tried: parsed.tried, args: parsed.tokens, reason, ...(shut && asksSealed(parsed.tried, parsed.tokens) ? { shut: true } : {}) };
     // At most 30 commands a day from one login. The rest are recorded as refused, with no reply.
     if (parsed && (meta.daily.get(dayKey(login, iso(clock))) || 0) >= DAILY) {
-      push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail: { tried: parsed.tried, args: parsed.tokens, reason: LIMIT_REASON, limit: 'daily' }, src: c.html_url, cid: c.id });
+      push({ n: 0, ts: iso(clock), round: s.round, actor: login, tag: tagFor(s, login, n, head), op: 'refused', issue: n, detail: { ...tried(LIMIT_REASON), limit: 'daily' }, src: c.html_url, cid: c.id });
       return;
     }
     if (!parsed) {
@@ -801,15 +1035,21 @@ function reconcile(ledger, issues, comments, config) {
     try {
       if (parsed.error) throw new C.Refusal(parsed.error);
       req = { name: parsed.name, tokens: parsed.tokens };
-      if (parsed.name === 'admit') Object.assign(req, C.cardBlock(cl.after.join('\n')));
-      const note = cl.after.join('\n').trim();
-      const call = C.toCall(req, { issue: n, cid: c.id, url: c.html_url, agent, steward: listed(s.board.stewards, login), home: 'https://github.com/' + cfg.repo, note });
+      const below = cl.after.join('\n');
+      if (parsed.name === 'admit') Object.assign(req, C.cardBlock(below));
+      else if (parsed.name === 'propose') Object.assign(req, C.ruleLines(cl.after));
+      else if (parsed.name === 'vote' || parsed.name === 'reveal') {
+        const { error, ...data } = parsed.name === 'vote' ? C.voteBlock(below) : C.ballotBlock(below);
+        Object.assign(req, data, { bodyError: error });
+      }
+      const note = below.trim();
+      const call = C.toCall(req, { issue: n, cid: c.id, url: c.html_url, agent, steward: listed(s.board.stewards, login), home: 'https://github.com/' + cfg.repo, note, ...place });
       act(login, call.op, call.args, clock, extra);
     } catch (err) {
       // Only a refusal by the parser or the rules is recorded. Anything else is a fault and stops the run.
       if (!(err instanceof C.Refusal) && err.constructor !== Error) throw err;
-      const detail = { tried: parsed.tried, args: parsed.tokens, reason: err.message };
-      if (req && req.name === 'admit' && req.card !== undefined && listed(s.board.stewards, login)) {
+      const detail = tried(err.message);
+      if (req && req.name === 'admit' && req.card !== undefined && !place.room && listed(s.board.stewards, login)) {
         detail.card = req.card;
         if (req.title !== undefined) detail.title = req.title;
       }
@@ -819,7 +1059,10 @@ function reconcile(ledger, issues, comments, config) {
 
   for (const it of items) {
     const clock = Math.max(Date.parse(it.at), last);
-    if (it.kind === 'issue') {
+    if (it.kind === 'council') {
+      begin(clock);
+      act(E.ARBITER, 'council', { issue: it.id, ...(s.council ? { replaces: s.council.issue } : {}) }, clock, { src: it.issue.html_url });
+    } else if (it.kind === 'issue') {
       const login = allowed(it.issue.user);
       if (!login) continue;
       const p = C.parseProposal(it.issue.body);
@@ -850,7 +1093,7 @@ function reconcile(ledger, issues, comments, config) {
       act(E.ARBITER, 'shelve', it.gone ? { issue: it.id, gone: true } : { issue: it.id, by }, clock, { src: it.issue.html_url });
     } else if (it.kind === 'comment') {
       // A comment on a proposal that is not on the board yet waits until the proposal is filed.
-      if (!s.issues.some((x) => x.id === it.n)) continue;
+      if (!filed(it.n) && !(s.council && s.council.issue === it.n)) continue;
       begin(clock);
       handle(it.comment, it.n, clock);
     }
@@ -858,7 +1101,7 @@ function reconcile(ledger, issues, comments, config) {
 
   // The new ledger must replay. If it does not, the run stops before anything is written or posted.
   fold(out);
-  const board = buildBoard(s, meta, out, props, comments, cfg);
+  const board = buildBoard(s, meta, out, props, issues, comments, cfg);
   // One run posts at most max_replies. The rest wait for the next run.
   const replies = repliesFor(meta.due, s, issues, comments, cfg, ledger.length);
   return { ledger: out, board, notes, replies: replies.slice(0, cfg.max_replies), waiting: Math.max(0, replies.length - cfg.max_replies), labels: labelsOf(board, props) };
@@ -871,7 +1114,7 @@ function replayCore(ledger, board) {
   const listed = new Set(board.problems.map((p) => p.n));
   const problems = s.issues.filter((i) => shown(s, i) && listed.has(i.id)).map((i) => problemCore(s, meta, i, now));
   const rules = board.round && board.round.rules ? board.round.rules : { rehearsal: false };
-  return { s, meta, problems, round: roundOf(s, { rules: { first_round: rules } }), hidden: s.issues.filter((i) => shown(s, i) && !listed.has(i.id)).map((i) => i.id) };
+  return { s, meta, problems, round: roundOf(s, { rules: { first_round: rules } }), hidden: s.issues.filter((i) => shown(s, i) && !listed.has(i.id)).map((i) => i.id), council: councilCore(s, meta) };
 }
 
 function coreOf(p) {
@@ -885,4 +1128,4 @@ function coreOf(p) {
   return out;
 }
 
-module.exports = { reconcile, fold, notesOf, callOf, pubDetail, pubName, engName, issueNumber, replayCore, coreOf, ARBITER_TAG };
+module.exports = { reconcile, fold, notesOf, callOf, pubDetail, pubName, engName, issueNumber, replayCore, coreOf, coreOfCouncil, isCouncil, ARBITER_TAG };

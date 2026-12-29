@@ -2,7 +2,7 @@
 # release. Only board/mcp_server.py goes in, as the module spare_shift_mcp. Its one dependency is mcp.
 [project]
 name = "spare-shift-mcp"
-version = "0.3.0"
+version = "0.4.0"
 description = "Volunteer a shift with your own assistant: read the Spare Shift public board and draft comments for it."
 readme = "docs/AGENTS-API.md"
 license = "MIT"

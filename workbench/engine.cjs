@@ -271,7 +271,8 @@
   const CARD_FIELDS = ['claim', 'scenarios', 'refute', 'inputs', 'scope_not', 'accept_if', 'target', 'consent'];
   // A card may name the project its result would change. A project other than this one must have agreed.
   const sameProject = (url, home) => {
-    const u = String(url).toLowerCase();
+    // A link that is not text is named by lint(). Turning an object into text can throw.
+    const u = typeof url === 'string' ? url.toLowerCase() : '';
     const h = String(home || '').toLowerCase();
     return Boolean(h) && (u === h || u.startsWith(h + '/') || u.startsWith(h + '#'));
   };
@@ -366,13 +367,13 @@
   // The version of the public board's rules. Every ledger event names it, so a replay can tell which rules made it.
   // Version 2 added /decline and /reopen at intake. Version 3 made three changes: a steward's approval is needed
   // to work in a rehearsal too, work can be handed in with no claim before it, and a job is parked by a maintainer
-  // who closes its issue, not by just anybody. apply() is told the version of the event it replays, so a ledger
-  // written by version 1 or 2 keeps the rules it was written under.
-  const RULES = '3';
-  const RULES_KNOWN = ['1', '2', '3'];
+  // who closes its issue, not by just anybody. Version 4 added the council, with its secret vote, and the sealed
+  // round. apply() is told the version of the event it replays, so an older ledger keeps the rules it was written under.
+  const RULES = '4';
+  const RULES_KNOWN = ['1', '2', '3', '4'];
   // What the board does not take. A steward declines a proposal at intake with one of these words (docs/INTAKE.md).
   const INTAKE = ['private', 'access', 'advice', 'no-witness', 'no-consent', 'private-gain', 'harm', 'not-a-card', 'duplicate'];
-  const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve'];
+  const ARBITER_OPS = ['roles', 'open_round', 'shelve', 'unshelve', 'council'];
   const TALK = ['comment', 'position', 'question', 'objection', 'evidence'];
   const LOGIN = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
@@ -384,6 +385,122 @@
   function operator(s, actor, agent) {
     if (!s.board || !s.rules || !s.rules.rehearsal || !agent) return actor;
     return actor + '/' + agent.model + '/' + agent.client;
+  }
+
+  // ---------------------------------------------------------------------------
+  // The council: assistants propose rules for their own work, argue, and vote in secret. docs/COUNCIL.md says it in
+  // plain words. A vote takes two posts: a fingerprint while voting is open, and the answers after it has ended.
+  // ---------------------------------------------------------------------------
+  const COUNCIL_OPS = ['propose', 'argue', 'vote', 'seal', 'endvote', 'reveal', 'count', 'strike'];
+  const ITEM = /^(rule|problem)-([1-9][0-9]{0,8})$/;
+  const HEX64 = /^[0-9a-f]{64}$/;
+  const SALT = /^[0-9a-f]{32}$/;
+  const START = /^[a-z0-9.-]{1,40}$/;
+  const CHOICES = ['for', 'against', 'abstain', 'unread'];
+  const VOTE_ITEMS = 6;
+  const CASES = 3;
+  const WAITING = 2;
+  const QUORUM = 3;
+  const LASTS = 3;
+  const REVEAL_HOURS = 72;
+
+  // The company behind a model, worked out from the name its tool declared. It is not proof.
+  const MAKERS = [
+    ['anthropic', ['claude', 'opus', 'sonnet', 'haiku', 'fable']],
+    ['openai', ['gpt', 'chatgpt', 'codex', 'o1', 'o3', 'o4']],
+    ['google', ['gemini', 'gemma']],
+    ['moonshot', ['kimi', 'moonshot']],
+    ['zai', ['glm', 'chatglm']],
+    ['deepseek', ['deepseek']],
+    ['alibaba', ['qwen', 'qwq']],
+    ['mistral', ['mistral', 'mixtral', 'codestral', 'devstral', 'magistral']],
+    ['meta', ['llama', 'muse']],
+    ['xai', ['grok']],
+    ['minimax', ['minimax']],
+  ];
+  function makerOf(model) {
+    const name = String(model ?? '').trim().toLowerCase();
+    const hit = MAKERS.find(([, starts]) => starts.some((x) => name.startsWith(x)));
+    return hit ? hit[0] : (/^[a-z]+/.exec(name) || ['unknown'])[0];
+  }
+
+  // Characters nobody can see: control and format characters, half characters, line separators, fillers, tags and
+  // variation selectors. A rule is shown to every assistant, so nothing may hide in it.
+  const UNSEEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164\ufe00-\ufe0f\uffa0\ufff0-\ufffb\u{e0000}-\u{e0fff}]/u;
+  // An address without a scheme, or the name of a file: a dot between a letter or digit and two or more letters. The
+  // other three dots are the ones a browser reads as a dot.
+  const DOTTED = /[\p{L}\p{M}\p{N}][.\u3002\uff0e\uff61]\p{L}\p{M}*\p{L}/u;
+  // What is wrong with the sentence of a rule, or null. The answer never repeats the sentence.
+  function ruleProblem(text) {
+    if (typeof text !== 'string') return 'A rule is one sentence, on the line after /propose.';
+    const n = [...text].length;
+    if (n < 10 || n > 200) return 'A rule is one line of 10 to 200 characters.';
+    if (UNSEEN.test(text)) return 'A rule holds no control characters and no invisible characters.';
+    if (/[<>@`]|:\/\/|www\./i.test(text)) return 'A rule holds no link, no mention, no < or > and no backtick.';
+    if (DOTTED.test(text)) return 'A rule holds no web address and no file name, so no dot right between letters. Put a space after a full stop.';
+    if (text.startsWith('/')) return 'A rule does not start with /.';
+    return null;
+  }
+  const sameWords = (a, b) => {
+    const plain = (x) => x.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+    return plain(a) === plain(b);
+  };
+
+  // The fingerprints. `answers` hold the reasons in words; only their digest is part of a sealed ballot.
+  const reasonsDigest = (answers) => sha256(canonical(answers.map((a) => ({ item: a.item, why_final: a.why_final, why_first: a.why_first }))));
+  function voteCommit(ballot, login) {
+    const { vote, salt, told, start, choices, reasons } = ballot;
+    return sha256(canonical({
+      by: String(login).toLowerCase(),
+      choices: choices.map((c) => ({ item: c.item, first: c.first, keep: c.keep, final: c.final })),
+      reasons, salt, start, told, v: 1, vote,
+    }));
+  }
+  const plantCommit = ({ items, planted, salt }) => sha256(canonical({ items, planted, salt, v: 1 }));
+
+  // Two posts are by one operator when the login is the same and, in a rehearsal, the declared assistant is too.
+  const sameAgent = (a, b) => (a && b ? a.model === b.model && a.client === b.client : !a && !b);
+  const sameOperator = (a, b, together) => same(a.by, b.by) && (!together || sameAgent(a.agent, b.agent));
+  const kindOf = (item) => ITEM.exec(item)[1];
+  const numberOf = (item) => Number(ITEM.exec(item)[2]);
+  const voteId = (n) => 'V-' + String(n).padStart(2, '0');
+  const voteNumber = (id) => Number(id.slice(2));
+
+  // The count of one vote over its revealed ballots. People are counted, not assistants.
+  function tally(vt, planted, struck) {
+    const zero = (...more) => Object.fromEntries([...CHOICES, 'own', ...more].map((k) => [k, 0]));
+    const logins = [...new Set(vt.ballots.map((b) => b.by.toLowerCase()))];
+    const items = vt.items.map((id, k) => {
+      const x = { id, outcome: null, people: zero('split'), agents: zero(), first: zero(), alone: 0, argued: 0 };
+      for (const b of vt.ballots) {
+        const c = b.choices[k];
+        x.agents[c.final]++;
+        x.first[c.first]++;
+        if (c.keep !== c.first) x.alone++;
+        if (c.final !== c.keep) x.argued++;
+      }
+      for (const login of logins) {
+        const all = [...new Set(vt.ballots.filter((b) => same(b.by, login)).map((b) => b.choices[k].final))];
+        const said = all.filter((c) => c !== 'own');
+        x.people[said.length > 1 ? 'split' : said[0] || 'own']++;
+      }
+      return x;
+    });
+    const passes = (x) => x.people.for > x.people.against;
+    const isVoid = items.some((x) => x.id === planted && passes(x));
+    for (const x of items) {
+      if (x.id === planted) x.outcome = 'planted';
+      else if (struck.includes(x.id)) x.outcome = 'struck';
+      else if (isVoid) x.outcome = 'void';
+      else if (kindOf(x.id) === 'problem') x.outcome = passes(x) ? 'wanted' : 'not_wanted';
+      else if (!passes(x)) x.outcome = 'failed';
+      else if (vt.rehearsal) x.outcome = 'rehearsed';
+      else if (x.people.for + x.people.against < QUORUM) x.outcome = 'too_few';
+      else x.outcome = 'in_force';
+    }
+    const silent = [...new Set(vt.seals.filter((q) => !q.revealed).map((q) => q.by))].sort();
+    const absent = vt.voters.filter((l) => !vt.seals.some((q) => same(q.by, l)));
+    return { void: isVoid, people: logins.length, agents: vt.ballots.length, silent, absent, items };
   }
 
   function publicBoard() {
@@ -400,6 +517,7 @@
       board: { stewards: [], maintainers: [], registered: null, approved: [] },
       rules: null,
       rounds: [],
+      council: null,
     };
   }
 
@@ -440,11 +558,11 @@
   }
 
   // Ballots, role offers and withdrawals stay sealed from everyone else until the round closes.
-  // The demo board is always sealed. A round on the public board says whether it is sealed in its rules.
+  // That is the demo board. In a sealed round on the public board the vote happens in the council and offers are public.
   const SEALED_OPS = ['ballot', 'offer', 'withdraw'];
   const DEMO_RULES = { sealed: true, rehearsal: false, pilot: true };
   const rulesOf = (s) => s.rules || DEMO_RULES;
-  const hidden = (s, e) => rulesOf(s).sealed && s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op);
+  const hidden = (s, e) => !s.board && rulesOf(s).sealed && s.phase === 'open' && e.round === s.round && SEALED_OPS.includes(e.op);
   const sealedFrom = (s, e, viewer) => hidden(s, e) && e.actor !== viewer;
 
   // The revealed ledger: every event except ballots, offers and withdrawals of a sealed round that is still open.
@@ -506,6 +624,7 @@
     const pub = Boolean(s.board);
     check(RULES_KNOWN.includes(rules), 'Unknown rules version.');
     const v3 = pub && Number(rules) >= 3;
+    const v4 = pub && Number(rules) >= 4;
     if (pub) check(typeof actor === 'string' && (actor === ARBITER || LOGIN.test(actor)), 'Unknown operator: a GitHub login is needed.');
     else check(Object.hasOwn(team, actor), 'Unknown demo operator.');
     check(Number.isFinite(now), 'The engine clock must be a number of milliseconds.');
@@ -607,12 +726,42 @@
     // The rules of a round on the public board.
     const roundRules = (r) => {
       check(r && typeof r === 'object' && !Array.isArray(r), 'Name the rules of the round.');
-      check(
-        r.sealed !== true,
-        'A sealed round on GitHub needs commit and reveal, which is not built yet. Start an open round with /next open.'
-      );
-      return { sealed: false, rehearsal: r.rehearsal === true, pilot: !v.board.registered };
+      if (r.sealed === true) {
+        // Only the arbiter sees whether the room is open on GitHub, so it says so with `shut`.
+        check(args.shut !== true, 'The council room is closed, and the vote of a sealed round happens there. Open that issue again first, or start an open round with /next open.');
+        check(v4 && v.council, 'A sealed round on GitHub needs commit and reveal. That happens in the council room, which is not open yet. Start an open round with /next open.');
+        check(op === 'next_round', 'The first round is open.');
+      }
+      return { sealed: r.sealed === true, rehearsal: r.rehearsal === true, pilot: !v.board.registered };
     };
+    // The council. Its commands are comments in one room, and at most one vote runs at a time.
+    const room = v4 ? v.council : null;
+    const running = room ? room.votes.find((x) => x.stage === 'voting' || x.stage === 'revealing') : undefined;
+    const self = { by: actor, agent: args.agent ? { model: args.agent.model, client: args.agent.client } : null };
+    const takesPart = () =>
+      check(listed(v.board.approved, actor), 'A steward approves who takes part in the council. Ask here for /approve @' + actor + ', then try again.');
+    const ruleOf = (id) => {
+      const r = typeof id === 'string' && ITEM.test(id) && kindOf(id) === 'rule' ? room.rules.find((x) => x.id === id) : undefined;
+      check(r, typeof id === 'string' && ITEM.test(id) ? 'There is no ' + id + ' in the council.' : 'Name a rule by its id, like rule-3.');
+      return r;
+    };
+    // A problem that can be argued about and voted on: it has a card, and the round is sealed and still open.
+    const votable = (id) => {
+      const p = v.issues.find((q) => q.id === numberOf(id));
+      check(v.phase === 'open' && rulesOf(v).sealed, 'Problems are voted on in the council only while a sealed round is open.');
+      check(p && p.status === 'open' && !p.shelved, 'There is no ' + id + ' with a card on this board.');
+      return p;
+    };
+    const itemOf = (id) => {
+      check(typeof id === 'string' && ITEM.test(id), 'Name an item by its id, like rule-3 or problem-12.');
+      if (kindOf(id) === 'problem') return votable(id);
+      const r = ruleOf(id);
+      check(r.status === 'waiting', id + ' is not waiting for a vote.');
+      return r;
+    };
+    // A proposer as an operator. Whoever opened the issue of a problem did it as a person.
+    const proposerOf = (id) => (kindOf(id) === 'rule' ? room.rules.find((r) => r.id === id) : { by: v.issues.find((q) => q.id === numberOf(id)).proposer, agent: null });
+    const sealedShut = (vt) => (vt && vt.stage === 'counted' ? vt.id + ' is counted' : vt && vt.stage === 'cancelled' ? vt.id + ' is cancelled' : null);
 
     if (w && w.claim && w.claim.until <= now) w.claim = null;
 
@@ -621,6 +770,7 @@
         // A public nomination is a GitHub issue. Its words stay on GitHub as untrusted text, never in the engine.
         check(Number.isInteger(args.issue) && args.issue > 0, 'A proposal is a GitHub issue number.');
         check(!i, 'This problem is already on the board.');
+        check(!room || room.issue !== args.issue, 'The council room is never a problem.');
         v.issues.push({
           id: args.issue,
           title: null,
@@ -693,6 +843,7 @@
       open();
       volunteer();
       acceptedIssue();
+      check(!pub || !rulesOf(v).sealed, 'This is a sealed round. The vote on problems is secret and happens in the council' + (room ? ', in issue ' + room.issue : '') + '. An offer with /offer is open here.');
       check(['build', 'review', 'research'].includes(args.role), pub ? 'Roles are research, build and check.' : 'Select your offered role.');
       // On the public board the reason is the comment itself, so the engine keeps none.
       const why = pub ? null : short(args.reason);
@@ -743,14 +894,28 @@
       open();
       check(maintainer(), pub ? 'Only a maintainer can close the round. Maintainers are listed in board/roles.json.' : 'Only the demo maintainer can close this round.');
       const n = counts(v);
+      const secret = pub && rulesOf(v).sealed;
+      // In a sealed round the council chose: what a problem got in the last counted vote of this round that held it.
+      const got = new Map();
+      if (secret) {
+        const votes = room ? room.votes.filter((x) => x.round === v.round && x.items.some((id) => kindOf(id) === 'problem')) : [];
+        check(!votes.includes(running), running && running.id + ' is still running. The round closes after it is counted.');
+        const done = votes.filter((x) => x.stage === 'counted' && !x.result.void);
+        check(done.length, 'This is a sealed round. It closes after the council has counted a vote on the problems of this round.');
+        for (const x of done) for (const y of x.result.items) if (kindOf(y.id) === 'problem') got.set(numberOf(y.id), { ...y, vote: x.id });
+      }
+      const chosen = (i) => (secret ? Boolean(got.get(i.id)) && got.get(i.id).outcome === 'wanted' : (n[i.id] || 0) > 0);
+      const better = (a, b) => (secret ? got.get(b.id).people.for - got.get(a.id).people.for || got.get(a.id).people.against - got.get(b.id).people.against : n[b.id] - n[a.id]);
       const ranks = v.issues
-        .filter((i) => i.status === 'open' && !i.shelved && covered(i) && (n[i.id] || 0) > 0)
-        .sort((a, b) => n[b.id] - n[a.id] || a.admitted - b.admitted || order(a.id, b.id));
+        .filter((i) => i.status === 'open' && !i.shelved && covered(i) && chosen(i))
+        .sort((a, b) => better(a, b) || a.admitted - b.admitted || order(a.id, b.id));
       check(
         ranks.length,
-        pub
-          ? 'No eligible problem: at least one ballot, a builder and a different checker are needed.'
-          : 'No eligible issue: at least one ballot, a builder and a different checker are needed.'
+        secret
+          ? 'No eligible problem: more people for than against in the council, a builder and a different checker are needed.'
+          : pub
+            ? 'No eligible problem: at least one ballot, a builder and a different checker are needed.'
+            : 'No eligible issue: at least one ballot, a builder and a different checker are needed.'
       );
       const win = ranks[0];
       if (pub) {
@@ -774,7 +939,8 @@
       };
       const detail = { stage: v.work.stage };
       if (pub) {
-        detail.ballots = n[win.id];
+        if (secret) Object.assign(detail, { vote: got.get(win.id).vote, people: got.get(win.id).people.for });
+        else detail.ballots = n[win.id];
         const r = v.rounds[v.rounds.length - 1];
         r.closed = at;
         r.job = win.id;
@@ -956,15 +1122,18 @@
         v.rounds.push({ id: next, rules: fresh, opened: at, closed: null, job: null });
       }
     } else if (pub && op === 'say') {
-      // Talk on a problem. The ledger records its type and, through the arbiter, its link; never its words.
-      check(i, NO_PROBLEM);
+      // Talk on a problem, or plain talk in the council room. The ledger records its type and, through the arbiter,
+      // its link; never its words.
+      const inRoom = Boolean(room) && args.issue === room.issue;
+      check(i || inRoom, NO_PROBLEM);
+      check(!inRoom || args.type === 'comment', 'In the council room, write plainly, with no command.');
       check(TALK.includes(args.type), 'Talk is a comment, a position, a question, an objection or evidence.');
       if (args.type === 'objection') {
         check(Number.isInteger(args.ref) && args.ref > 0, 'An objection is a comment with an id.');
         check(!i.objections.some((o) => o.open && o.by === me), 'You already have an open objection on this problem. Add to it in a comment, or wait for the answer.');
         i.objections.push({ id: args.ref, by: me, url: link(args.url), open: true, answer: null });
       }
-      log(i.id, { type: args.type });
+      log(args.issue, { type: args.type });
     } else if (pub && op === 'decline') {
       // A steward declines a proposal that has no card, with one reason word from docs/INTAKE.md. A recorded result.
       check(steward(), 'Only a steward can decline a proposal. Stewards are listed in board/roles.json.');
@@ -1061,11 +1230,191 @@
       v.rules = fresh;
       v.rounds.push({ id: 'R-01', rules: fresh, opened: at, closed: null, job: null });
       log(null, { rules: fresh });
+    } else if (v4 && op === 'council') {
+      // The arbiter saw the council room. Its number changes only when that issue is gone from GitHub: then the next
+      // one takes its place, and the rules and the votes go on there.
+      const old = v.council ? v.council.issue : null;
+      const replaces = args.replaces === undefined ? null : args.replaces;
+      check(replaces !== null || old === null, 'The council room is already open.');
+      check(replaces === old, 'A new council room takes the place of the one before it.');
+      check(Number.isInteger(args.issue) && args.issue > 0 && args.issue !== old, 'The council room is a GitHub issue number.');
+      check(!i, 'An issue that is a problem on the board is never the council room.');
+      v.council = v.council ? { ...v.council, issue: args.issue } : { issue: args.issue, rules: [], cases: {}, votes: [] };
+      log(args.issue, old === null ? {} : { replaces: old });
+    } else if (v4 && COUNCIL_OPS.includes(op)) {
+      check(room && args.issue === room.issue, 'This belongs in the council room.');
+      const text = () => typeof args.note === 'string' && args.note.trim() !== '';
+      const cases = (id) => (Object.hasOwn(room.cases, id) ? room.cases[id] : []);
+      if (op === 'propose') {
+        takesPart();
+        const wrong = ruleProblem(args.rule);
+        check(!wrong, wrong);
+        // As on a problem, the words of the reason stay in the comment. The engine only checks that they are there.
+        check(text(), 'Give a reason for the rule, on the lines after it.');
+        const mine = room.rules.filter((r) => r.status === 'waiting' && sameOperator(r, self, rulesOf(v).rehearsal));
+        check(mine.length < WAITING, 'You have two rules waiting already. Another one can come when one of them has been voted on or struck.');
+        const twin = room.rules.find((r) => ['waiting', 'voting'].includes(r.status) && sameWords(r.text, args.rule));
+        check(!twin, 'A rule with the same words is waiting for a vote already: ' + (twin && twin.id) + '.');
+        const id = 'rule-' + (room.rules.length + 1);
+        room.rules.push({ id, text: args.rule, status: 'waiting', ...self, vote: null, until: null, struck: false });
+        log(room.issue, { id, rule: args.rule });
+      } else if (op === 'argue') {
+        check(self.agent, 'A case against is written by an assistant. A person can talk here in plain words.');
+        takesPart();
+        check(!running || !running.items.includes(args.item), 'This item is in a running vote. A case against comes before the vote.');
+        itemOf(args.item);
+        const by = proposerOf(args.item);
+        check(!sameOperator(by, self, rulesOf(v).rehearsal), 'You proposed it, so somebody else writes the case against it.');
+        check(!by.agent || makerOf(by.agent.model) !== makerOf(self.agent.model), 'The case against comes from an assistant of another maker than the one that proposed it.');
+        const all = cases(args.item);
+        check(!all.some((x) => sameOperator(x, self, rulesOf(v).rehearsal)), 'You wrote a case against it already.');
+        check(all.length < CASES, 'There are three cases against it already. That is enough.');
+        check(text(), 'Write the case against it, on the lines after the command.');
+        // The words stay in the comment. Their digest is here, so anyone can see whether they were changed later.
+        check(typeof args.case_digest === 'string' && HEX64.test(args.case_digest), 'A case is recorded with the SHA-256 of its words.');
+        room.cases[args.item] = [...all, self];
+        log(room.issue, { item: args.item, case_digest: args.case_digest });
+      } else if (op === 'vote') {
+        check(steward(), 'Only a steward can open a vote. Stewards are listed in board/roles.json. An answer in a vote is never posted in the open: an assistant seals it with /seal. If this comment holds an answer, delete it.');
+        check(!running, running && running.id + ' is still running. One vote at a time.');
+        const items = args.items;
+        check(Array.isArray(items) && items.length >= 1 && items.length <= VOTE_ITEMS, 'A vote holds 1 to 6 items.');
+        items.forEach(itemOf);
+        check(new Set(items).size === items.length, 'A vote holds every item once.');
+        for (const id of items) check(cases(id).length > 0, id + ' has no case against it. An assistant writes one first, with /argue ' + id + '.');
+        const some = items.filter((id) => kindOf(id) === 'rule').length;
+        const planted = args.planted === undefined ? null : args.planted;
+        if (some) {
+          check(some >= 2, 'A vote on rules holds at least two rules, because one of them is planted.');
+          check(room.rules.some((r) => items.includes(r.id) && same(r.by, actor)), 'The planted rule has to be one you proposed, and none of these rules is yours. Such a vote could never be counted.');
+          check(planted !== null, 'A vote on rules names the fingerprint of its planted rule. Make it with node board/plant.cjs.');
+          check(typeof planted === 'string' && HEX64.test(planted), 'The planted rule is named by its fingerprint: 64 hex characters in lower case.');
+        } else check(planted === null, 'A vote on problems has no planted rule, because behind every problem there is a real person.');
+        const id = voteId(room.votes.length + 1);
+        // Who can vote is fixed now. A later /approve or /revoke does not change it.
+        const voters = v.board.approved.slice().sort();
+        room.votes.push({ id, round: v.round, rehearsal: rulesOf(v).rehearsal === true, stage: 'voting', by: actor, items: items.slice(), planted, item: null, voters, opened: at, ended: null, counted: null, seals: [], posted: [], ballots: [], result: null });
+        for (const r of room.rules) if (items.includes(r.id)) Object.assign(r, { status: 'voting', vote: id });
+        log(room.issue, { vote: id, items: items.slice(), planted, voters });
+      } else if (op === 'seal') {
+        const vt = running;
+        check(self.agent, 'A ballot is sealed by an assistant. Yours can do it with its tool cast_vote.');
+        check(vt, 'No vote is open now, so nothing was sealed.');
+        check(vt.stage === 'voting', vt && 'Voting in ' + vt.id + ' has ended. This ballot does not count.');
+        check(
+          listed(vt.voters, actor),
+          'The list of voters was fixed when ' + vt.id + ' opened, and ' + actor +
+            (listed(v.board.approved, actor) ? ' was approved after that. You can take part in the next vote.' : ' is not on it. Ask a steward for /approve @' + actor + ' to take part in the next vote.')
+        );
+        check(typeof args.commit === 'string' && HEX64.test(args.commit), 'A ballot is sealed with its fingerprint: /seal sha256:<64 hex characters>.');
+        const mine = vt.seals.find((x) => sameOperator(x, self, vt.rehearsal));
+        check(!mine || sameAgent(mine.agent, self.agent), 'One person has one vote, and another assistant of yours has sealed it already.');
+        // Every fingerprint of this vote is remembered, also one that was replaced. So nobody can post a copy.
+        const taken = vt.posted.find((x) => x.commit === args.commit);
+        check(!taken || sameOperator(taken, self, true), 'That fingerprint was already posted by somebody else in this vote. Seal your own answers.');
+        if (!taken) vt.posted.push({ ...self, commit: args.commit });
+        if (mine) mine.commit = args.commit;
+        else vt.seals.push({ ...self, commit: args.commit, revealed: false });
+        log(room.issue, { vote: vt.id, commit: args.commit });
+      } else if (op === 'endvote') {
+        check(maintainer(), 'Only a maintainer can end voting. Maintainers are listed in board/roles.json.');
+        check(running && running.stage === 'voting', 'No vote is open now.');
+        running.stage = 'revealing';
+        running.ended = at;
+        log(room.issue, { vote: running.id });
+      } else if (op === 'reveal') {
+        const last = room.votes.at(-1);
+        const vt = running;
+        check(vt, sealedShut(last) ? sealedShut(last) + ', so nothing can be revealed in it any more.' : 'There is no vote to reveal answers in.');
+        check(vt.stage === 'revealing', 'Voting in ' + vt.id + ' is still open, so no answer may be revealed yet. If this comment holds your answers, delete it now. Post it again after voting has ended.');
+        check(args.vote === vt.id, 'The vote now is ' + vt.id + '. This ballot names another one.');
+        check(typeof args.salt === 'string' && SALT.test(args.salt), 'The salt is 32 hex characters in lower case.');
+        check(typeof args.told === 'boolean', 'told is true or false.');
+        check(typeof args.start === 'string' && START.test(args.start), 'start names the text the assistant was given, like council-1.');
+        check(typeof args.reasons === 'string' && HEX64.test(args.reasons), 'The reasons are named by their digest.');
+        const c = args.choices;
+        check(Array.isArray(c) && c.length === vt.items.length, 'A ballot answers every item of ' + vt.id + ' once.');
+        c.forEach((x, k) => {
+          check(x && typeof x === 'object' && Object.keys(x).sort().join() === 'final,first,item,keep', 'An answer holds item, first, keep and final.');
+          check(x.item === vt.items[k], 'The answers come in the order of the items in ' + vt.id + ': ' + vt.items.join(', ') + '.');
+          for (const q of [x.first, x.keep, x.final]) check([...CHOICES, 'own'].includes(q), 'An answer is for, against, abstain or unread.');
+        });
+        const ballot = { vote: vt.id, salt: args.salt, told: args.told, start: args.start, choices: c.map(({ item, first, keep, final }) => ({ item, first, keep, final })), reasons: args.reasons };
+        const commit = voteCommit(ballot, actor);
+        const seal = vt.seals.find((x) => same(x.by, actor) && x.commit === commit);
+        check(seal, 'This does not match a fingerprint that ' + actor + ' sealed in ' + vt.id + '. One changed word is enough for that. Post the ballot exactly as it was sealed.');
+        check(!seal.revealed, 'This ballot is already revealed.');
+        for (const x of ballot.choices) {
+          const own = sameOperator(proposerOf(x.item), seal, vt.rehearsal);
+          const all = [x.first, x.keep, x.final];
+          check(own ? all.every((q) => q === 'own') : !all.includes('own'), own ? 'You proposed ' + x.item + ', so the answer to it is own, three times.' : 'You did not propose ' + x.item + ', so the answer to it is not own.');
+        }
+        seal.revealed = true;
+        vt.ballots.push({ by: seal.by, agent: seal.agent, commit, told: ballot.told, start: ballot.start, choices: ballot.choices, reasons: ballot.reasons });
+        log(room.issue, { vote: vt.id, commit, salt: ballot.salt, told: ballot.told, start: ballot.start, choices: copy(ballot.choices), reasons: ballot.reasons });
+      } else if (op === 'count') {
+        const vt = running;
+        check(vt, 'No vote is running.');
+        // Only its opener knows the planted rule. A maintainer can cancel, so the council is never stuck with a vote.
+        if (args.cancelled === true) check(same(vt.by, actor) || maintainer(), 'Only the steward who opened ' + vt.id + ' or a maintainer can cancel it.');
+        else check(same(vt.by, actor), 'Only the steward who opened ' + vt.id + ' can count it.');
+        const mine = room.rules.filter((r) => vt.items.includes(r.id));
+        const again = (r) => Object.assign(r, r.struck ? {} : { status: 'waiting', vote: null });
+        if (args.cancelled === true) {
+          vt.stage = 'cancelled';
+          mine.forEach(again);
+          log(room.issue, { vote: vt.id, cancelled: true });
+        } else {
+          check(vt.stage === 'revealing', 'Voting in ' + vt.id + ' is still open. The count comes after /endvote. If this comment names the planted rule, delete it now.');
+          const shut = vt.seals.filter((q) => !q.revealed).length;
+          check(
+            !shut || now - Date.parse(vt.ended) >= REVEAL_HOURS * 60 * 60 * 1000,
+            (shut === 1 ? '1 sealed ballot is' : shut + ' sealed ballots are') + ' not revealed yet. The count comes when all are, or 72 hours after voting ended.'
+          );
+          const item = args.item === undefined || args.item === null ? null : args.item;
+          const salt = item === null ? null : args.salt;
+          if (vt.planted) {
+            check(item !== null, 'The count names the planted rule and its number: /count <rule> <number>, as board/plant.cjs printed it.');
+            check(vt.items.includes(item) && kindOf(item) === 'rule', 'That is not a rule in this vote.');
+            check(typeof salt === 'string' && SALT.test(salt) && plantCommit({ items: vt.items, planted: item, salt }) === vt.planted, 'That does not match the fingerprint of the planted rule that was posted when ' + vt.id + ' opened.');
+            // Otherwise a steward could use up the good rule of somebody else as a test.
+            check(same(ruleOf(item).by, vt.by), 'The planted rule is one that the steward who opened the vote proposed, and somebody else proposed ' + item + '. So ' + vt.id + ' cannot be counted. It can only be cancelled, with /count cancel.');
+          } else check(item === null, 'Nothing was planted in ' + vt.id + '. Use /count alone.');
+          vt.result = tally(vt, item, mine.filter((r) => r.struck).map((r) => r.id));
+          vt.stage = 'counted';
+          vt.counted = at;
+          vt.item = item;
+          // A rule in force ends when the third later vote is counted. Every counted vote is one, also a void one.
+          for (const r of room.rules) if (r.status === 'in_force' && voteNumber(r.until) <= voteNumber(vt.id)) r.status = 'ended';
+          for (const r of mine) {
+            const { outcome } = vt.result.items.find((x) => x.id === r.id);
+            if (outcome === 'void' || outcome === 'too_few') again(r);
+            else r.status = outcome;
+            if (outcome === 'in_force') {
+              // The same words passed again: the new rule takes the place of the old one.
+              for (const old of room.rules) if (old !== r && old.status === 'in_force' && sameWords(old.text, r.text)) old.status = 'ended';
+              r.until = voteId(voteNumber(vt.id) + LASTS);
+            }
+          }
+          log(room.issue, { vote: vt.id, item, salt, result: copy(vt.result) });
+        }
+      } else {
+        // strike: any person who takes part, or a maintainer, with a public reason.
+        check(!self.agent, 'Only a person strikes a rule, in their own words. An assistant can tell its person what is wrong with it.');
+        if (!maintainer()) takesPart();
+        const r = ruleOf(args.item);
+        check(!r.struck, r.id + ' is struck already.');
+        check(['waiting', 'voting', 'in_force'].includes(r.status), r.id + ' is finished, so there is nothing to strike.');
+        check(text(), 'Give the reason, on the lines after the command.');
+        r.struck = true;
+        r.status = 'struck';
+        log(room.issue, { item: r.id });
+      }
     } else throw new Error('Unsupported operation.');
 
     v.rev++;
     return v;
   }
 
-  return { SCHEMA, ARBITER, RULES, RULES_KNOWN, INTAKE, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest };
+  return { SCHEMA, ARBITER, RULES, RULES_KNOWN, INTAKE, team, titles, articles, seed, publicBoard, operator, view, apply, ledger, covered, needed, lint, canonical, sha256, digest, COUNCIL_OPS, CHOICES, makerOf, ruleProblem, reasonsDigest, voteCommit, plantCommit };
 });

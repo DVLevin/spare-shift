@@ -1,10 +1,16 @@
 'use strict';
 // Reads GitHub issue and comment text for the arbiter. Everything here is untrusted input:
 // it is split, matched and parsed as JSON data, never run, never used as a path, never sent anywhere.
+const E = require('../workbench/engine.cjs');
 
 const ROLES = { research: 'research', build: 'build', check: 'review' };
 const SAY = ['position', 'question', 'objection', 'evidence'];
 const COMMANDS = ['admit', 'ballot', 'offer', 'withdraw', 'close', 'claim', 'release', 'handoff', 'check', 'decide', 'use', 'next', 'say', 'answer', 'registered', 'approve', 'revoke', 'decline', 'reopen'];
+// The commands of the council room, and the two that work both there and on a problem.
+const COUNCIL = E.COUNCIL_OPS;
+const BOTH = ['approve', 'revoke'];
+// Council commands whose words are on the lines after them. A refusal of one is recorded without its words.
+const BODY = ['propose', 'argue', 'vote', 'reveal', 'strike'];
 const AGENT_KEYS = ['by', 'client', 'model', 'v'];
 const AGENT_WORD = /^[A-Za-z0-9 ._-]{1,60}$/;
 const LINE_MAX = 300;
@@ -93,20 +99,96 @@ function parseLine(line) {
   const tried = /^[a-z]{1,20}$/.test(name) ? name : 'command';
   if (line.length > LINE_MAX) return { name: tried, tried, tokens: null, error: LINE_TOO_LONG };
   if (words.length > 5) return { name: tried, tried, tokens: null, error: TOO_MANY };
-  return { name: tried, tried, tokens: COMMANDS.includes(tried) ? words.slice(1) : [], error: null };
+  return { name: tried, tried, tokens: COMMANDS.includes(tried) || COUNCIL.includes(tried) ? words.slice(1) : [], error: null };
+}
+
+// True when a refusal leaves out words that stood after the name of the command. Somebody may write an answer there while
+// a vote is open, and a comment can be deleted while the ledger cannot. So nothing is kept of any command in the council
+// room, or of a council command anywhere. And while there is something to vote on in secret, nothing of a /ballot on a
+// problem either, unless it is a role and minutes. place: { room, secret }, as reconcile.cjs works it out.
+function leavesOut(name, tokens, place) {
+  const words = tokens === null || tokens.length > 0 || BODY.includes(name);
+  if (place.room || COUNCIL.includes(name)) return words;
+  const usual = tokens !== null && tokens.length === 2 && Object.hasOwn(ROLES, tokens[0].toLowerCase()) && /^[0-9]{1,3}$/.test(tokens[1]);
+  return Boolean(place.secret) && name === 'ballot' && words && !usual;
+}
+
+// How deep the lists and objects of a json text go. A card needs four and a ballot three. Text inside quotes is left out.
+const DEEP = 8;
+function tooDeep(json) {
+  let depth = 0;
+  for (const c of json.replace(/"(?:[^"\\]|\\.)*"/g, '')) {
+    if (c === '[' || c === '{') depth++;
+    else if (c === ']' || c === '}') depth--;
+    if (depth > DEEP) return true;
+  }
+  return false;
+}
+
+// The first fenced json block of a text, as data. `what` names it in the reasons, and `where` says where it goes.
+function jsonBlock(text, what, where) {
+  const m = /^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/m.exec(text);
+  if (!m) return { data: undefined, error: 'Put the ' + what + ' in a json code block after the ' + where + ' line.' };
+  if (m[1].length > CARD_MAX) return { data: undefined, error: 'The ' + what + ' block is longer than ' + CARD_MAX + ' characters.' };
+  // Whatever reads the data later may walk through it step by step, and thousands of steps down it would fall over.
+  if (tooDeep(m[1])) return { data: undefined, error: 'The ' + what + ' block is nested too deep.' };
+  try {
+    return { data: JSON.parse(m[1]), error: undefined };
+  } catch {
+    return { data: undefined, error: 'The ' + what + ' block is not valid JSON.' };
+  }
+}
+
+const holds = (x, keys) => Boolean(x) && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).sort().join() === keys.slice().sort().join();
+
+// The block of /vote: { items } or { items, planted }. The rules check what is in it.
+function voteBlock(text) {
+  const b = jsonBlock(text, 'vote', '/vote');
+  if (b.error) return { error: b.error };
+  if (!holds(b.data, ['items']) && !holds(b.data, ['items', 'planted'])) return { error: 'The vote block holds only items and planted.' };
+  return { items: b.data.items, planted: b.data.planted };
+}
+
+// The block of /reveal, as the rules want it: the answers as choices, and the reasons as one digest. The words of the
+// reasons stay in the comment. Returns { ballot, answers } or { error }.
+const REASON = 240;
+const BALLOT_KEYS = ['v', 'vote', 'salt', 'told', 'start', 'answers'];
+const ANSWER_KEYS = ['item', 'first', 'keep', 'final', 'why_first', 'why_final'];
+function ballotBlock(text) {
+  const b = jsonBlock(text, 'ballot', '/reveal');
+  if (b.error) return { error: b.error };
+  const d = b.data;
+  if (!holds(d, BALLOT_KEYS)) return { error: 'The ballot block holds only ' + BALLOT_KEYS.join(', ') + '.' };
+  if (d.v !== 1) return { error: 'This board reads ballots of version 1.' };
+  if (!Array.isArray(d.answers) || !d.answers.every((a) => holds(a, ANSWER_KEYS))) return { error: 'An answer holds only ' + ANSWER_KEYS.join(', ') + '.' };
+  for (const a of d.answers) {
+    // Checked before anything is hashed. The rules check which words they are.
+    if (![a.item, a.first, a.keep, a.final].every((x) => typeof x === 'string')) return { error: 'The item and the three answers of an entry are words.' };
+    for (const [said, why] of [[a.first, a.why_first], [a.final, a.why_final]]) {
+      if (typeof why !== 'string' || [...why].length > REASON) return { error: 'A reason is text of at most ' + REASON + ' characters.' };
+      if ((said === 'for' || said === 'against') && [...why.trim()].length < 4) return { error: 'An answer for or against has a reason of at least 4 characters.' };
+    }
+  }
+  return {
+    ballot: { vote: d.vote, salt: d.salt, told: d.told, start: d.start, choices: d.answers.map(({ item, first, keep, final }) => ({ item, first, keep, final })), reasons: E.reasonsDigest(d.answers) },
+    answers: d.answers,
+  };
+}
+
+// The SHA-256 of a case against, over its words without the white space around them.
+const caseDigest = (text) => E.sha256(String(text ?? '').trim());
+
+// The rule and the reason of /propose: the first line that is not blank after the command, and everything after it.
+function ruleLines(lines) {
+  let k = 0;
+  while (k < lines.length && lines[k].trim() === '') k++;
+  return { rule: k < lines.length ? lines[k].trim() : undefined, why: lines.slice(k + 1).join('\n').trim() };
 }
 
 // The card for /admit: the first fenced json block after the command line. Either a card, or { title, card }.
 function cardBlock(text) {
-  const m = /^```json[ \t]*\n([\s\S]*?)\n```[ \t]*$/m.exec(text);
-  if (!m) return { card: undefined, title: undefined, cardError: 'Put the card in a json code block after the /admit line.' };
-  if (m[1].length > CARD_MAX) return { card: undefined, title: undefined, cardError: 'The card block is longer than ' + CARD_MAX + ' characters.' };
-  let data;
-  try {
-    data = JSON.parse(m[1]);
-  } catch {
-    return { card: undefined, title: undefined, cardError: 'The card block is not valid JSON.' };
-  }
+  const { data, error } = jsonBlock(text, 'card', '/admit');
+  if (error) return { card: undefined, title: undefined, cardError: error };
   if (data && typeof data === 'object' && !Array.isArray(data) && Object.hasOwn(data, 'card')) {
     const extra = Object.keys(data).filter((k) => k !== 'card' && k !== 'title');
     if (extra.length) return { card: undefined, title: undefined, cardError: 'Around a card, the block holds only card and title.' };
@@ -140,12 +222,50 @@ function oneOf(x, options, what) {
   return v;
 }
 
-// From a parsed command line to one engine call. ctx: { issue, cid, url, agent, steward, repo }.
+const slashed = (list) => list.slice(0, -1).map((c) => '/' + c).join(', ') + ' and /' + list.at(-1);
+
+// From a parsed command line to one engine call. ctx: { issue, cid, url, agent, steward, home, note, room, council, stage, shut }.
+// room is true for a comment in the council room, council is the number of that room or null, stage is where its vote is,
+// and shut is true when the room is closed on GitHub.
 function toCall(req, ctx) {
   const t = req.tokens || [];
   const a = { issue: ctx.issue };
   if (ctx.agent) a.agent = ctx.agent;
+  if (ctx.room && req.name === 'say') refuse('In the council room, write plainly, with no command.');
+  if (ctx.room && !COUNCIL.includes(req.name) && !BOTH.includes(req.name)) refuse((COMMANDS.includes(req.name) ? '/' + req.name + ' is for a problem.' : 'Unknown command.') + ' In the council room these work: ' + slashed([...COUNCIL, ...BOTH]) + '.');
+  if (!ctx.room && COUNCIL.includes(req.name)) refuse('/' + req.name + ' belongs in the council room, ' + (ctx.council ? 'issue #' + ctx.council : 'which is not open yet') + '.');
   switch (req.name) {
+    case 'propose':
+      arity(t, 0, 0, '/propose, with the rule on the next line and the reason after it');
+      return { op: 'propose', args: { ...a, rule: req.rule, note: req.why } };
+    case 'argue':
+      arity(t, 1, 1, '/argue <item>, for example /argue rule-3, with the case against it on the next lines');
+      return { op: 'argue', args: { ...a, item: t[0].toLowerCase(), note: ctx.note, case_digest: caseDigest(ctx.note) } };
+    case 'vote':
+      // A steward hears what is wrong with the block. Anyone else hears which role is needed, and how to answer in a vote.
+      if (ctx.steward) arity(t, 0, 0, '/vote with the vote in a json code block');
+      if (ctx.steward && req.bodyError) refuse(req.bodyError);
+      return { op: 'vote', args: { ...a, items: req.items, planted: req.planted } };
+    case 'seal':
+      arity(t, 1, 1, '/seal sha256:<hex>, with the fingerprint of your answers and never the answers');
+      return { op: 'seal', args: { ...a, commit: sha(t[0]) } };
+    case 'endvote':
+      arity(t, 0, 0, '/endvote');
+      return { op: 'endvote', args: a };
+    case 'reveal':
+      arity(t, 0, 0, '/reveal with your ballot in a json code block');
+      // While voting is open the rules say first that it is too early, whatever is wrong with the block.
+      if (req.bodyError && ctx.stage !== 'voting') refuse(req.bodyError);
+      return { op: 'reveal', args: { ...a, ...req.ballot } };
+    case 'count': {
+      const form = '/count <rule> <number> as board/plant.cjs printed it, /count when nothing was planted, or /count cancel';
+      if (t.length === 1 && t[0].toLowerCase() === 'cancel') return { op: 'count', args: { ...a, cancelled: true } };
+      if (t.length !== 0 && t.length !== 2) usage(form);
+      return { op: 'count', args: t.length ? { ...a, item: t[0].toLowerCase(), salt: t[1].toLowerCase() } : a };
+    }
+    case 'strike':
+      arity(t, 1, 1, '/strike <rule>, for example /strike rule-3, with the reason on the next lines');
+      return { op: 'strike', args: { ...a, item: t[0].toLowerCase(), note: ctx.note } };
     case 'admit': {
       arity(t, 0, 0, '/admit with the card in a json code block');
       // A steward hears what is wrong with the card. Anyone else hears which role is needed.
@@ -188,10 +308,10 @@ function toCall(req, ctx) {
       arity(t, 1, 1, '/use confirmed, /use failed or /use unknown');
       return { op: 'record_use', args: { ...a, use: oneOf(t[0], ['confirmed', 'failed', 'unknown'], 'Use'), note: ctx.note } };
     case 'next': {
-      arity(t, 0, 2, '/next open, or /next open rehearsal');
+      arity(t, 0, 2, '/next open, /next sealed, or one of them with rehearsal');
       const words = t.map((x) => oneOf(x, ['open', 'sealed', 'rehearsal'], 'A round rule'));
-      if (new Set(words).size !== words.length || (words.includes('open') && words.includes('sealed'))) usage('/next open, or /next open rehearsal');
-      return { op: 'next_round', args: { rules: { sealed: words.includes('sealed'), rehearsal: words.includes('rehearsal') } } };
+      if (new Set(words).size !== words.length || (words.includes('open') && words.includes('sealed'))) usage('/next open, /next sealed, or one of them with rehearsal');
+      return { op: 'next_round', args: { rules: { sealed: words.includes('sealed'), rehearsal: words.includes('rehearsal') }, ...(ctx.shut ? { shut: true } : {}) } };
     }
     case 'say':
       arity(t, 1, 1, '/say position, /say question, /say objection or /say evidence');
@@ -276,6 +396,13 @@ const QUESTION_TEXT = { 1: '1. Who is stuck?', 2: '2. What are they trying to do
 
 module.exports = {
   COMMANDS,
+  COUNCIL,
+  BODY,
+  leavesOut,
+  voteBlock,
+  ballotBlock,
+  ruleLines,
+  caseDigest,
   LINE_REASONS,
   Refusal,
   cut,

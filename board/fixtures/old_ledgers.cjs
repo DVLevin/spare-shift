@@ -4,8 +4,10 @@
 //   git archive <commit> | tar -x -C <folder>
 //   node board/fixtures/old_ledgers.cjs <folder>
 // writes ledger-v<rules>.jsonl and board-v<rules>.json beside this file, where <rules> is the rules version
-// of that commit, and for version 2 also github-v2.json, the issues and comments behind the ledger. Version 1 came from a34757d, version 2 from c3483b6, both on
-// 26 December 2026, before rules version 3 was written. Run again on those commits, it writes the same bytes.
+// of that commit, and from version 2 on also github-v<rules>.json, the issues and comments behind the ledger.
+// Version 1 came from a34757d and version 2 from c3483b6, both on 26 December 2026, before rules version 3 was
+// written. Version 3 came from 4ebf6b8 on 29 December 2026, before version 4 was written. Run again on those
+// commits, it writes the same bytes.
 // Never write them with newer code: their whole point is that newer code did not make them.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -16,7 +18,9 @@ const E = require(path.join(from, 'workbench', 'engine.cjs'));
 const R = require(path.join(from, 'board', 'reconcile.cjs'));
 const P = require(path.join(from, 'board', 'fixtures', 'payloads.cjs'));
 const { GitHub } = require(path.join(from, 'board', 'fixtures', 'sim.cjs'));
-if (!['1', '2'].includes(E.RULES)) throw new Error('These fixtures come from rules version 1 or 2, not ' + E.RULES + '.');
+if (!['1', '2', '3'].includes(E.RULES)) throw new Error('These fixtures come from rules version 1, 2 or 3, not ' + E.RULES + '.');
+// Version 3 asks for approval in a rehearsal, for a digest on every patch, and for a maintainer to park a job.
+const V3 = E.RULES === '3';
 
 const T0 = Date.UTC(2026, 11, 8, 9, 0, 0);
 const S = 'DVLevin';
@@ -104,11 +108,24 @@ say(1, 'mallory-example', '/say position a b c d e');
 say(1, 'mallory-example', '/claim');
 say(1, S, '/close');
 say(1, 'ivy-example', claude('/handoff https://example.org/notes/0'));
+if (V3) say(1, S, '/approve @ivy-example');
 say(1, 'mallory-example', '/claim 5');
 say(1, 'ivy-example', claude('/claim'));
 say(1, 'ivy-example', claude('/release'));
 say(1, 'mallory-example', '/check pass');
 say(1, 'mallory-example', '/handoff https://example.org/junk');
+if (V3) {
+  say(1, 'ivy-example', claude('/handoff https://example.org/notes/1'));
+  // Commands of version 4, sent before it existed: version 3 refuses them as unknown, and keeps none of their words.
+  say(1, 'ivy-example', claude('/propose\nA patch names the scenario it answers.\nThen a checker knows where to start.'));
+  say(1, 'ivy-example', codex('/argue rule-1\nSome patches answer none.'));
+  say(1, S, '/vote\n```json\n{"items": ["rule-1"]}\n```');
+  say(1, 'ivy-example', claude('/seal sha256:' + sha('ballot')));
+  say(1, S, '/endvote');
+  say(1, 'ivy-example', '/reveal');
+  say(1, S, '/count rule-1 ' + sha('salt').slice(0, 32));
+  say(1, S, '/strike rule-1\nIt is not clear.');
+}
 m += 20;
 say(1, 'ivy-example', claude('/claim'));
 m += 20;
@@ -135,6 +152,7 @@ say(1, S, '/next open');
 say(1, S, '/decide accept');
 say(1, S, '/use confirmed');
 say(1, S, '/next sealed');
+if (V3) say(1, S, '/next sealed rehearsal');
 say(1, 'mallory-example', '/next open');
 say(1, S, '/next open');
 const DAY = 24 * 60;
@@ -159,6 +177,12 @@ say(5, 'ben-example', '/claim');
 gh.close(5, (m += 1), 'not_planned');
 m += 5;
 say(5, 'ben-example', '/handoff https://example.org/notes/5');
+if (V3) {
+  // The proposer closed it and the job went on. Then the maintainer closes it.
+  gh.reopen(5, (m += 5));
+  gh.close(5, (m += 5), 'not_planned', S);
+  m += 5;
+}
 say(1, S, '/use confirmed\nThe desk printed the new slip on Monday.');
 gh.reopen(5, (m += 1));
 m += 5;
@@ -176,10 +200,10 @@ say(2, 'ben-example', '/handoff https://example.org/notes/2');
 say(2, 'kim-example', '/claim');
 say(2, 'kim-example', '/release');
 say(2, 'ben-example', '/claim');
-say(2, 'ben-example', '/handoff https://example.org/patches/hours');
+say(2, 'ben-example', '/handoff https://example.org/patches/hours' + (V3 ? ' sha256:' + sha('hours') : ''));
 say(2, 'ben-example', '/claim');
 say(2, 'kim-example', '/claim');
-say(2, 'kim-example', '/check pass\nRead aloud, all hours in order.');
+say(2, 'kim-example', '/check pass' + (V3 ? ' sha256:' + sha('hours') : '') + '\nRead aloud, all hours in order.');
 say(2, S, '/decide accept');
 say(2, S, '/decide accept ' + OTHER + '/pull/12#issuecomment-9');
 say(2, S, '/use unknown');
@@ -242,7 +266,7 @@ fs.writeFileSync(file('board-v' + v + '.json'), JSON.stringify(out.board) + '\n'
 // The issues and comments behind the ledger, so a test can let new events follow it.
 const snap = gh.snapshot(end + 1);
 const { rules, roles, blocked } = config(LATER);
-if (v === '2') fs.writeFileSync(file('github-v' + v + '.json'), JSON.stringify({ as_of: gh.iso(end + 1), rules, roles, blocked, issues: snap.issues, comments: snap.comments }) + '\n');
+if (v !== '1') fs.writeFileSync(file('github-v' + v + '.json'), JSON.stringify({ as_of: gh.iso(end + 1), rules, roles, blocked, issues: snap.issues, comments: snap.comments }) + '\n');
 const count = {};
 for (const e of ledger) count[e.op] = (count[e.op] || 0) + 1;
 console.log('rules version ' + v + ': ' + ledger.length + ' events', JSON.stringify(count));

@@ -258,16 +258,16 @@ module.exports = (h) => {
     assert.equal(s.work.stage, 'build');
   });
 
-  test('3.1 new events follow a version 2 ledger: the old lines stay byte for byte, and the job it left open is finished under version 3', () => {
+  test('3.1 new events follow a version 2 ledger: the old lines stay byte for byte, and the job it left open is finished under the rules of today', () => {
     const text = fs.readFileSync(fixture('ledger-v2.jsonl'), 'utf8');
     const ledger = lines(fixture('ledger-v2.jsonl'));
     const old = JSON.parse(fs.readFileSync(fixture('board-v2.json'), 'utf8'));
     const git = JSON.parse(fs.readFileSync(fixture('github-v2.json'), 'utf8'));
     const cfg = (iso) => config({ rules: git.rules, roles: git.roles, blocked: git.blocked, as_of: iso, built: iso });
-    // The same GitHub, read again by version 3: the same ledger and the same board.
+    // The same GitHub, read again by today's rules: the same ledger and the same board, with the council of version 4.
     const same = R.reconcile(ledger, git.issues, git.comments, cfg(git.as_of));
     assert.equal(same.ledger.map((e) => JSON.stringify(e)).join('\n') + '\n', text);
-    assert.deepEqual(same.board, old);
+    assert.deepEqual(same.board, { ...old, council: null });
     // The job waits at build. Nobody holds it.
     const t = Date.parse(git.as_of);
     const at = (m) => new Date(t + m * MIN).toISOString().replace('.000Z', 'Z');
@@ -282,7 +282,7 @@ module.exports = (h) => {
     const out = R.reconcile(ledger, git.issues, git.comments.concat(more), cfg(at(10)));
     assert.deepEqual(out.ledger.slice(0, ledger.length), ledger);
     const added = out.ledger.slice(ledger.length);
-    assert.deepEqual(added.map((e) => [e.engine, e.op]), [['3', 'refused'], ['3', 'approve'], ['3', 'handoff'], ['3', 'refused'], ['3', 'handoff'], ['3', 'decide']]);
+    assert.deepEqual(added.map((e) => [e.engine, e.op]), [['4', 'refused'], ['4', 'approve'], ['4', 'handoff'], ['4', 'refused'], ['4', 'handoff'], ['4', 'decide']]);
     assert.match(added[0].detail.reason, /steward approves who works/);
     assert.match(added[3].detail.reason, /cannot check it/);
     replays(out);

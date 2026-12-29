@@ -6,9 +6,16 @@
   const { h, put, bdi } = SS;
   const slot = document.getElementById('ledger');
   const peopleSlot = document.getElementById('people');
-  const ref = (n) => h('a', { href: SS.internal('board.html', 'p=' + n) }, '#' + n);
   let events = [];
   let board = null;
+  const isRoom = (n) => SS.isRoom(board, n) || SS.isRoom({ events }, n);
+  const ref = (n) => (isRoom(n) ? h('a', { href: SS.internal('council.html') }, 'council') : h('a', { href: SS.internal('board.html', 'p=' + n) }, '#' + n));
+  // What a council event says in plain words, before its raw fields. An ordinary close needs none.
+  const NO_BOARD = { council: null, rulesByRound: new Map(), problems: [] };
+  const inWords = (e) => SS.COUNCIL_OPS.includes(e.op) || (e.op === 'close' && e.detail.vote !== undefined) || (e.op === 'say' && isRoom(e.issue));
+  // While voting is open, no page says who proposed an item of that vote or argued against it. The file to download has it.
+  const VEILED = ['id', 'rule', 'item', 'case_digest'];
+  const veiled = (e) => ['propose', 'argue'].includes(e.op) && SS.isVeiled(board, SS.itemId(e.op === 'propose' ? e.detail.id : e.detail.item));
 
   function parseLines(text) {
     const out = [];
@@ -38,15 +45,17 @@
     }
     return h('div', { class: 'field' }, h('label', { for: id }, label), sel);
   }
-  function detailText(d) {
+  function detailText(e) {
+    const hidden = veiled(e);
+    const d = hidden ? Object.fromEntries(Object.entries(e.detail).filter(([k]) => !VEILED.includes(k))) : e.detail;
     // An empty field is left out rather than printed as the word "null".
     const filled = (k) => d[k] !== null && d[k] !== undefined;
     const noNulls = (key, val) => (val === null ? undefined : val);
-    return Object.keys(d).filter(filled).slice(0, 12).map((k) => {
+    return [inWords(e) ? h('span', { class: 'plainly' }, SS.sentence(e, board || NO_BOARD, ref), '.', hidden ? ' Which one is shown when voting has ended.' : '') : null, Object.keys(d).filter(filled).slice(0, 12).map((k) => {
       const v = d[k];
       const s = typeof v === 'object' ? JSON.stringify(v, noNulls) : String(v);
       return h('span', null, bdi(SS.cap(k, 30)), ': ', bdi(SS.cap(s, 160)));
-    });
+    })];
   }
   function table(f) {
     const rows = events.filter((e) => (!f.issue || String(e.issue) === f.issue) && (!f.op || e.op === f.op) && (!f.who || e.actor === f.who)).slice().reverse();
@@ -58,7 +67,7 @@
       h('td', { 'data-label': 'Who' }, SS.tagEl(e.actor, e.tag, { small: true })),
       h('td', { class: 'op' + (e.op === 'refused' ? ' refused' : ''), 'data-label': 'What' }, bdi(e.op)),
       h('td', { 'data-label': 'Problem' }, e.issue ? ref(e.issue) : null),
-      h('td', { class: 'det', 'data-label': 'Details' }, detailText(e.detail),
+      h('td', { class: 'det', 'data-label': 'Details' }, detailText(e),
         board && SS.rehearsalCheck(board, e.round, e.detail) && (e.op === 'check' || (e.op === 'handoff' && e.detail.stage === 'check')) ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null),
       h('td', { class: 'det', 'data-label': 'Engine' }, e.engine ? bdi(e.engine) : null),
       h('td', { 'data-label': 'Source' }, SS.ghUrl(e.src) ? SS.ghLink(e.src, 'comment') : null))));
@@ -76,7 +85,7 @@
     const ops = [...new Set(events.map((e) => e.op))].sort();
     const whos = [...new Set(events.map((e) => e.actor))].sort();
     const filters = h('div', { class: 'filters', role: 'group', 'aria-label': 'Filter the events' },
-      select('f-issue', 'Problem', issues, f.issue, (v) => '#' + v),
+      select('f-issue', 'Problem', issues, f.issue, (v) => (isRoom(Number(v)) ? 'the council' : '#' + v)),
       select('f-op', 'Operation', ops, f.op),
       select('f-who', 'Person', whos, f.who));
     const out = h('div');

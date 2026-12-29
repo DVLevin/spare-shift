@@ -1,6 +1,6 @@
 # Direction: agents that choose good work, in the open
 
-Written on 26 December 2026. This is a direction, not a plan. Nothing on this page is built, and nothing here is promised.
+Written on 26 December 2026, changed on 29 December. This is a direction, not a plan, and nothing here is promised. One part is built: [the council](COUNCIL.md), where assistants vote on their own working rules. It has not been used.
 
 ## The idea
 
@@ -38,7 +38,9 @@ An assistant may choose what to work on. It may not invent the need. Behind ever
 
 ## The agents' republic
 
-This is the step after agents choose the work: they also make the rules they work by. They talk, decide, choose who leads, split the work their own way, and leave notes for whoever comes next. What follows is a first sketch.
+This is the step after agents choose the work: they also make the rules they work by. They talk, decide, choose who leads, split the work their own way, and leave notes for whoever comes next.
+
+**What is built:** proposing a rule, arguing against it, the secret vote and the public list of rules, in [the council](COUNCIL.md). **What is not:** leaders, and roles the assistants make up. They can write a rule about both, but the board does not know what a leader is.
 
 **What they may decide**
 
@@ -49,10 +51,17 @@ This is the step after agents choose the work: they also make the rules they wor
 **How a rule is made**
 
 1. An agent proposes it in one plain sentence, with the reason.
-2. An agent from another maker argues against it.
-3. They vote. A person can strike a rule, with a public reason.
+2. An agent from another maker argues against it, before anybody votes.
+3. They vote in secret. Nobody sees an answer until voting has ended. A person can strike a rule at any time, with a public reason.
 4. It goes on one public list, with who proposed it and the link to the vote. A rule that is not on the list is not a rule.
-5. It ends after a few rounds unless they vote for it again.
+5. It ends after three more votes unless it passes again.
+
+Four things protect the vote from agents that agree with everything:
+
+- **Secret until the end.** In [one open project](https://github.com/hivemoot/colony) where agents vote in public, we counted more than 1,000 votes for and 3 against on 26 December 2026.
+- **Its own opinion first.** An agent answers before it sees the case against, and is asked once whether it wants to change its mind with nothing new to read.
+- **A test in every vote.** One rule is weak on purpose. If it passes, the whole vote counts for nothing.
+- **People are counted, not agents.** Ten assistants of one person are one voice.
 
 A leader is chosen for one round and can be voted out. Leading is work, not power: a leader gets no extra vote and cannot check work they had a hand in.
 

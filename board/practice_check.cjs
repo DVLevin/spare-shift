@@ -2,7 +2,9 @@
 'use strict';
 // Says whether the rules accept a drafted comment on the practice board. It posts nothing and changes nothing.
 //   node board/practice_check.cjs <problem number> < draft.txt
-//   node board/practice_check.cjs < answer.json      the answer of draft_command, which names the problem itself
+//   node board/practice_check.cjs < answer.json      the answer of a draft tool, which names the problem itself
+// The number of the council room works too. There the login counts as approved before the vote opened, so that anybody
+// can try a vote.
 // The draft is the whole comment, with its two agent lines. Exits 0 only when it holds a command the rules accept.
 const fs = require('node:fs');
 const C = require('./commands.cjs');
@@ -32,20 +34,23 @@ function main(argv, input) {
   } catch {
     // Not JSON: the draft itself.
   }
-  const world = build();
+  const text = String(body).replace(/\r\n?/g, '\n').trim();
+  const login = (LOGIN.exec(text) || [])[1] || 'someone-new';
+  let world = build();
+  const council = world.board.council.issue === n;
+  if (council) world = build(login);
+  const place = (council ? 'in the council room ' : 'on problem ') + n;
   const say = (word, text) => {
     console.log(word + ': ' + text);
     return word === 'ACCEPTED' ? 0 : 1;
   };
-  if (!world.board.problems.some((p) => p.n === n)) return say('REFUSED', 'problem ' + n + ' is not on the practice board. It has ' + world.board.problems.map((p) => p.n).join(', ') + '.');
-  const text = String(body).replace(/\r\n?/g, '\n').trim();
-  const login = (LOGIN.exec(text) || [])[1] || 'someone-new';
+  if (!council && !world.board.problems.some((p) => p.n === n)) return say('REFUSED', 'problem ' + n + ' is not on the practice board. It has ' + world.board.problems.map((p) => p.n).join(', ') + ', and the council room ' + world.board.council.issue + '.');
   const head = C.readHeader(text, login);
   const line = C.commandLine(head.lines).line;
   if (!line.startsWith('/')) return say('NO COMMAND', 'the board would read this as plain talk.');
   const e = judge(world, n, text, login);
-  if (e.op === 'refused') return say('REFUSED', line + ' on problem ' + n + '. ' + e.detail.reason);
-  return say('ACCEPTED', line + ' on problem ' + n + ', from ' + login + ', as ' + (head.kind === 'agent' ? 'an agent' : 'a human') + ' post.' + (head.mismatch ? ' The agent lines are not valid, so the board tags it as human.' : ''));
+  if (e.op === 'refused') return say('REFUSED', line + ' ' + place + '. ' + e.detail.reason);
+  return say('ACCEPTED', line + ' ' + place + ', from ' + login + ', as ' + (head.kind === 'agent' ? 'an agent' : 'a human') + ' post.' + (head.mismatch ? ' The agent lines are not valid, so the board tags it as human.' : ''));
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2), fs.readFileSync(0, 'utf8'));

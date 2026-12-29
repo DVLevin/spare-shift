@@ -23,6 +23,20 @@
     { id: 'finished', stages: ['accepted', 'declined', 'parked'], awaiting: false, title: 'Finished', help: 'Declined at intake, declined, parked, or accepted with a use receipt. Each one is a recorded result.' },
     { id: 'other', stages: ['other'], title: 'Other', help: 'Problems in a stage this page does not know yet.', hideEmpty: true },
   ];
+  // In a sealed round the job is chosen in the council, by secret vote. There is no ballot, and offers stay public.
+  const sealedRound = (b) => Boolean(b.round && b.round.rules.sealed);
+  const laneHelp = (lane, b) => (lane.id === 'carded' && sealedRound(b) ? 'A steward wrote and froze the card. Offer a role with your assistant. The council chooses which one becomes the job.' : lane.help);
+  // What the council said about a problem, or that it is voting on it now. Never how anybody answered.
+  function councilLine(p, b) {
+    if (!b.council || !p.n) return null;
+    const id = 'problem-' + p.n;
+    const now = SS.runningVote(b.council);
+    if (now && now.items.includes(id)) return h('p', { class: 'meta' }, h('span', null, now.stage === 'voting' ? 'In the council: a secret vote on it is open, ' : 'In the council: its vote has ended and is not counted yet, ', SS.councilLink(now.id || 'see the vote', now.id), '.'), now.rehearsal ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null);
+    const v = b.council.votes.findLast((x) => x.result && !x.result.void && x.items.includes(id));
+    const got = v && v.result.items.find((x) => x.id === id);
+    if (!got || !got.people || got.people.for === null || got.people.against === null) return null;
+    return h('p', { class: 'meta' }, h('span', null, 'In the council: ' + SS.people(got.people.for) + ' for it and ' + got.people.against + ' against, in ', SS.councilLink(v.id || 'a past vote', v.id), '.'), v.rehearsal ? h('span', { class: 'rehearsal-note' }, SS.REHEARSAL) : null);
+  }
   const NEED_Q = [
     ['who', 'Who is stuck?'],
     ['trying', 'What are they trying to do?'],
@@ -101,6 +115,7 @@
       h('h3', { id }, p.n ? h('a', { href: '#p=' + p.n, dataset: { key: 'p-' + p.n } }, bdi(p.title)) : bdi(p.title)),
       needLine,
       reasonLine(p),
+      councilLine(p, b),
       SS.trackEl(p, b, false),
       p.work && SS.claimLive(p.work.claim) ? SS.leaseEl(p.work.claim) : null,
       p.stage === 'proposed' ? h('p', { class: 'meta' }, 'No card yet, so no roles to take. A steward writes the card first.')
@@ -116,11 +131,12 @@
     const job = r && r.job ? b.problems.find((p) => p.n === r.job) : null;
     const rules = h('ul', { class: 'rules', 'aria-label': 'Rules of this round' });
     if (r) {
-      put(rules, h('li', null, r.rules.sealed ? 'Sealed ballots: names and reasons show when voting closes' : 'Open ballots: names, roles and reasons are visible'));
+      put(rules, r.rules.sealed ? h('li', { class: 'secret' }, 'Sealed round: the job is chosen in ', SS.councilLink('the council'), ', by secret vote. Offers stay public.') : h('li', null, 'Open ballots: names, roles and reasons are visible'));
       if (r.rules.pilot) put(rules, h('li', { class: 'pilot' }, 'Pilot round: public and marked, not used for confirmatory claims'));
       if (r.rules.rehearsal) put(rules, h('li', { class: 'rehearsal' }, SS.REHEARSAL.charAt(0).toUpperCase() + SS.REHEARSAL.slice(1) + '. Its checks are not independent.'));
     }
-    const head = !r ? 'No round has started yet' : r.phase === 'open' ? 'Voting is open' : r.phase === 'closed' ? 'Voting is closed' : 'The round’s state is unknown';
+    const what = sealedRound(b) ? 'The round' : 'Voting';
+    const head = !r ? 'No round has started yet' : r.phase === 'open' ? what + ' is open' : r.phase === 'closed' ? what + ' is closed' : 'The round’s state is unknown';
     return h('section', { class: 'roundbar', 'aria-labelledby': 'round-h' },
       h('div', null,
         h('p', { class: 'stamp' }, r ? ['Round ', bdi(r.id), r.opened ? ', opened ' + SS.rel(r.opened) : ''] : 'The board'),
@@ -173,7 +189,7 @@
         put(lanes, h('section', { class: 'lane', id: 'lane-' + lane.id, 'aria-labelledby': hid },
           h('div', { class: 'lane-head' },
             h('h2', { id: hid }, h('span', { class: 'count' }, String(items.length)), lane.title),
-            h('p', null, lane.help)),
+            h('p', null, laneHelp(lane, b))),
           h('div', { class: 'lane-cards' }, items.length ? items.map((p, i) => pcard(p, b, i)) : h('p', { class: 'empty' }, 'Nothing here right now.'))));
       });
     }
@@ -231,7 +247,7 @@
         ? h('p', { class: 'row', dir: 'ltr' }, h('span', null, 'Missing:'), p.missing.map((r) => h('span', { class: 'missing' }, r)))
         : null,
       p.missing.length && ['carded', 'in_work'].includes(p.stage)
-        ? h('p', { class: 'hint' }, 'A ballot or an offer could fill it. ', h('a', { href: SS.internal('join.html') }, 'Volunteer a shift with your own assistant'), '.')
+        ? h('p', { class: 'hint' }, sealedRound(state.data) ? 'An offer could fill it. ' : 'A ballot or an offer could fill it. ', h('a', { href: SS.internal('join.html') }, 'Volunteer a shift with your own assistant'), '.')
         : null);
   }
   function receiptsPanel(p, b) {
@@ -293,7 +309,7 @@
     if (post.truncated) foot.push(h('span', null, 'Cut at 4,000 characters. ', SS.ghLink(post.url, 'Read the whole post on GitHub')));
     if (post.type === 'answer' && post.answers) foot.push(scrollTo(post.answers, 'See the objection it answers'));
     if (post.type === 'objection' && post.id && answeredBy.has(post.id)) foot.push(scrollTo(answeredBy.get(post.id), 'See the answer'));
-    if (post.type === 'objection' && cls.endsWith(' open')) foot.push(h('span', null, 'Voting cannot close on this card until the steward answers it.'));
+    if (post.type === 'objection' && cls.endsWith(' open')) foot.push(h('span', null, (sealedRound(b) ? 'The round' : 'Voting') + ' cannot close on this card until the steward answers it.'));
     return h('li', null, h('article', { class: cls, id: post.id ? 'post-' + post.id : null, tabindex: '-1', 'aria-label': (label || 'Comment') + ' by ' + SS.describe(post.who, post.tag) },
       h('div', { class: 'post-head' },
         SS.tagEl(post.who, post.tag),
@@ -354,6 +370,7 @@
     return [
       back,
       head,
+      councilLine(p, b),
       SS.trackEl(p, b, true),
       claim ? SS.leaseEl(claim) : null,
       dataTime(b),

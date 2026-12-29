@@ -181,7 +181,7 @@ test('1.2 with no /registered every round is a pilot round; after it, new rounds
   assert.deepEqual(done.rules, { sealed: false, rehearsal: false, pilot: false });
 });
 
-test('1.2 /next sealed is refused: a sealed round on GitHub needs commit and reveal, which is not built yet', () => {
+test('1.2 /next sealed is refused while there is no council room: a sealed round on GitHub needs commit and reveal', () => {
   let { s, t } = acceptedJob(publicRound(), T0 + 10 * MIN);
   assert.throws(() => E.apply(s, STEWARD, 'next_round', { rules: { sealed: true, rehearsal: false } }, t + MIN), /commit and reveal/);
   let first = E.apply(E.publicBoard(), 'arbiter', 'roles', { stewards: [STEWARD], maintainers: [STEWARD] }, T0);
@@ -1241,7 +1241,7 @@ testAsync('1.8 the runner reads every page, writes the ledger and board.json onl
 // ---------------------------------------------------------------------------
 // 2.1 Join in one command
 // ---------------------------------------------------------------------------
-const TAG = 'v0.3.0';
+const TAG = 'v0.4.0';
 const pyproject = () => fs.readFileSync(path.join(ROOT, 'pyproject.toml'), 'utf8');
 const loadConnect = () => {
   const window = {};
@@ -1425,6 +1425,11 @@ test('2.4 the first card of round zero in docs/ROUND-ZERO.md is admitted as writ
 // Phase 3, in its own file
 // ---------------------------------------------------------------------------
 require('./test_wake.cjs')({ test, testAsync, T0, MIN, STEWARD, A1, card, config, rehearsal, NEED, proposal, say, run, ops, E, R, P, C, GitHub, replay, replays, writeJsonl, git, sh, ROOT, WORKFLOW });
+
+// ---------------------------------------------------------------------------
+// Phase 4, in its own file
+// ---------------------------------------------------------------------------
+require('./test_council.cjs')({ test, testAsync, T0, MIN, STEWARD, A1, card, config, rehearsal, NEED, proposal, say, run, ops, E, R, P, C, GitHub, replay, replays, writeJsonl, git, sh, ROOT, WORKFLOW });
 
 (async () => {
 await Promise.all(pending);

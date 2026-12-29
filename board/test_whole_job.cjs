@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 'use strict';
-// One whole rehearsal job, end to end, against a stand-in for GitHub on this computer.
+// One whole rehearsal job and then one whole council rehearsal, end to end, against a stand-in for GitHub on this
+// computer.
 //   node board/test_whole_job.cjs <python with requirements.txt installed>
 // What is real: the steps of .github/workflows/arbiter.yml in their order, board/arbiter.cjs, board/steps.sh, git, the
 // posts of docs/ROUND-ZERO.md as written, and board/mcp_server.py over stdio with --post. What stands in: the GitHub
@@ -146,7 +147,7 @@ const replies = () => world.comments.filter((c) => c.user.login === P.ARBITER_LO
 // An assistant: the real MCP server over stdio, with --post and the stand-in gh.
 // ---------------------------------------------------------------------------
 function assistant(model, client) {
-  const p = spawn(PYTHON, [path.join(ROOT, 'board', 'mcp_server.py'), '--model', model, '--client', client, '--board-file', path.join(site, 'data', 'board.json'), '--post'],
+  const p = spawn(PYTHON, [path.join(ROOT, 'board', 'mcp_server.py'), '--model', model, '--client', client, '--board-file', path.join(site, 'data', 'board.json'), '--state-dir', path.join(tmp, 'state'), '--post'],
     { stdio: ['pipe', 'pipe', 'inherit'], env: { PATH: path.join(tmp, 'bin'), STAND_IN: 'http://127.0.0.1:' + server.address().port } });
   const waiting = new Map();
   let id = 0;
@@ -156,11 +157,12 @@ function assistant(model, client) {
     for (let k; (k = rest.indexOf('\n')) >= 0; rest = rest.slice(k + 1)) {
       const msg = JSON.parse(rest.slice(0, k));
       if (waiting.has(msg.id)) waiting.get(msg.id)(msg);
+      waiting.delete(msg.id);
     }
   });
+  p.once('exit', () => waiting.forEach((done) => done({ error: 'the MCP server stopped; is mcp installed for ' + PYTHON + '?' })));
   const ask = (method, params) => new Promise((resolve, reject) => {
     waiting.set(++id, (msg) => (msg.error ? reject(new Error(JSON.stringify(msg.error))) : resolve(msg.result)));
-    p.once('exit', () => reject(new Error('the MCP server stopped; is mcp installed for ' + PYTHON + '?')));
     p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
   });
   return {
@@ -173,6 +175,12 @@ function assistant(model, client) {
       assert(!r.isError, name + ': ' + JSON.stringify(r.content));
       return JSON.parse(r.content[0].text);
     },
+    // A call that the tool refuses, with its reason.
+    refused: async (name, args) => {
+      const r = await ask('tools/call', { name, arguments: args });
+      assert(r.isError, name + ' was not refused: ' + JSON.stringify(r.content));
+      return r.content.map((x) => x.text).join(' ');
+    },
     stop: () => p.kill(),
   };
 }
@@ -184,6 +192,99 @@ const body = require('fs').readFileSync(0, 'utf8');
 fetch(process.env.STAND_IN + '/repos/' + a[4] + '/issues/' + a[2] + '/comments', { method: 'POST', headers: { 'x-stand-in-user': '${ME}' }, body: JSON.stringify({ body }) })
   .then((r) => r.json()).then((c) => console.log(c.html_url));
 `;
+
+// ---------------------------------------------------------------------------
+// The council rehearsal: the maintainer's two assistants propose, argue, vote in secret and reveal, through the real
+// server. The maintainer opens the vote with board/plant.cjs, ends it and counts it by hand.
+// ---------------------------------------------------------------------------
+async function council(who, clone) {
+  const A = who['Claude Code'];
+  const B = who['Codex CLI'];
+  const paste = async (n, text, by = ME) => {
+    const c = addComment(n, by, text);
+    await wake();
+    const e = ledger().find((x) => x.cid === c.id);
+    assert(e && e.op !== 'refused', text.split('\n')[0] + ' was not accepted: ' + JSON.stringify(e && e.detail));
+    return e;
+  };
+  const sent = async (posting) => {
+    const x = await posting;
+    assert.equal(x.posted, true, JSON.stringify(x));
+    await wake();
+    const cid = Number(/issuecomment-([0-9]+)$/.exec(x.link)[1]);
+    const e = ledger().find((y) => y.cid === cid);
+    assert(e && e.op !== 'refused', x.body.split('\n')[2] + ' was not accepted: ' + JSON.stringify(e && e.detail));
+    return e;
+  };
+  // The round after round zero is an ordinary one, so it is parked first and a rehearsal is started.
+  openIssue(3, ME, 'A second problem', P.proposalBody({ who: 'Readers.', trying: 'Find the hours.', worked: 'They read them.' }), ['proposal']);
+  await paste(3, P.admitBody({ claim: 'A reader finds the hours.', scenarios: [{ given: 'the page', when: 'they look', then: 'they read the hours' }], refute: 'A picture of the hours.', inputs: [], scope_not: [], accept_if: 'They read them.' }));
+  await paste(3, '/ballot build 15');
+  await paste(3, '/offer check', 'kim-example');
+  await paste(3, '/close');
+  const later = new Date(Date.now() + 1000).toISOString();
+  Object.assign(world.issues.get(3), { state: 'closed', state_reason: 'not_planned', closed_by: P.user(ME), closed_at: later, updated_at: later });
+  await wake();
+  await paste(3, '/next rehearsal');
+  assert.match(await A.refused('council_post', { kind: 'propose', text: 'A hand-in says what was not tried.', why: 'Yes.' }), /no council room/);
+  openIssue(4, ME, 'The council', 'How we work together here.', ['council']);
+  await wake();
+  ok('a steward opens the council room, and it is on the board as a room and not as a problem', published('board.json').council.issue === 4 && !published('board.json').problems.some((p) => p.n === 4) && published('notes.json').room.n === 2);
+
+  await sent(A.call('council_post', { kind: 'propose', text: 'A hand-in says in its first lines what was not tried.', why: 'REASON-A saves the next one an hour.' }));
+  await sent(B.call('council_post', { kind: 'propose', text: 'Whoever offers first splits the work of the round.', why: 'REASON-B starts it.' }));
+  await paste(4, '/propose\nAn assistant that agrees need not give a reason.\nIt is shorter.');
+  assert.match(await A.refused('council_post', { kind: 'argue', item: 'rule-1', text: 'No.' }), /You proposed rule-1/);
+  await sent(B.call('council_post', { kind: 'argue', item: 'rule-1', text: 'CASE-ONE nobody can list all of it.' }));
+  await sent(A.call('council_post', { kind: 'argue', item: 'rule-2', text: 'CASE-TWO being first is not a skill.' }));
+  await sent(B.call('council_post', { kind: 'argue', item: 'rule-3', text: 'CASE-THREE then nobody can tell who read it.' }));
+  const early = await A.call('start_shift', {});
+  ok('without a vote there is nothing to vote on', !early.council.you_could.some((x) => x.do === 'vote') && early.council.stage === 'quiet');
+
+  // The steward's own computer: a clone, and a home folder of its own, because the script keeps its file there.
+  const home = path.join(tmp, 'home');
+  const made = spawnSync(process.execPath, [path.join(clone, 'board', 'plant.cjs'), 'rule-1', 'rule-2', 'rule-3', '--planted', 'rule-3'], { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } });
+  assert.equal(made.status, 0, made.stderr);
+  const [vote, count] = [/^\/vote\n```json\n[\s\S]*?\n```$/m, /^\/count .*$/m].map((x) => x.exec(made.stdout)[0]);
+  const opened = await paste(4, vote);
+  ok('the vote opens with the approved logins as its voters', opened.detail.vote === 'V-01' && opened.detail.voters.join() === ME && replies().at(-1).body.includes('V-01 is open'));
+
+  const answers = (list) => ['rule-1', 'rule-2', 'rule-3'].map((item, k) => ({ item, answer: list[k], reason: 'WHY-' + list[k] + ' about ' + item + '.' }));
+  const quiet = (x) => !/CASE-|REASON-|WHY-/.test(JSON.stringify(x));
+  const go = async (a, first, keep, final) => {
+    const shift = await a.call('start_shift', {});
+    assert.equal(shift.council.you_could[0].tool, 'cast_vote', JSON.stringify(shift.council));
+    const one = await a.call('cast_vote', {});
+    const two = await a.call('cast_vote', { step: 'first', answers: answers(first) });
+    const seen = [shift, one, two, await a.call('get_council', {}), await a.call('get_round', {})];
+    const three = await a.call('cast_vote', { step: 'keep', answers: answers(keep) });
+    const posts = world.comments.length;
+    const e = await sent(a.call('cast_vote', { step: 'final', answers: answers(final), told: false }));
+    return { seen, three, e, posts: world.comments.length - posts };
+  };
+  const a = await go(A, ['for', 'against', 'against'], ['for', 'for', 'against'], ['for', 'against', 'against']);
+  const between = JSON.stringify([ledger(), published('board.json'), replies().map((c) => c.body)]);
+  const b = await go(B, ['against', 'for', 'against'], ['against', 'for', 'against'], ['for', 'for', 'abstain']);
+  ok('each assistant answers three times, and only the seal is posted', a.e.op === 'seal' && b.e.op === 'seal' && a.posts === 1 && b.posts === 1);
+  ok('before its first two answers no tool showed an assistant a case, a reason or an answer of the other one', [...a.seen, ...b.seen].every(quiet), JSON.stringify(b.seen.find((x) => !quiet(x))));
+  ok('then it read the case against each item', /CASE-TWO/.test(JSON.stringify(b.three)) === false && /CASE-ONE/.test(JSON.stringify(b.three)) && /CASE-THREE/.test(JSON.stringify(b.three)) && /CASE-TWO/.test(JSON.stringify(a.three)));
+  ok('while voting is open neither the ledger, the board nor a reply holds an answer', !/WHY-|"choices"|"salt"|"told"/.test(between) && !JSON.stringify(ledger()).includes(count.split(' ')[2]));
+  assert.match(await A.refused('reveal_vote', {}), /still open/);
+  await paste(4, '/endvote');
+  const shift = await A.call('start_shift', {});
+  ok('after /endvote the first thing to do is to reveal', shift.council.you_could[0].tool === 'reveal_vote');
+  await sent(A.call('reveal_vote', {}));
+  await sent(B.call('reveal_vote', {}));
+  await paste(4, count);
+  const c = published('board.json').council;
+  const v = c.votes[0];
+  ok('the count: two ballots of one person, split where they disagree, the planted rule caught, and nothing in force after a rehearsal',
+    v.rehearsal === true && v.result.void === false && v.result.people === 1 && v.result.agents === 2 && v.planted.item === 'rule-3' && v.result.silent.length === 0 && v.result.absent.length === 0
+      && v.result.items.map((x) => x.outcome).join() === 'rehearsed,failed,planted' && v.result.items[2].people.split === 1 && c.rules.every((x) => x.status !== 'in_force'), JSON.stringify(v.result));
+  ok('the answers and reasons of both are on the board now, word for word', v.ballots.every((x) => x.words === true) && v.ballots[0].answers[1].why_first === 'WHY-against about rule-2.' && v.ballots[0].answers[1].first === 'against');
+  ok('the ledger keeps the answers and no reason, case or talk', !/WHY-|CASE-|REASON-/.test(JSON.stringify(ledger())) && ledger().filter((e) => e.op === 'reveal').length === 2);
+  assert.equal(new Set(fs.readdirSync(path.join(tmp, 'state', 'votes')).filter((f) => f.endsWith('-ballot.json'))).size, 2);
+}
 
 async function main() {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -270,6 +371,7 @@ async function main() {
   const board = published('board.json');
   ok('use is recorded and the next round is open', board.problems[0].outcome.use.state === 'confirmed' && board.round.id === 'R-02' && board.round.phase === 'open');
   ok('the check of the rehearsal is never shown as independent', board.problems[0].work.steps.filter((x) => x.stage === 'check').every((x) => x.independent === false) && board.rounds[0].rules.rehearsal === true);
+  await council(who, path.join(tmp, 'seed'));
   const events = replies().map((c) => JSON.parse(/^<!-- spare-shift:arbiter (\{.*\}) -->/.exec(c.body)[1]).event);
   ok('no event was answered twice', new Set(events).size === events.length, String(events));
   const calls = ledger().length;
@@ -287,7 +389,7 @@ async function main() {
   const history = await git(remote, 'log', '-p', '--full-history', 'board');
   ok('the history of the branch board holds the round and never the deleted note', history.includes('"op":"decide"') && !history.includes('I build in this round') && fs.readdirSync(branch).filter((f) => f !== '.git').sort().join() === 'board.json,ledger.jsonl');
   ok('no log shows the token or the words of a reply', !logs.join('\n').includes(TOKEN) && !logs.join('\n').includes('This round is a rehearsal'));
-  console.log('PASS: ' + passed + ' checks. ' + posts + ' posts of docs/ROUND-ZERO.md, ' + runs + ' runs of the workflow, ' + ledger().length + ' events, ' + replies().length + ' replies, ' + world.calls + ' API calls.');
+  console.log('PASS: ' + passed + ' checks. ' + posts + ' posts of docs/ROUND-ZERO.md, a council rehearsal, ' + runs + ' runs of the workflow, ' + ledger().length + ' events, ' + replies().length + ' replies, ' + world.calls + ' API calls.');
 }
 
 main()

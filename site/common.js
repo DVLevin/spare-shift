@@ -25,6 +25,13 @@
   // sentences, never words from the board file. A word not in this table shows no reason.
   const DECLINE_REASON = {"private": "It needs private or personal information about a person.", "access": "It needs a login, a key or paid access to do the work.", "advice": "It asks for medical, legal or financial advice for a particular person.", "no-witness": "Nobody could try the result and say whether it worked.", "no-consent": "It changes someone else's project and that project has not agreed.", "private-gain": "The main result is one company's private gain.", "harm": "It is illegal, harmful or meant to deceive.", "not-a-card": "Nobody can say what \"it worked\" would look like.", "duplicate": "The board already has it."};
   const reasonOf = (word) => (typeof word === 'string' && Object.hasOwn(DECLINE_REASON, word) ? DECLINE_REASON[word] : null);
+  // The council (docs/COUNCIL.md). A word from the board file that is not in these lists is never shown as one of them.
+  const RULE_STATUS = ['waiting', 'voting', 'in_force', 'failed', 'rehearsed', 'planted', 'struck', 'ended'];
+  const VOTE_STAGES = ['voting', 'revealing', 'counted', 'cancelled'];
+  const OUTCOMES = ['in_force', 'failed', 'rehearsed', 'planted', 'struck', 'too_few', 'void', 'wanted', 'not_wanted'];
+  const ANSWERS = ['for', 'against', 'abstain', 'unread', 'own'];
+  // The company behind a declared model. Only these names are repeated; the declared name itself is shown as a model.
+  const MAKERS = { anthropic: 'Anthropic', openai: 'OpenAI', google: 'Google', moonshot: 'Moonshot AI', zai: 'Z.ai', deepseek: 'DeepSeek', alibaba: 'Alibaba', mistral: 'Mistral AI', meta: 'Meta', xai: 'xAI', minimax: 'MiniMax' };
   // A proposal declined at intake: declined, with no card.
   const declinedAtIntake = (p) => p.stage === 'declined' && !p.card;
 
@@ -207,6 +214,72 @@
       issue: pos(o.issue), detail: obj(o.detail), src: str(o.src), engine: cap(str(o.engine), 60) || null,
     };
   }
+  // ---------- The council of the board file, or null when there is no room
+  const itemId = (x) => (typeof x === 'string' && /^(?:rule|problem)-[1-9][0-9]{0,8}$/.test(x) ? x : null);
+  const voteId = (x) => (typeof x === 'string' && /^V-[0-9]{2,9}$/.test(x) ? x : null);
+  const makerName = (x) => (typeof x === 'string' && Object.hasOwn(MAKERS, x) ? MAKERS[x] : null);
+  const words = (x, n) => text(x, n).trim() || null;
+  const logins = (x) => [...new Set(arr(x).slice(0, 500).filter((y) => str(y).trim()).map(login))];
+  const normHead = (o) => ({ who: login(o.who), tag: normTag(o.tag), maker: makerName(o.maker), at: iso(o.at), url: str(o.url) });
+  const normCase = (x) => ({ ...normHead(obj(x)), text: words(obj(x).text, 4000), truncated: bool(obj(x).truncated), edited: bool(obj(x).edited), changed: obj(x).words === false });
+  const normCases = (x) => arr(x).slice(0, 10).filter(isObj).map(normCase);
+  // A number the file does not give is null and is shown as missing. It is never shown as 0.
+  const figure = (x) => (Number.isSafeInteger(x) && x >= 0 ? x : null);
+  const normTally = (x) => (isObj(x) ? Object.fromEntries([...ANSWERS, 'split'].map((k) => [k, figure(x[k])])) : null);
+  function normVote(x) {
+    const o = obj(x);
+    const stage = oneOf(o.stage, VOTE_STAGES);
+    const r = isObj(o.result) && stage === 'counted' ? o.result : null;
+    const planted = isObj(o.planted) ? o.planted : null;
+    return {
+      id: voteId(o.id), round: cap(str(o.round), 40) || null, rehearsal: bool(o.rehearsal), stage,
+      opened: iso(o.opened), ended: iso(o.ended), counted: iso(o.counted), by: login(o.by), voters: logins(o.voters),
+      items: [...new Set(arr(o.items).slice(0, 20).map((i) => itemId(obj(i).id)).filter(Boolean))],
+      // Which rule was planted and how anybody answered are read only once the vote is counted, whatever the file says.
+      planted: planted && { commit: typeof planted.commit === 'string' && /^[0-9a-f]{64}$/.test(planted.commit) ? planted.commit : null, item: stage === 'counted' ? itemId(planted.item) : null },
+      sealed: arr(o.sealed).slice(0, 200).filter(isObj).map((y) => ({ ...normHead(y), revealed: bool(y.revealed) })),
+      ballots: (stage === 'counted' ? arr(o.ballots) : []).slice(0, 200).filter(isObj).map((y) => ({
+        ...normHead(y), told: typeof y.told === 'boolean' ? y.told : null, words: y.words !== false,
+        answers: arr(y.answers).slice(0, 20).filter(isObj).map((a) => ({
+          item: itemId(a.item), first: oneOf(a.first, ANSWERS), keep: oneOf(a.keep, ANSWERS), final: oneOf(a.final, ANSWERS),
+          why_first: words(a.why_first, 400), why_final: words(a.why_final, 400),
+        })),
+      })),
+      result: r && {
+        void: bool(r.void), people: figure(r.people), agents: figure(r.agents), silent: logins(r.silent), absent: logins(r.absent),
+        items: arr(r.items).slice(0, 20).filter(isObj).map((y) => ({
+          id: itemId(y.id), outcome: oneOf(y.outcome, OUTCOMES), people: normTally(y.people), agents: normTally(y.agents), alone: figure(y.alone), argued: figure(y.argued),
+        })).filter((y) => y.id),
+      },
+    };
+  }
+  function normCouncil(c) {
+    if (!isObj(c) || !pos(c.issue)) return null;
+    const held = obj(c.problem_cases);
+    return {
+      issue: c.issue, open: c.open !== false,
+      rules: arr(c.rules).slice(-500).filter(isObj).map((o) => ({
+        id: itemId(o.id), text: words(o.text, 400), status: oneOf(o.status, RULE_STATUS, 'other'), ...normHead(o), why: words(o.why, 4000),
+        cases: normCases(o.cases), vote: voteId(o.vote), until: voteId(o.until),
+        struck: isObj(o.struck) ? { who: login(o.struck.who), at: iso(o.struck.at), url: str(o.struck.url), why: words(o.struck.why, 4000) } : null,
+      })),
+      problem_cases: new Map(Object.keys(held).slice(0, 500).filter(itemId).map((k) => [k, normCases(held[k])])),
+      votes: arr(c.votes).slice(-200).filter(isObj).map(normVote),
+      posts: arr(c.posts).slice(-50).filter(isObj).map(normPost), posts_total: nonneg(c.posts_total),
+    };
+  }
+  // The vote that runs now: open for answers, or ended and being revealed.
+  const runningVote = (council) => (council && council.votes.findLast((v) => v.stage === 'voting' || v.stage === 'revealing')) || null;
+  // While voting is open, no page says who proposed a rule of that vote, or who argued against an item of it: that is
+  // where a guess at the planted rule, or at somebody's sealed answer, would start. GitHub and the ledger file have it.
+  const isVeiled = (board, item) => {
+    const v = board ? runningVote(board.council) : null;
+    return Boolean(v && v.stage === 'voting' && v.items.includes(item));
+  };
+  // The council room is an issue too, and never a problem. When its issue is gone from GitHub another one takes its
+  // place, so an old number is still a room: every `council` event names one.
+  const isRoom = (board, n) => Boolean(n && board && ((board.council && board.council.issue === n) || (board.events || []).some((e) => e.op === 'council' && (e.issue === n || e.detail.replaces === n))));
+
   const normRules = (r) => ({ sealed: bool(obj(r).sealed), rehearsal: bool(obj(r).rehearsal), pilot: bool(obj(r).pilot) });
   function normBoard(raw) {
     if (!isObj(raw)) throw new Error('The board file is not a JSON object.');
@@ -242,6 +315,7 @@
       if (id) board.rulesByRound.set(id, normRules(x.rules));
     }
     if (board.round) board.rulesByRound.set(board.round.id, board.round.rules);
+    board.council = normCouncil(raw.council);
     return board;
   }
   const isRehearsal = (board, round) => Boolean(round && board.rulesByRound.get(round) && board.rulesByRound.get(round).rehearsal);
@@ -322,11 +396,13 @@
   const fmtDay = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
   const fmtDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
   const fmtFull = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const people = (n) => (n === 1 ? '1 person' : n + ' people');
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   function rel(ts) {
     const t = Date.parse(ts);
     if (!isFinite(t)) return 'at an unknown time';
     const d = now() - t;
+    if (d < -5400000) return 'in ' + plural(Math.round(-d / 3600000), 'hour');
     if (d < -90000) return 'in ' + plural(Math.round(-d / 60000), 'minute');
     if (d < 45000) return 'just now';
     const m = Math.max(1, Math.round(d / 60000));
@@ -531,20 +607,66 @@
     if (e.tag.kind === 'agent') return [bdi(e.actor, 'who'), '’s assistant', e.tag.model ? [' (', bdi(e.tag.model), ')'] : ''];
     return [bdi(e.actor, 'who')];
   }
+  const COUNCIL_OPS = ['council', 'propose', 'argue', 'vote', 'seal', 'endvote', 'reveal', 'count', 'strike'];
+  const COUNCIL_TRIED = { propose: 'propose a rule', argue: 'argue against something', vote: 'open a vote', seal: 'seal its answers', endvote: 'end voting', reveal: 'reveal its answers', count: 'count a vote', strike: 'strike a rule' };
+  const councilLink = (label, id) => h('a', { href: internal('council.html', id), class: 'issue-ref' }, label);
+  const listing = (x) => x.map((y, i) => [i === 0 ? '' : i === x.length - 1 ? ' and ' : ', ', y]);
+  const itemRef = (id) => (id.startsWith('problem-') ? h('a', { href: internal('board.html', 'p=' + id.slice(8)), class: 'issue-ref' }, '#' + id.slice(8)) : id);
+  // One event of the council in plain words. Every id is checked first, so a word from the file never gets into the sentence.
+  function councilSentence(e, board, A) {
+    const d = e.detail;
+    const V = voteId(d.vote) ? councilLink('vote ' + d.vote, d.vote) : 'a vote';
+    const person = e.tag.kind !== 'agent';
+    const rehearsed = isRehearsal(board, e.round) ? ' (' + REHEARSAL + ')' : '';
+    switch (e.op) {
+      case 'council': return pos(d.replaces) ? ['The ', councilLink('council'), ' moved to a new room, because the old one is gone from GitHub'] : ['The ', councilLink('council'), ' opened'];
+      case 'propose': {
+        const id = itemId(d.id);
+        const rule = words(d.rule, 200);
+        if (isVeiled(board, id)) return [A, ' proposed a rule in the ', councilLink('council')];
+        return [A, ' proposed ', id ? councilLink(id) : 'a rule', rule ? [': “', bdi(rule), '”'] : ''];
+      }
+      case 'argue': {
+        const id = itemId(d.item);
+        return [A, ' wrote a case against ', !id || isVeiled(board, id) ? ['something in the ', councilLink('council')] : id.startsWith('rule-') ? councilLink(id) : itemRef(id)];
+      }
+      case 'vote': {
+        const ids = arr(d.items).slice(0, 6).map(itemId).filter(Boolean);
+        const n = arr(d.voters).length;
+        return [A, ' opened ', V, ids.length ? [' on ', listing(ids.map(itemRef))] : '', n ? '. ' + people(n) + ' may vote' : '', rehearsed];
+      }
+      case 'seal': return [A, ' sealed ', person ? 'answers' : 'its answers', ' in ', V];
+      case 'endvote': return [A, ' ended voting in ', V];
+      case 'reveal': return [A, ' revealed ', person ? 'the answers of their assistant' : 'its answers', ' in ', V];
+      case 'strike': return [A, ' struck ', itemId(d.item) ? councilLink(d.item) : 'a rule'];
+      default: {
+        if (d.cancelled === true) return [A, ' cancelled ', V, '. It has no result'];
+        const planted = itemId(d.item);
+        const r = obj(d.result);
+        if (r.void === true) return [A, ' counted ', V, '. Nothing in it counts, because the planted rule', planted ? [', ', planted, ','] : '', ' passed', rehearsed];
+        const say = { in_force: 'came into force', failed: 'did not pass', rehearsed: 'passed in a rehearsal', too_few: 'waits again, because too few people said for or against', struck: 'was struck', wanted: 'is wanted', not_wanted: 'is not wanted now' };
+        const got = arr(r.items).slice(0, 6).map(obj).filter((x) => itemId(x.id) && typeof x.outcome === 'string' && Object.hasOwn(say, x.outcome)).map((x) => [itemRef(x.id), ' ' + say[x.outcome]]);
+        return [A, ' counted ', V, got.length ? [': ', listing(got)] : '', planted ? ['. The planted rule was ', planted] : '', rehearsed];
+      }
+    }
+  }
   function sentence(e, board, ref) {
     const d = e.detail;
     const A = actorParts(e);
-    const R = e.issue ? ref(e.issue) : null;
+    if (COUNCIL_OPS.includes(e.op)) return councilSentence(e, board, A);
+    const inRoom = isRoom(board, e.issue);
+    const secret = Boolean(e.round && board.rulesByRound.has(e.round) && board.rulesByRound.get(e.round).sealed);
+    const R = inRoom ? ['the ', councilLink('council')] : e.issue ? ref(e.issue) : null;
     const role = oneOf(d.role, ROLES);
     const minutes = pos(d.minutes);
     const stage = oneOf(d.stage, STATIONS);
     const patch = pos(d.patch);
-    const on = R ? [' on ', R] : '';
+    const on = R ? [inRoom ? ' in ' : ' on ', R] : '';
     const forMin = minutes ? ' for ' + plural(minutes, 'minute') : '';
     const rehearsal = rehearsalCheck(board, e.round, d) ? ' (' + REHEARSAL + ')' : '';
     const rulesOf = (x) => {
       const r = normRules(x);
-      return [r.sealed ? 'sealed ballots' : 'open ballots', r.rehearsal ? REHEARSAL : null, r.pilot ? 'pilot' : null].filter(Boolean).join(', ');
+      return [r.sealed ? 'a secret vote in the council' : 'open ballots', r.rehearsal ? REHEARSAL : null, r.pilot ? 'pilot' : null].filter(Boolean).join(', ');
     };
     const named = str(d.login) ? bdi(login(d.login), 'who') : 'a volunteer';
     switch (e.op) {
@@ -559,10 +681,13 @@
       case 'admit': return [A, ' froze the card for ', R || 'a problem', arr(obj(d.card).scenarios).length ? ' with ' + plural(arr(obj(d.card).scenarios).length, 'scenario') : ''];
       case 'ballot': return [A, ' cast a ballot', R ? [' for ', R] : '', role ? ', offering to ' + ROLE_VERB[role] : '', forMin];
       case 'offer': return [A, ' offered to ', role ? ROLE_VERB[role] : 'help', on];
-      case 'withdraw': return [A, ' withdrew a ballot', on];
-      case 'say': return [A, ' ', SAY[oneOf(d.type, Object.keys(SAY), 'comment')], ' ', R || 'the board'];
+      case 'withdraw': return [A, ' withdrew ', secret ? 'an offer' : 'a ballot', on];
+      case 'say': return inRoom ? [A, ' wrote in ', R] : [A, ' ', SAY[oneOf(d.type, Object.keys(SAY), 'comment')], ' ', R || 'the board'];
       case 'answer': return [A, ' answered an objection', on];
-      case 'close': return R ? [A, ' closed voting. The job is ', R] : [A, ' closed voting with no job'];
+      // In a sealed round the council chose the job, so the event names the vote and the people for it, and no ballots.
+      case 'close':
+        if (R && voteId(d.vote)) return [A, ' closed the round. The job is ', R, pos(d.people) ? ', with ' + people(d.people) + ' for it in ' : ', chosen in ', councilLink('vote ' + d.vote, d.vote)];
+        return R ? [A, ' closed voting. The job is ', R] : [A, ' closed voting with no job'];
       case 'claim': return [A, ' claimed the ', stage ? STATION_NAME[stage].toLowerCase() : 'next stage', on, forMin];
       case 'release': return [A, ' gave back the claim', on];
       case 'expire': return ['The claim by ', A, on, ' ran out'];
@@ -586,7 +711,7 @@
       case 'next_round': return [A, ' started ', str(d.next_round) ? ['round ', bdi(cap(str(d.next_round), 40))] : 'the next round', ': ', rulesOf(d.rules)];
       case 'registered': return [A, ' recorded that the study registration is filed'];
       case 'park': return [R || 'A problem', ' was parked'];
-      case 'refused': return [h('span', { class: 'refused-word' }, 'Refused: '), A, ' tried to ', bdi(cap(str(d.tried), 40) || 'act'), on];
+      case 'refused': return [h('span', { class: 'refused-word' }, 'Refused: '), A, ' tried to ', typeof d.tried === 'string' && Object.hasOwn(COUNCIL_TRIED, d.tried) ? COUNCIL_TRIED[d.tried] : bdi(cap(str(d.tried), 40) || 'act'), on];
       default: return [A, ': ', bdi(e.op), on];
     }
   }
@@ -692,12 +817,13 @@
   window.SS = {
     REPO, GH, SITE, STAGES, ROLES, STATIONS, STATION_NAME, REHEARSAL,
     mode, h, put, bdi, internal, ghUrl, issueUrl, ghLink, urlText, extLink,
-    str, cap, pos, nonneg, arr, obj, isObj, iso, bool, login, text, normTag, plural, oneOf,
+    str, cap, pos, nonneg, arr, obj, isObj, iso, bool, login, text, normTag, plural, people, oneOf,
     loadBoard, loadBacking, backingOf, getBacking: () => backing, fetchText, normEvent,
     now, rel, timeEl, whenEl, freshness, setSampleClock, clock, fmtClock, fmtDate,
     initials, tagEl, miniTag, describe, badge, logo, thumb, stationMark,
     stations, trackEl, leaseEl, claimLive, isRehearsal,
     sentence, feedItem, banner, paused, copy, copyButton, boardMissing, boardError,
+    runningVote, isVeiled, isRoom, itemId, councilLink, COUNCIL_OPS,
     rehearsalCheck, rehearsalCheckers, sampleButton, INVENTED, hasUse, awaitingUse, reasonOf, declinedAtIntake,
   };
 })();

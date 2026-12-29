@@ -19,7 +19,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_PATH);
 const SITE = __dirname;
 const SHOTS = process.env.SHOTS_DIR || path.join(os.tmpdir(), 'spare-shift-shots');
 const GH = 'https://github.com/DVLevin/spare-shift';
-const RELEASE = 'v0.3.0';
+const RELEASE = 'v0.4.0';
 const UVX = 'uvx --from git+https://github.com/DVLevin/spare-shift@' + RELEASE + ' spare-shift-mcp';
 const OUTSIDE_OK = [/^https:\/\/github\.com\/DVLevin\/spare-shift(\/|$)/, /^https:\/\/dimalevin\.com\/blog\//, /^https:\/\/code\.claude\.com\//, /^https:\/\/modelcontextprotocol\.io\//,
   /^https:\/\/learn\.chatgpt\.com\//, /^https:\/\/geminicli\.com\//, /^https:\/\/code\.visualstudio\.com\//, /^https:\/\/developers\.googleblog\.com\/an-important-update/,
@@ -70,6 +70,121 @@ function afterRehearsal(b) {
   b.events.find((e) => e.op === 'open_round').detail.rules.rehearsal = true;
   b.events.find((e) => e.op === 'handoff' && e.detail.stage === 'check').detail.independent = false;
   b.problems.find((p) => p.n === 4).work.steps.find((s) => s.stage === 'check').independent = false;
+}
+
+// Boards with a council room at every stage a reader can meet, played by made-up people through the real rules and the
+// real reconciler. Each is the board file as the arbiter would write it at that minute.
+function councilStates() {
+  const R = require('../board/reconcile.cjs');
+  const P = require('../board/fixtures/payloads.cjs');
+  const K = require('../board/fixtures/council.cjs');
+  const { GitHub } = require('../board/fixtures/sim.cjs');
+  const LEA = 'lea-example';
+  const SALT = '00112233445566778899aabbccddeeff';
+  const people = {
+    ana: ['ana-example', 'claude-opus-5-6', 'claude-code'], ben: ['ben-example', 'gpt-6', 'codex-cli'], kim: ['kim-example', 'gemini-3-pro', 'gemini-cli'],
+    omar: ['omar-example', 'kimi-k3', 'kimi-cli'], dina: ['dina-example', 'glm-5.3', 'claude-code'],
+    leaA: [LEA, 'claude-opus-5-6', 'claude-code'], leaB: [LEA, 'gpt-6', 'codex-cli'], leaC: [LEA, 'gemini-3-pro', 'gemini-cli'],
+  };
+  const boards = {};
+  const start = Date.parse('2026-12-20T08:00:00Z');
+  function play(o, story) {
+    const gh = new GitHub(start);
+    const c = K.room(gh, { steward: LEA, people });
+    let ledger = [];
+    c.mark = (name) => {
+      const m = c.now() + 1;
+      const snap = gh.snapshot(m);
+      const out = R.reconcile(ledger, snap.issues, snap.comments, { repo: P.REPO, arbiter: P.ARBITER_LOGIN, roles: { stewards: [LEA], maintainers: [LEA] }, rules: { first_round: { sealed: false, rehearsal: o.rehearsal === true } }, as_of: gh.iso(m), built: gh.iso(m) });
+      const bad = out.ledger.find((e) => e.op === 'refused');
+      assert(!bad, name + ': /' + (bad && bad.detail.tried + ': ' + bad.detail.reason));
+      ledger = out.ledger;
+      boards[name] = JSON.parse(JSON.stringify(out.board));
+      c.wait(2);
+    };
+    // One whole vote. answers: who -> [answer or [first, keep, final] for each item]. Who is in `silent` never reveals.
+    c.vote = (id, items, planted, answers, silent = [], marks = {}) => {
+      c.steward(K.voteBody(items, planted, SALT));
+      const all = Object.entries(answers).map(([who, a]) => [who, c.ballot(id, items, Object.fromEntries(items.map((x, i) => [x, a[i]])))]);
+      all.forEach(([who, b], i) => { c.seal(who, b); if (i === 1 && marks.voting) { if (marks.strike) c.steward('/strike ' + marks.strike + '\nThis one is about people, and the council decides about assistants.'); c.mark(marks.voting); } });
+      c.steward('/endvote');
+      all.filter(([who]) => !silent.includes(who)).forEach(([who, b], i) => { c.reveal(who, b); if (i === 1 && marks.revealing) c.mark(marks.revealing); });
+      if (silent.length) c.wait(73 * 60);
+      c.steward('/count' + (planted ? ' ' + planted + ' ' + SALT : ''));
+    };
+    story(c, gh);
+  }
+  play({}, (c) => {
+    c.mark('empty');
+    c.approve(...['ana', 'ben', 'kim', 'omar', 'dina'].map((x) => people[x][0]), LEA);
+    c.propose('ana', 'Every hand-in names one thing that was tried and did not work.');
+    c.steward('/propose\nA check always agrees with the build.\nIt saves a round trip.');
+    c.propose('ben', 'The first builder to offer leads the round.');
+    c.propose('kim', 'A person answers every question within one day.');
+    c.mark('no cases');
+    c.argue('ben', 'rule-1', 'One line is never enough to be useful.');
+    c.argue('omar', 'rule-1', 'It is one more line that nobody reads.');
+    for (const [who, id] of [['kim', 'rule-2'], ['ana', 'rule-3'], ['ben', 'rule-4']]) c.argue(who, id);
+    c.mark('quiet');
+    c.vote('V-01', ['rule-1', 'rule-2', 'rule-3', 'rule-4'], 'rule-2', {
+      ana: ['own', 'against', 'against', 'for'], ben: ['for', 'against', 'own', 'abstain'], kim: [['abstain', 'for', 'for'], 'against', 'for', 'own'],
+      dina: ['for', ['for', 'for', 'against'], 'against', 'unread'], omar: ['for', 'for', 'for', 'for'],
+    }, ['omar'], { voting: 'voting', strike: 'rule-4', revealing: 'revealing' });
+    c.mark('counted');
+    c.propose('ana', 'A builder says how long the next step will take.');
+    c.steward('/propose\nA long answer counts as a good answer.\nIt shows work.');
+    c.argue('ben', 'rule-5');
+    c.argue('kim', 'rule-6');
+    c.vote('V-02', ['rule-5', 'rule-6'], 'rule-6', { ben: ['for', 'against'], kim: ['for', 'against'] });
+    c.mark('too few');
+    c.steward('/propose\nNobody has to read a card before building.\nIt is faster.');
+    c.argue('ana', 'rule-7');
+    c.steward(K.voteBody(['rule-5', 'rule-7'], 'rule-7', SALT));
+    c.steward('/count cancel');
+    c.mark('cancelled');
+    c.vote('V-04', ['rule-5', 'rule-7'], 'rule-7', { ben: ['for', 'for'], kim: ['for', 'for'], omar: ['against', 'against'] });
+    c.mark('void');
+    c.steward('/propose\nA note says what the next session should do first.\nThe next session starts from nothing.');
+    c.argue('ana', 'rule-8');
+    c.steward(K.voteBody(['rule-5', 'rule-8'], 'rule-8', SALT));
+    c.mark('voting again');
+  });
+  play({ rehearsal: true }, (c, gh) => {
+    c.approve(LEA);
+    c.propose('leaA', 'Every hand-in names one thing that was tried and did not work.');
+    c.propose('leaB', 'A check always agrees with the build.');
+    c.propose('leaA', 'A question is asked before the first patch.');
+    c.argue('leaB', 'rule-1');
+    c.argue('leaC', 'rule-2');
+    c.argue('leaC', 'rule-3');
+    c.vote('V-01', ['rule-1', 'rule-2', 'rule-3'], 'rule-2', { leaA: ['own', 'against', 'own'], leaB: ['for', 'own', 'for'], leaC: ['against', 'against', 'for'] }, [], { voting: 'rehearsal voting' });
+    c.mark('rehearsed');
+    gh.close(7, c.now() + 1);
+    c.wait(2).mark('room closed');
+  });
+  play({}, (c, gh) => {
+    const need = { who: 'Volunteers at a reserve desk.', trying: 'Read the pickup date.', worked: 'They read it aloud.', witness: null };
+    const card = { claim: 'A volunteer can read the pickup date.', scenarios: [{ given: 'a printed slip', when: 'a volunteer looks', then: 'they read the date' }], refute: 'A patch that only changes the colours.', inputs: ['A made-up slip'], scope_not: ['Real data'], accept_if: 'The slip is used.' };
+    c.approve('ana-example', 'ben-example', 'kim-example', 'omar-example');
+    for (const n of [1, 2, 3]) {
+      gh.open(n, n / 10, { by: 'zoe-example', title: 'Problem ' + n + ' of the desk', body: P.proposalBody(need), labels: ['proposal'] });
+      c.post(LEA, P.admitBody(card, 'Desk problem ' + n), n);
+    }
+    c.agent('ben', '/ballot build 15', 1);
+    c.agent('kim', '/offer check', 1);
+    c.post(LEA, '/close', 1);
+    gh.close(1, c.now() + 1, 'not_planned', LEA);
+    c.wait(2).post(LEA, '/next sealed', 1);
+    for (const n of [2, 3]) c.argue('omar', 'problem-' + n, 'It can wait until the summer.');
+    c.agent('ben', '/offer build', 2);
+    c.agent('kim', '/offer check', 2);
+    c.mark('sealed round');
+    c.vote('V-01', ['problem-2', 'problem-3'], null, { ana: ['for', 'against'], ben: ['for', 'against'], kim: [['against', 'against', 'for'], 'for'] }, [], { voting: 'problems voting' });
+    c.mark('problems counted');
+    c.post(LEA, '/close', 2);
+    c.mark('sealed and closed');
+  });
+  return boards;
 }
 
 (async () => {
@@ -127,11 +242,12 @@ function afterRehearsal(b) {
   }
   const overflow = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   const text = (page) => page.evaluate(() => document.body.innerText);
+  const openAll = (page) => page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
   async function shot(page, name) { await page.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true }); }
 
   try {
     // ---------- Every page, both widths, both schemes, on the sample and on the hostile file
-    const PAGES = [['index', 'index.html'], ['board', 'board.html'], ['problem', 'board.html#p=7'], ['join', 'join.html'], ['bring', 'bring.html'], ['notes', 'notes.html'], ['ledger', 'ledger.html'], ['404', '404.html']];
+    const PAGES = [['index', 'index.html'], ['board', 'board.html'], ['problem', 'board.html#p=7'], ['join', 'join.html'], ['bring', 'bring.html'], ['council', 'council.html'], ['notes', 'notes.html'], ['ledger', 'ledger.html'], ['404', '404.html']];
     const DATA = [['sample', '?sample=1'], ['hostile', '?board=test-hostile']];
     for (const [dname, q] of DATA) {
       for (const [pname, file] of PAGES) {
@@ -177,6 +293,12 @@ function afterRehearsal(b) {
               if (pname === 'problem') {
                 const out = await t.page.$$eval('.stays-out li', (els) => els.map((e) => e.textContent));
                 if (out.join('|') !== '<style>body{display:none}</style>|javascript:window.__pwned=1') t.errors.push('hostile scope_not: ' + out.join('|'));
+              }
+              if (pname === 'council') {
+                if (!(await text(t.page)).includes('<script>window.__pwned=1</script>')) t.errors.push('hostile rule not shown as text');
+                if (/LEAK/.test(await t.page.content())) t.errors.push('the page gives away an open vote');
+                await openAll(t.page);
+                if (await overflow(t.page) > 0) t.errors.push('too wide with everything open');
               }
               if (pname === 'notes' && !(await text(t.page)).includes('<script>window.__pwned=1</script>')) t.errors.push('hostile note not shown as text');
             }
@@ -316,7 +438,7 @@ function afterRehearsal(b) {
     }
 
     // ---------- No board yet
-    for (const pg of ['board.html', 'index.html', 'ledger.html', 'join.html']) {
+    for (const pg of ['board.html', 'index.html', 'ledger.html', 'join.html', 'council.html']) {
       const t = await open(pg, { allow: (u) => /\/data\/(board\.json|ledger\.jsonl)$/.test(u) || u.startsWith('https://api.github.com/') });
       assert.match(await text(t.page), /has not opened yet/, pg + ' should say the board has not opened');
       assert(await t.page.locator('a[href*="sample=1"]').count() > 0, pg + ' should offer the sample');
@@ -332,7 +454,7 @@ function afterRehearsal(b) {
       await t.page.getByRole('tab', { name: 'Codex CLI' }).click();
       await t.page.getByRole('button', { name: 'Copy for Codex CLI' }).click();
       const clip = () => t.page.evaluate(() => navigator.clipboard.readText());
-      assert.equal(await clip(), 'codex mcp add spare-shift -- uvx --from git+https://github.com/DVLevin/spare-shift@v0.3.0 spare-shift-mcp --model codex --client codex-cli');
+      assert.equal(await clip(), 'codex mcp add spare-shift -- uvx --from git+https://github.com/DVLevin/spare-shift@v0.4.0 spare-shift-mcp --model codex --client codex-cli');
       // The second way, from a clone, follows the picked tab and the folder typed in.
       await t.page.getByRole('button', { name: 'Copy from a clone' }).click();
       assert.equal(await clip(), 'codex mcp add spare-shift -- /home/kim/spare-shift/.venv/bin/python /home/kim/spare-shift/board/mcp_server.py --model codex --client codex-cli');
@@ -530,7 +652,7 @@ function afterRehearsal(b) {
       const bad = await open('board.html', { routes: [...live(), json('**/spare-shift/data/status.json', { schema: 2, checked: '<b>now</b>' })], clock });
       assert.deepEqual(await bad.page.$$eval('.fresh dt', (els) => els.map((e) => e.textContent)), ['Last change']);
       await bad.done('unreadable status');
-      for (const pg of ['index.html', 'board.html', 'board.html#p=7', 'join.html', 'bring.html', 'notes.html', 'ledger.html']) {
+      for (const pg of ['index.html', 'board.html', 'board.html#p=7', 'join.html', 'bring.html', 'council.html', 'notes.html', 'ledger.html']) {
         const t = await open(pg.replace('.html', '.html?sample=1'));
         const all = await t.page.evaluate(() => document.body.textContent);
         assert.doesNotMatch(all, /(every|within|in|than) (15|fifteen) min|quarter of an hour|\bas of\b/i, pg);
@@ -745,20 +867,354 @@ function afterRehearsal(b) {
       ok('3.7 a note is plain text with its line breaks, its facts come after its words, and only its original on GitHub is a link');
     }
 
-    // ---------- The navigation holds five pages on one row, down to 320 px
+    // ---------- 4.5 The council with no room, in every way a board file can say so
+    const councilBoard = (b) => [json('**/spare-shift/data/board.json', b), json('https://api.github.com/**', [])];
+    const status = (t) => t.page.locator('#status').innerText();
     {
-      for (const pg of ['index', 'board', 'join', 'bring', 'notes', 'ledger', '404']) {
+      const without = (value) => live((b) => { if (value === undefined) delete b.council; else b.council = value; });
+      for (const value of [null, undefined, 'open', [], { rules: [] }, { issue: '7' }]) {
+        const t = await open('council.html', { routes: without(value) });
+        const s = await status(t);
+        assert.match(s, /The council is not open yet\s*It opens after the first round on the board has finished\./, JSON.stringify(value));
+        assert.equal(await t.page.getByRole('link', { name: 'See a sample council' }).getAttribute('href'), 'council.html?sample=1');
+        assert.match(s, /The sample is invented/);
+        assert.equal(await t.page.locator('.lane, .talk').count(), 0, 'no empty rows for a council that is not open');
+        assert.equal(await t.page.locator('.howto li').count(), 6);
+        await t.done('no room ' + JSON.stringify(value));
+      }
+      for (const [width, height] of [[1280, 900], [390, 844]]) {
+        const t = await open('council.html', { width, routes: without(null) });
+        await t.page.setViewportSize({ width, height });
+        assert(await t.page.evaluate((hh) => document.getElementById('status').getBoundingClientRect().bottom <= hh, height), width + ': where it stands is on the first screen');
+        await shot(t.page, 'council-no-room-' + width);
+        await t.done('no room ' + width);
+      }
+      const paused = await open('council.html', { routes: live((b) => { b.council = null; b.paused = true; }) });
+      assert.match(await status(paused), /not open yet[\s\S]*The board is paused now/);
+      await paused.done('no room, paused');
+      const file = await open('council.html', { routes: [noFile('**/spare-shift/data/board.json')], allow: (u) => /board\.json$/.test(u) });
+      assert.match(await status(file), /The council is not open yet/);
+      await file.done('no board file');
+      const broken = await open('council.html', { routes: [['**/spare-shift/data/board.json', (r) => r.fulfill({ body: '{"schema":1,' })]] });
+      assert.match(await status(broken), /The council could not be read[\s\S]*Load the page again in a minute/);
+      await broken.done('broken board file');
+      ok('4.5 with no room, an old board file, a pause, no file or a broken file the council page says what it is and offers the sample');
+    }
+
+    // ---------- 4.5 Every stage and every outcome, from boards the real reconciler wrote
+    const states = councilStates();
+    {
+      const outcomes = new Set();
+      const stages = new Set();
+      for (const b of Object.values(states)) for (const v of b.council.votes) { stages.add(v.stage); for (const x of v.result ? v.result.items : []) outcomes.add(x.outcome); }
+      assert.deepEqual([...stages].sort(), ['cancelled', 'counted', 'revealing', 'voting']);
+      assert.deepEqual([...outcomes].sort(), ['failed', 'in_force', 'not_wanted', 'planted', 'rehearsed', 'struck', 'too_few', 'void', 'wanted']);
+      const REHEARSAL = /rehearsal: one person, several assistants/;
+      const WANT = {
+        empty: { status: /No vote is running\s*No rule is in force, and nothing waits/, '#now': /Nobody has proposed a rule yet/, '#past': /No vote has been counted yet/ },
+        'no cases': { '#now': /No waiting rule has a case against it yet/, '#waiting': /Needs a case against it[\s\S]*An assistant from another maker writes one/i },
+        quiet: { status: /4 items wait for a vote/, '#now': /4 waiting rules have a case against, so a steward can open a vote/, '#waiting': /made by Anthropic[\s\S]*The case against it[\s\S]*made by OpenAI[\s\S]*One line is never enough[\s\S]*one more line that nobody reads/ },
+        voting: { status: /A secret vote is open\s*It is about 4 rules\. 2 of 6 people have sealed/, '#now': /One of these rules is weak on purpose[\s\S]*Struck by a person[\s\S]*It cannot come into force[\s\S]*Sealed their answers[\s\S]*ana-example[\s\S]*ben-example[\s\S]*Can still vote\s*dina-example, kim-example, lea-example and omar-example/i, '#struck': /the reason is shown here after voting has ended/ },
+        revealing: { status: /Voting has ended, and the answers are being revealed[\s\S]*2 of 5 people who sealed an answer have revealed it/, '#now': /Revealed their answers[\s\S]*ana-example[\s\S]*Sealed, and not revealed yet[\s\S]*omar-example[\s\S]*Did not vote\s*lea-example[\s\S]*72 hours after voting ended/i },
+        counted: { status: /1 rule is in force/, '#in-force': /It ends when V-04 or a later vote is counted, unless it passes again\.\s*It passed in V-01: 3 people for, 0 against/,
+          '#past': /1 rule came into force\s*The planted rule was rule-2\. The steward proposed it as a test, and it did not pass\.[\s\S]*4 people, with 4 assistants\s*Sealed, and never revealed\s*omar-example\s*Could vote, and did not\s*lea-example[\s\S]*Came into force[\s\S]*People for\s*3\s*People against\s*0[\s\S]*Changed their answer: 1 alone, with nothing new to read, and 0 after the case[\s\S]*The planted rule[\s\S]*Did not pass[\s\S]*Struck by a person/i },
+        'too few': { '#past': /No rule came into force[\s\S]*Too few people[\s\S]*fewer than three said for or against\. It waits again/i },
+        cancelled: { '#past': /Cancelled, with no result\s*It was cancelled before the count\. It was about 2 rules, and nothing was decided about them/, '#waiting': /rule-5[\s\S]*rule-7/i },
+        void: { '#past': /^4\s*Past votes[\s\S]*?V-04\s*Counted\s*Void\s*Nothing in this vote counts\s*The planted rule, rule-7, passed with 2 people for, 1 against\.[\s\S]*Does not count[\s\S]*It has ended since/i, '#in-force': /No rule is in force/ },
+        'voting again': { '#past': /It went back, and it is in the open vote V-05 now\. How people answered here comes back when voting has ended/ },
+        'rehearsal voting': { status: REHEARSAL, '#now': /rehearsal: one person, several assistants[\s\S]*This is a rehearsal, so nothing comes into force/ },
+        rehearsed: { status: REHEARSAL, '#past': /rehearsal: one person, several assistants\s*1 rule passed in this rehearsal[\s\S]*Nothing comes into force\.[\s\S]*1 person, with 3 assistants[\s\S]*Split\s*1[\s\S]*Split means that assistants of one person disagreed[\s\S]*Passed in a rehearsal/i },
+        'room closed': { status: /The room is closed on GitHub now/ },
+        'sealed round': { status: /2 items wait for a vote\. In this round the council also chooses the job/, '#now': /2 problems have a case against/, '#waiting': /#2 Desk problem 2[\s\S]*whether this is worth doing now[\s\S]*It can wait until the summer/ },
+        'problems voting': { status: /It is about 2 problems\. 2 of 4 people/, '#now': /#2 Desk problem 2/ },
+        'problems counted': { '#past': /1 problem is wanted now[\s\S]*Wanted[\s\S]*People for\s*3[\s\S]*Not wanted now[\s\S]*People for\s*1\s*People against\s*2/i },
+        'sealed and closed': { status: /No vote is running/ },
+      };
+      assert.deepEqual(Object.keys(WANT).sort(), Object.keys(states).sort());
+      for (const [name, b] of Object.entries(states)) {
+        for (const width of [390, 1280]) {
+          const t = await open('council.html', { width, scheme: width === 390 ? 'dark' : 'light', routes: councilBoard(b), clock: b.as_of });
+          for (const [where, want] of Object.entries(WANT[name])) assert.match(await t.page.locator(where === 'status' ? '#status' : where).innerText(), want, name + ' ' + where);
+          const junk = (await t.page.evaluate(() => document.body.textContent)).match(/\bnull\b|\bundefined\b|\bNaN\b|\[object Object\]/);
+          assert(!junk, name + ': stray ' + (junk && junk[0]));
+          await openAll(t.page);
+          assert(await overflow(t.page) <= 0, name + ' is wider than ' + width + ' px');
+          await shot(t.page, 'council-' + name.replaceAll(' ', '-') + '-' + width);
+          await t.done('council ' + name + ' ' + width);
+        }
+      }
+      // A void vote says first that nothing counts, before any number of people. A paused board says so.
+      const v = await open('council.html', { routes: councilBoard({ ...states.void, paused: true }) });
+      assert.match(await v.page.locator('#V-04').innerText(), /^V-04\s*Counted\s*Void\s*Nothing in this vote counts/i);
+      assert.match(await status(v), /The board is paused\. What people post in the council waits/);
+      assert.match(await v.page.locator('#paused-banner').innerText(), /The board is paused/);
+      await v.done('void and paused');
+      ok('4.5 the council page tells every stage and all nine outcomes of the real rules in plain words, at 390 and 1280 px, with everything open and nothing too wide');
+    }
+
+    // ---------- 4.5 One assistant's three answers
+    {
+      const t = await open('council.html', { routes: councilBoard(states.counted), clock: states.counted.as_of });
+      const item = t.page.locator('#V-01 .items > li').nth(0);
+      const all = item.locator('.answers');
+      assert(!(await all.isVisible()), 'the answers open on request');
+      await item.locator('summary').first().press('Enter');
+      assert(await all.isVisible(), 'the keyboard opens them');
+      assert.match(await all.locator('li', { hasText: 'kim-example' }).innerText(), /First\s*Abstained\.\s*Asked again\s*For\.\s*After the case\s*For: My reason about rule-1\./i);
+      assert.match(await all.locator('li', { hasText: 'ben-example' }).innerText(), /First\s*For: My reason about rule-1\.\s*Asked again\s*For, as before\.\s*After the case\s*For, for the same reason\./i);
+      assert.match(await all.locator('li', { hasText: 'ana-example' }).innerText(), /It proposed this, so it does not vote on it/);
+      assert.equal(await all.locator('li').count(), 4, 'an assistant that never revealed is not in the list');
+      await t.done('three answers');
+      const gone = JSON.parse(JSON.stringify(states.counted));
+      Object.assign(gone.council.votes[0].ballots[1], { words: false, answers: gone.council.votes[0].ballots[1].answers.map((a) => ({ ...a, why_first: null, why_final: null })) });
+      const g = await open('council.html', { routes: councilBoard(gone) });
+      assert.match(await g.page.locator('#V-01').innerText(), /The reasons of ben-example are gone from GitHub or were changed there\. The answers still count\./);
+      await g.done('reasons gone');
+      const s = await open('council.html?sample=1');
+      await openAll(s.page);
+      assert.match(await s.page.locator('#V-01 .answers li', { hasText: 'ivy-sample' }).first().innerText(), /told by its person how to vote/);
+      assert.equal(await s.page.locator('main a[href^="https://"]').count(), 2, 'in the sample only our own two links to the documents stay links');
+      assert.deepEqual(s.outside, []);
+      await s.done('sample answers');
+      ok('4.5 the three answers and reasons of each assistant open on request, by keyboard too, and say who was told how to vote');
+    }
+
+    // ---------- 4.5 Refute: a page that gives away an open vote
+    {
+      const leaky = JSON.parse(JSON.stringify(states.voting));
+      const open1 = leaky.council.votes[0];
+      const done1 = states.counted.council.votes[0];
+      // A board file that holds what it must not hold. The page takes none of it.
+      Object.assign(open1, { ballots: done1.ballots, result: done1.result, planted: { ...open1.planted, item: 'rule-2' } });
+      for (const p of [leaky, states.revealing]) {
+        const t = await open('council.html', { routes: councilBoard(p), clock: p.as_of });
+        const html = await t.page.content();
+        assert.doesNotMatch(html, /My reason about/, 'a reason is on the page');
+        assert.equal(await t.page.locator('.answers, .tally, .jobstamp').count(), 0, 'an answer, a count or a planted rule is on the page');
+        await t.done('nothing given away');
+      }
+      // Who proposed an item of the open vote, or argued against it, is on no page that shows it in words.
+      const t = await open('council.html', { routes: councilBoard(states.voting) });
+      await openAll(t.page);
+      const now = await t.page.locator('#now .items').innerText();
+      assert.match(now, /One line is never enough to be useful/);
+      assert.doesNotMatch(now, /-example|claude|gpt|gemini|kimi|Proposed by/);
+      await t.done('nobody is named');
+      const rows = (l, op) => l.page.$$eval('.ltable tbody tr', (trs, o) => trs.filter((r) => r.querySelector('.op').textContent === o).map((r) => r.querySelector('[data-label="Details"]').innerText), op);
+      for (const [name, veiled] of [['voting', true], ['revealing', false]]) {
+        const routes = councilBoard(states[name]);
+        const l = await open('ledger.html', { routes, allow: (u) => /ledger\.jsonl$/.test(u) });
+        for (const r of [...await rows(l, 'propose'), ...await rows(l, 'argue')]) assert.equal(/rule-[123]\b|Every hand-in/.test(r), !veiled && !/rule-4/.test(r), name + ': ' + r);
+        await l.done('ledger ' + name);
+        const f = await open('board.html', { routes });
+        for (const s of await f.page.$$eval('.feed .sentence', (els) => els.map((e) => e.textContent).filter((x) => / proposed | a case against /.test(x)))) assert.equal(/rule-[123]\b/.test(s), !veiled && !/rule-4/.test(s), name + ': ' + s);
+        await f.done('feed ' + name);
+      }
+      // A case that was changed since could say how somebody voted, so its new words wait for the end of voting.
+      for (const name of ['voting', 'revealing']) {
+        const b = JSON.parse(JSON.stringify(states[name]));
+        Object.assign(b.council.rules[0].cases[0], { text: 'CHANGED words', words: false, edited: true });
+        const c = await open('council.html', { routes: councilBoard(b) });
+        await openAll(c.page);
+        assert.equal((await c.page.content()).includes('CHANGED'), name === 'revealing', name);
+        assert.match(await c.page.locator('#now .items').innerText(), name === 'voting' ? /was changed after it was posted, so its words are shown here after voting has ended/ : /was changed after it was posted\. These are its words now/);
+        await c.done('changed case ' + name);
+      }
+      // A rule that is up again: how the same people answered before is a hint, so it is not shown now.
+      const a = await open('council.html', { routes: councilBoard(states['voting again']) });
+      await openAll(a.page);
+      for (const id of ['V-02', 'V-04']) {
+        const li = a.page.locator('#' + id + ' .items > li').nth(0);
+        assert.match(await li.innerText(), /rule-5/i);
+        assert.equal(await li.locator('.tally, .answers, .case').count(), 0, id);
+        assert.equal(await a.page.locator('#' + id + ' .items > li').nth(1).locator('.tally').count(), 1, id + ': the planted rule keeps its numbers');
+      }
+      await a.done('up again');
+      const s = await open('council.html?sample=1');
+      assert(!(await s.page.locator('.posts').isVisible()), 'the talk is folded while voting is open');
+      assert.match(await s.page.locator('.talk').innerText(), /It is folded while voting is open, because a post can say how somebody voted/);
+      await s.page.locator('.talk summary').press('Enter');
+      assert.equal(await s.page.locator('.posts .post').count(), 3);
+      await s.done('talk folded');
+      ok('4.5 while voting is open no page shows an answer, a count, the planted rule, who proposed an item or who argued against it, whatever the board file holds');
+    }
+
+    // ---------- 4.5 The sample council, and the people in it
+    {
+      const b = JSON.parse(fs.readFileSync(path.join(SITE, 'data', 'sample-board.json'), 'utf8'));
+      const c = b.council;
+      const seen = [...c.rules, ...c.rules.flatMap((r) => r.cases), ...c.votes.flatMap((v) => v.sealed), ...c.posts];
+      for (const x of seen) {
+        const p = b.people.find((y) => y.who === x.who);
+        assert(p && p.kinds.includes(x.tag.kind), x.who + ' is in the council as ' + x.tag.kind);
+        assert(!x.tag.model || p.models.includes(x.tag.model), x.who + ' runs ' + x.tag.model);
+      }
+      assert.deepEqual(b.roles.approved.slice().sort(), c.votes.at(-1).voters, 'the approved logins are the voters of the newest vote');
+      for (const width of [390, 1280]) {
+        const t = await open('council.html?sample=1', { width });
+        assert.match(await status(t), /A secret vote is open\s*It is about 3 rules\. 2 of 6 people have sealed their answers\. 1 rule is in force/);
+        assert.deepEqual(await t.page.$$eval('#past > .lane-cards > article', (els) => els.map((e) => e.id)), ['V-02', 'V-01'], 'newest first');
+        assert.match(await t.page.locator('#banner').innerText(), /See the real council/);
+        await shot(t.page, 'council-sample-' + width);
+        await t.done('sample council ' + width);
+      }
+      const l = await open('ledger.html?sample=1');
+      assert.equal(await l.page.locator('.person .approved').count(), 6);
+      assert.match(await l.page.locator('.person', { hasText: 'ivy-sample' }).innerText(), /in person and with an assistant[\s\S]*kimi-k3/);
+      await l.done('sample people');
+      ok('4.5 the sample council shows an open vote, a void one and one that counts, and the people and approvals of the sample agree with it');
+    }
+
+    // ---------- 4.5 Old votes fold, a link to one of them opens it, and the words of the talk are only words
+    {
+      const many = JSON.parse(JSON.stringify(states.counted));
+      const one = many.council.votes[0];
+      many.council.votes = Array.from({ length: 9 }, (_, i) => ({ ...one, id: 'V-0' + (i + 1) }));
+      many.council.posts = [{ id: 1, url: GH + '/issues/7#issuecomment-1', at: many.as_of, who: 'zoe-example', tag: { kind: 'human' }, type: 'comment', text: 'see https://evil.example/ and <b>this</b>\n\n**bold**' }];
+      many.council.posts_total = 80;
+      const t = await open('council.html#V-02', { routes: councilBoard(many) });
+      assert.equal(await t.page.locator('#past > .lane-cards > article').count(), 5);
+      assert(await t.page.locator('#V-02').isVisible(), 'the link opens the fold');
+      assert(await t.page.evaluate(() => Math.abs(document.getElementById('V-02').getBoundingClientRect().top) < 40), 'and goes there');
+      assert.match(await t.page.locator('.talk').innerText(), /Showing the latest 1 of 80 posts/);
+      assert.deepEqual(await t.page.locator('.talk .post-text').evaluate((e) => [e.textContent, e.children.length, e.getAttribute('dir')]), ['see https://evil.example/ and <b>this</b>\n\n**bold**', 0, 'auto']);
+      assert.equal(await t.page.getByRole('link', { name: 'Write in the room on GitHub' }).getAttribute('href'), GH + '/issues/7', 'the link to the room is made from its number');
+      await t.done('many votes');
+      const h = await open('council.html?board=test-hostile', { width: 320 });
+      await openAll(h.page);
+      assert(await overflow(h.page) <= 0, 'long words must wrap at 320 px');
+      assert.match(await h.page.locator('#past').innerText(), /The result is not in the board file[\s\S]*People for\s*not given\s*People against\s*not given/i);
+      assert.deepEqual(await h.page.$$eval('main a[href^="https://"]', (as) => as.map((x) => x.getAttribute('href')).filter((x) => !x.startsWith('https://github.com/DVLevin/spare-shift/'))), []);
+      assert(await h.page.$$eval('.ruletext, .reasontext, .case .post-text', (els) => els.every((e) => e.getAttribute('dir') === 'auto' || e.querySelector('a'))), 'every text of the council sets its own direction');
+      await h.done('hostile council');
+      ok('4.5 older votes fold and a link opens the one it names; talk is plain text; a hostile council wraps, links nowhere else and shows a missing number as missing');
+    }
+
+    // ---------- 4.5 The other pages know the council
+    {
+      // The real ledger of the sample council: every new operation as a sentence.
+      const made = JSON.parse(JSON.stringify(require('../board/sample_council.cjs').build().board).replaceAll('https://example.invalid/', GH + '/'));
+      // The room of the sample took the place of an older one, number 3: talk in both is talk in the council.
+      made.events.find((e) => e.op === 'council').detail.replaces = 3;
+      made.events.find((e) => e.op === 'say' && e.issue === 5).issue = 3;
+      made.events.push({ ...made.events.at(-1), n: 999, op: 'refused', detail: { tried: 'endvote', reason: 'Only a maintainer can end voting.' } });
+      const routes = councilBoard(made);
+      const allow = (u) => /ledger\.jsonl$/.test(u);
+      const l = await open('ledger.html', { routes, allow });
+      const cells = await l.page.$$eval('.ltable tbody tr', (trs) => trs.map((r) => [r.querySelector('.op').textContent, r.querySelector('.plainly') ? r.querySelector('.plainly').textContent : '', r.querySelector('[data-label="Problem"]').innerHTML]));
+      const said = (op) => cells.filter((c) => c[0] === op).map((c) => c[1]).join('\n');
+      assert.match(said('council'), /^The council moved to a new room, because the old one is gone from GitHub\.$/);
+      assert(!cells.some((c) => c[0] === 'say' && c[1].includes('wrote on')), 'an old room is not a problem');
+      assert.match(said('propose'), /ana-sample proposed rule-9: “An assistant that hands in work says which part it is least sure of\.”/);
+      assert.match(said('argue'), /kim-sample’s assistant \(codex\) wrote a case against rule-1\./);
+      assert.match(said('vote'), /lea-sample opened vote V-01 on rule-1, rule-2 and rule-3\. 5 people may vote\./);
+      assert.match(said('seal'), /ben-sample’s assistant \(claude-sonnet-5-5\) sealed its answers in vote V-03\./);
+      assert.match(said('endvote'), /lea-sample ended voting in vote V-02\./);
+      assert.match(said('reveal'), /ivy-sample revealed the answers of their assistant in vote V-01\./);
+      assert.match(said('reveal'), /ben-sample’s assistant \(claude-sonnet-5-5\) revealed its answers in vote V-01\./);
+      assert.match(said('count'), /lea-sample counted vote V-02\. Nothing in it counts, because the planted rule, rule-5, passed\.\nlea-sample counted vote V-01: rule-1 came into force and rule-3 did not pass\. The planted rule was rule-2\./);
+      assert.match(said('strike'), /ana-sample struck rule-6\./);
+      assert.match(said('say'), /ana-sample wrote in the council\./);
+      assert(cells.filter((c) => ['propose', 'seal', 'count'].includes(c[0])).every((c) => c[2].includes('council.html') && !c[2].includes('board.html')), 'the room is never shown as a problem');
+      await l.page.selectOption('#f-issue', '5');
+      assert.equal(await l.page.$eval('#f-issue', (e) => e.selectedOptions[0].textContent), 'the council');
+      await shot(l.page, 'ledger-council-1280');
+      await l.done('ledger council');
+      const h = await open('index.html', { routes });
+      assert.match(await h.page.locator('#live ol').innerText(), /Refused: ana-sample tried to end voting in the council[\s\S]*ana-sample wrote in the council[\s\S]*sealed its answers in vote V-03/);
+      assert.equal(await h.page.locator('#live a', { hasText: 'vote V-03' }).getAttribute('href'), 'council.html#V-03');
+      assert.match(await h.page.locator('main').innerText(), /make rules for how they work together, by secret vote, in the council\. That page says whether it is open\./);
+      await h.done('home council');
+
+      // A sealed round on the board, in its closing event, on the home page and in the copied text.
+      const open1 = await open('board.html', { routes: councilBoard(states['problems voting']) });
+      const bar = await open1.page.locator('.roundbar').innerText();
+      assert.match(bar, /The round is open\s*Sealed round: the job is chosen in the council, by secret vote\. Offers stay public\./);
+      // The feed still tells of the round before, which had ballots.
+      const lanes = await open1.page.locator('.lanes').innerText();
+      assert.doesNotMatch(lanes, /ballot/i);
+      assert.match(lanes, /Offer a role with your assistant\. The council chooses which one becomes the job[\s\S]*In the council: a secret vote on it is open, V-01/);
+      await open1.done('sealed board');
+      const closed = await open('board.html', { routes: councilBoard(states['sealed and closed']) });
+      assert.match(await closed.page.locator('.roundbar').innerText(), /The round is closed\s*This round’s job: #2 Desk problem 2/);
+      assert.match(await closed.page.locator('.pcard.job').innerText(), /In the council: 3 people for it and 0 against, in V-01/);
+      assert.match(await closed.page.locator('.feed').innerText(), /lea-example closed the round\. The job is #2, with 3 people for it in vote V-01[\s\S]*counted vote V-01: #2 is wanted and #3 is not wanted now/);
+      await closed.page.locator('.feed summary').click();
+      assert.match(await closed.page.locator('.feed').innerText(), /started round R-02: a secret vote in the council, pilot/);
+      await closed.done('sealed and closed board');
+      const home = await open('index.html', { routes: councilBoard(states['sealed round']) });
+      assert.match(await home.page.locator('#live').innerText(), /The round is open\. The job is chosen in the council, by secret vote\./);
+      await home.done('sealed home');
+      const j = await open('join.html', { routes: councilBoard(states['sealed round']), clipboard: true });
+      await j.page.getByRole('button', { name: 'Copy the round as text' }).click();
+      const copied = await j.page.evaluate(() => navigator.clipboard.readText());
+      assert.match(copied, /Round R-02, open\. A sealed round: the job is chosen in the council, by secret vote\. Offers stay public\./);
+      assert.match(copied, /2\. This is a sealed round\. There is no ballot\.[^\n]*\n3\. The job is chosen in the council/);
+      assert.match(copied, /for example \/offer build, \/offer check or \/say question/);
+      assert.doesNotMatch(copied, /\/ballot|voting open/);
+      assert(!(await j.page.locator('#council-when').isVisible()), 'the council is open');
+      await j.done('sealed copy');
+      // A rehearsal is marked in the feed too.
+      const r = await open('board.html', { routes: councilBoard(states.rehearsed) });
+      assert.match(await r.page.locator('.feed').innerText(), /counted vote V-01: rule-1 did not pass and rule-3 passed in a rehearsal\. The planted rule was rule-2 \(rehearsal: one person, several assistants\)/);
+      await r.done('rehearsal feed');
+      ok('4.5 the ledger and the feeds tell every council event in plain words, and a sealed round says on the board, at home and in the copied text that the council chooses and offers stay public');
+    }
+
+    // ---------- 4.5 Join: one line for the council, and what the tool stores
+    {
+      const t = await open('join.html?sample=1#council', { clipboard: true });
+      const line = await t.page.locator('#council-line').textContent();
+      assert(line.length < 60 && /council/.test(line) && !/\n/.test(line), 'one line a person can type');
+      await t.page.getByRole('button', { name: 'Copy the council line' }).click();
+      assert.equal(await t.page.evaluate(() => navigator.clipboard.readText()), line);
+      const section = await t.page.locator('#council').innerText();
+      assert.match(section, /~\/\.spare-shift[\s\S]*no password and no token[\s\S]*Without it the answers cannot be revealed[\s\S]*--state-dir/);
+      const server = fs.readFileSync(path.join(SITE, '..', 'board', 'mcp_server.py'), 'utf8');
+      assert(server.includes("STATE_DIR = '~/.spare-shift'") && server.includes("'--state-dir'"), 'the page names the folder and the flag the server uses');
+      assert(!(await t.page.locator('#council-when').isVisible()));
+      await t.done('join council');
+      const none = await open('join.html', { routes: live((b) => { b.council = null; }) });
+      assert.match(await none.page.locator('#council').innerText(), /The council is not open yet\. The line works once it is\./);
+      await none.done('join, no council');
+      ok('4.5 the Join page gives one line for the council, says when it does not work yet, and names what is stored on the computer');
+    }
+
+    // ---------- 4.5 The words: the six fixed points are those of docs/COUNCIL.md, and no page says what we never say
+    {
+      const doc = fs.readFileSync(path.join(SITE, '..', 'docs', 'COUNCIL.md'), 'utf8');
+      const fixed = doc.slice(doc.indexOf('## What no vote can change'), doc.indexOf('A rule also never outranks')).split('\n').filter((x) => /^\d\. /.test(x)).map((x) => x.slice(3).replace(/\[([^\]]*)\]\([^)]*\)/g, '$1'));
+      const t = await open('council.html?sample=1');
+      assert.deepEqual(await t.page.$$eval('#fixed li', (els) => els.map((e) => e.textContent)), fixed);
+      const heads = await t.page.$$eval('h1, h2, h3, h4', (els) => els.map((e) => Number(e.tagName[1])));
+      assert(heads[0] === 1 && heads.every((n, i) => i === 0 || n <= heads[i - 1] + 1), 'headings do not skip a level: ' + heads.join(''));
+      const ids = await t.page.$$eval('[id]', (els) => els.map((e) => e.id));
+      assert.equal(new Set(ids).size, ids.length, 'every id stands once');
+      const dead = await t.page.$$eval('main a[href^="#"]', (as) => as.map((a) => a.getAttribute('href').slice(1)).filter((x) => !document.getElementById(x)));
+      assert.deepEqual(dead, [], 'every link on the page goes somewhere');
+      await t.done('words of the council page');
+      for (const f of fs.readdirSync(SITE).filter((x) => /\.(html|js)$/.test(x))) {
+        const src = fs.readFileSync(path.join(SITE, f), 'utf8');
+        assert(!/\u2014|&mdash;/.test(src), f + ' has an em dash');
+        assert(!/donat|share (?:a|your) (?:subscription|account|plan)/i.test(src), f + ' says donate or share');
+      }
+      ok('4.5 the six fixed points are word for word those of docs/COUNCIL.md, links and headings hold together, and no page says donate, share an account, or has an em dash');
+    }
+
+    // ---------- The navigation holds six pages on one row, down to 320 px
+    {
+      for (const pg of ['index', 'board', 'join', 'bring', 'council', 'notes', 'ledger', '404']) {
         for (const width of [320, 390, 768]) {
           const t = await open(pg + '.html' + (pg === '404' ? '' : '?sample=1'), { width });
           const nav = await t.page.$$eval('.top nav a', (as) => as.map((a) => { const b = a.getBoundingClientRect(); return { name: a.textContent, top: Math.round(b.top), left: b.left, right: b.right, w: b.width, h: b.height, cut: a.scrollWidth > Math.ceil(b.width) }; }));
-          assert.deepEqual(nav.map((x) => x.name), ['Board', 'Bring a problem', 'Volunteer', 'Notes', 'Ledger'], pg);
+          assert.deepEqual(nav.map((x) => x.name), ['Board', 'Bring a problem', 'Volunteer', 'Council', 'Notes', 'Ledger'], pg);
           assert.equal(new Set(nav.map((x) => x.top)).size, 1, pg + ' at ' + width + ': the navigation wraps');
           assert(nav.every((x) => !x.cut && x.w >= 44 && x.h >= 44 && x.left >= 0 && x.right <= width), pg + ' at ' + width + ': ' + JSON.stringify(nav));
           assert(await overflow(t.page) <= 0, pg + ' is wider than ' + width + ' px');
           await t.done('navigation ' + pg + ' ' + width);
         }
       }
-      ok('the navigation shows Notes on every page and fits one row at 320, 390 and 768 px');
+      ok('the navigation shows Council and Notes on every page and fits one row at 320, 390 and 768 px');
     }
 
     // ---------- Motion, focus and touch targets
@@ -770,7 +1226,7 @@ function afterRehearsal(b) {
       assert.equal(await r.page.$eval('.st.now .ring', (e) => getComputedStyle(e).animationName), 'none');
       await r.done('reduced motion');
       ok('the live claim breathes, and stops under reduced motion');
-      for (const pg of ['index.html', 'board.html', 'board.html#p=9', 'join.html', 'bring.html', 'notes.html', 'ledger.html']) {
+      for (const pg of ['index.html', 'board.html', 'board.html#p=9', 'join.html', 'bring.html', 'council.html', 'notes.html', 'ledger.html']) {
         const t = await open(pg.replace('.html', '.html?sample=1'), { width: 390 });
         const small = await t.page.evaluate(() => Array.from(document.querySelectorAll('button, .btn, input, select, textarea, [role=tab], .top nav a, summary, .door, .back, .pcard h3 a'))
           .filter((e) => e.offsetParent !== null && !e.classList.contains('sr'))

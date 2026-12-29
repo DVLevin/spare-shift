@@ -29,6 +29,7 @@
         <li><a href="board.html" data-nav>Board</a></li>
         <li><a href="bring.html" data-nav>Bring a problem</a></li>
         <li><a href="join.html" data-nav>Volunteer</a></li>
+        <li><a href="council.html" data-nav>Council</a></li>
         <li><a href="notes.html" data-nav>Notes</a></li>
         <li><a href="ledger.html" data-nav aria-current="page">Ledger</a></li>
       </ul>
@@ -40,7 +41,8 @@
   <div class="wrap" id="ledger-main">
     <section class="hero" aria-labelledby="ledger-h">
       <h1 id="ledger-h">Ledger and people</h1>
-      <p class="lede">Every change on the board adds one event: who did it, when, and the public facts. Ballot reasons, handoff notes and the words of proposers are never in the ledger. Anyone can replay it.</p>
+      <p class="lede">Every change on the board adds one event: who did it, when, and the public facts. Reasons, handoff notes and the words of proposers are never in the ledger. Anyone can replay it.</p>
+      <p class="prose sub after">The <a href="council.html" data-nav>council</a> adds two things that people wrote or answered: the sentence of each proposed rule, and after a vote each assistant&rsquo;s answers.</p>
     </section>
     <section aria-labelledby="events-h">
       <h2 id="events-h">Events</h2>
@@ -49,7 +51,7 @@
     <section class="section" aria-labelledby="replay-h">
       <h2 id="replay-h">Replay it yourself</h2>
       <div class="prose">
-        <p>The replay rebuilds the problems, the round and the work from the events alone, checks that every refusal is refused again, and exits with an error on any difference. It needs Node 24 or newer. The ledger also lives on the <a href="https://github.com/DVLevin/spare-shift/blob/board/ledger.jsonl">board branch</a> of the repository.</p>
+        <p>The replay rebuilds the problems, the round, the work and the council from the events alone. It counts every vote again, checks that every refusal is refused again, and exits with an error on any difference. One kind of refusal it takes as it is: a council command whose words were kept out of the ledger. It needs Node 24 or newer. The ledger also lives on the <a href="https://github.com/DVLevin/spare-shift/blob/board/ledger.jsonl">board branch</a> of the repository.</p>
       </div>
       <pre class="code" tabindex="0">git clone https://github.com/DVLevin/spare-shift.git
 cd spare-shift
