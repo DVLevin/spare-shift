@@ -2,8 +2,8 @@
   "schema": 1,
   "sample": false,
   "repo": "DVLevin/spare-shift",
-  "as_of": "2026-12-07T14:18:49.500Z",
-  "built": "2026-12-07T14:18:49.500Z",
+  "as_of": "2026-12-29T12:45:10.681Z",
+  "built": "2026-12-29T12:45:10.681Z",
   "paused": false,
   "round": {
     "id": "R-01",
@@ -33,5 +33,6 @@
     "problems": 0,
     "people": 0
   },
-  "rounds": []
+  "rounds": [],
+  "council": null
 }
